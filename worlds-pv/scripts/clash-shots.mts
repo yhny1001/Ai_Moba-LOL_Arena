@@ -1,0 +1,133 @@
+// [editorial frame, original match tick]. The first and last ticks of a multi-kill
+// are played in real time whenever a stopwatch is shown.
+function take(root: string, from: number, ...points: number[][]) {
+  const series = root.split('/replays/')[1]!.replace(/-game-\d+$/, '');
+  return {root: 'data/showcase/' + root, series, from, anchor: 0, ramp: points};
+}
+const top = 'campaigns/worlds-s16-s1/series/bo5-08/replays/worlds-s16-s1-bo5-08-game-3';
+const advance =
+  'campaigns/worlds-s16-v7-hybrid-6bo5/series/bo5-06/replays/worlds-s16-v7-hybrid-6bo5-bo5-06-game-2';
+const local = (id: string) => 'series/' + id + '/replays/' + id + '-game-1';
+const seed = local('worlds-s16-s1-gen19-showcase-bo1-local-08');
+export const clash = {
+  reign: take(advance, 720, [0, 36959], [30, 36969], [459, 37112], [501, 37119], [540, 37130]),
+  comeback: take(
+    local('worlds-s16-s1-gen19-showcase-bo1-local-07'),
+    2880,
+    [0, 25299],
+    [15, 25306],
+    [110, 25411],
+    [266, 25557],
+    [362, 25589],
+    [397, 25595],
+    [480, 25619],
+  ),
+  gemini: take(top, 4860, [0, 7170], [109, 7215], [129, 7219], [155, 7223], [180, 7232]),
+  glm: take(top, 5148, [0, 9437], [112, 9487], [133, 9491], [159, 9495], [192, 9505]),
+  grok: take(
+    local('worlds-s16-s1-gen18-showcase-bo1-r2cf-engine'),
+    5478,
+    [0, 42306],
+    [83, 42334],
+    [133, 42349],
+    [164, 42354],
+    [189, 42357],
+    [222, 42366],
+  ),
+  qwen: take(
+    'campaigns/worlds-s16-v8-hybrid-5bo5/series/bo5-04/replays/worlds-s16-v8-hybrid-5bo5-bo5-04-game-4',
+    5814,
+    [0, 32849],
+    [44, 32869],
+    [174, 32950],
+    [231, 32970],
+    [267, 32976],
+    [306, 32990],
+  ),
+  muse: take(
+    advance,
+    6222,
+    [0, 36901],
+    [39, 36922],
+    [77, 36969],
+    [102, 37027],
+    [124, 37062],
+    [166, 37112],
+    [198, 37122],
+  ),
+  seed: take(seed, 6534, [0, 4582], [46, 4613], [128, 4661], [158, 4671], [184, 4676], [246, 4696]),
+  mid: take(
+    'campaigns/worlds-s16-v7-hybrid-6bo5/series/bo5-01/replays/worlds-s16-v7-hybrid-6bo5-bo5-01-game-2',
+    6927,
+    [0, 18849],
+    [47, 18870],
+    [72, 18875],
+    [102, 18880],
+    [117, 18886],
+  ),
+  claude: take(
+    'series/worlds-s16-v4-50bo5-bo5-25/replays/worlds-s16-v4-50bo5-bo5-25-game-3',
+    6960,
+    [0, 5308],
+    [158, 5370],
+    [185, 5382],
+    [217, 5389],
+    [240, 5397],
+  ),
+  deepseek: take(seed, 7308, [0, 6015], [119, 6066], [141, 6071], [174, 6076], [192, 6082]),
+  edge: take(
+    'campaigns/worlds-s16-v9-hybrid-5bo5/series/bo5-01/replays/worlds-s16-v9-hybrid-5bo5-bo5-01-game-1',
+    7614,
+    [0, 32723],
+    [63, 32750],
+    [93, 32757],
+    [128, 32762],
+    [147, 32768],
+  ),
+  burst: take(
+    local('worlds-s16-s1-gen19-showcase-bo1-local-06'),
+    7761,
+    [0, 80070],
+    [24, 80082],
+    [108, 80110],
+    [145, 80116],
+    [159, 80121],
+  ),
+  kimi: take(
+    'campaigns/worlds-s16-s1/series/bo5-17/replays/worlds-s16-s1-bo5-17-game-1',
+    8136,
+    [0, 38345],
+    [24, 38353],
+    [342, 38459],
+    [384, 38466],
+    [408, 38474],
+  ),
+  answer: take(
+    'campaigns/worlds-s16-s1/series/bo5-07/replays/worlds-s16-s1-bo5-07-game-5',
+    8646,
+    [0, 38309],
+    [39, 38326],
+    [60, 38331],
+    [105, 38346],
+    [144, 38351],
+    [174, 38359],
+  ),
+  rival: take(
+    'campaigns/worlds-s16-s1/series/bo5-09/replays/worlds-s16-s1-bo5-09-game-2',
+    9372,
+    [0, 71027],
+    [64, 71052],
+    [94, 71058],
+    [123, 71062],
+    [144, 71069],
+  ),
+  strike: take(
+    'campaigns/worlds-s16-s1/series/bo5-16/replays/worlds-s16-s1-bo5-16-game-1',
+    9693,
+    [0, 22379],
+    [15, 22384],
+    [342, 22493],
+    [384, 22502],
+    [420, 22513],
+  ),
+};

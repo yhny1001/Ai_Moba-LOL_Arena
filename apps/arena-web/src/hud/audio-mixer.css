@@ -1,0 +1,48 @@
+.arena-audio-controls { display: inline-flex; align-items: center; }
+.arena-audio-controls .audio-toggle, .audio-mixer-trigger { display: grid; place-items: center; }
+.audio-mixer-trigger { width: 25px; height: 26px; color: var(--muted, #a6b4bf); }
+.audio-mixer-trigger[aria-expanded='true'], .audio-mixer-trigger:hover { color: var(--gold, #e5b869); }
+.audio-mixer-trigger svg, .audio-mixer-row svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.arena-audio-panel {
+  position: fixed;
+  z-index: 45;
+  display: grid;
+  grid-template-columns: max-content minmax(20px, 1fr) 29px;
+  column-gap: 7px;
+  width: min(282px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+  padding: 13px 14px 10px;
+  border: 1px solid #756442;
+  border-top: 2px solid var(--gold, #e5b869);
+  border-radius: 2px;
+  color: #edf0f1;
+  background: linear-gradient(135deg, #202935, #101721 80%);
+  box-shadow: 0 8px 24px #05091299;
+}
+.arena-audio-panel header { grid-column: 1 / -1; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding-bottom: 9px; }
+.arena-audio-panel h2 { margin: 0; color: var(--gold, #e5b869); font-size: 14px; font-weight: 650; }
+.arena-audio-panel [role='status'], .audio-mixer-level { font-size: 10px; color: #bdc8d0; }
+.audio-mixer-row { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; min-height: 33px; border-top: 1px solid #aec1d21a; }
+.audio-mixer-row button { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; font-size: 11px; white-space: nowrap; }
+.audio-mixer-row button svg { color: #e2b971; }
+.audio-mixer-row [aria-checked='false'], .audio-mixer-row [aria-checked='false'] svg { color: #94a1ae; }
+.audio-mixer-row input { display: block; width: 100%; min-width: 0; height: 18px; margin: 0; accent-color: #e5b869; cursor: pointer; }
+.audio-mixer-level { text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-height: 760px) {
+  .arena-audio-panel { padding: 6px 14px; }
+  .arena-audio-panel header { padding-bottom: 4px; }
+  .audio-mixer-row { min-height: 26px; }
+  .audio-mixer-row button { min-height: 24px; }
+}
+
+.arena-audio-controls .audio-toggle[aria-pressed='true'] { display: inline-flex; align-items: center; gap: 4px; width: auto; }
+.audio-unmute-hint { font-size: 11px; color: var(--gold); white-space: nowrap; }

@@ -1,0 +1,365 @@
+{
+  "spellGroups": [
+    {
+      "champions": [
+        "sonnet_weaver", "basalt_smith", "tide_duelist", "reed_lancer", "ash_marshal", "granite_axeman",
+        "coil_breaker", "bronze_ram", "jade_warden", "furnace_duke", "qwen_bastion", "maverick_titan",
+        "citadel_prime", "levee_keeper", "iron_surveyor", "bell_abbot", "frost_bulwark", "vessel_guard",
+        "ochre_mason", "codex_forger", "salt_geomancer", "rune_cartographer", "lantern_scholar",
+        "chalk_alchemist", "astra_ranger", "crane_archer", "rivet_sniper", "silk_crossbow", "kimi_moon",
+        "relay_cantor", "ocean_archivist", "stair_lamplighter", "opal_chorister", "delta_ferryman",
+        "reef_whisper"
+      ],
+      "standard": ["teleport", "smite", "teleport", "heal", "exhaust"],
+      "heavyControl": ["teleport", "smite", "teleport", "heal", "exhaust"]
+    },
+    {
+      "champions": [
+        "snow_courier", "gale_fencer", "cairn_porter", "haiku_wind", "phase_fox", "night_comet",
+        "glass_viper", "salt_jackal", "prism_herald", "flash_bolt", "cinder_slinger", "echo_harrier",
+        "comet_ballista", "aurora_gunner", "grok_hook", "veil_heron", "pocket_sentinel"
+      ],
+      "standard": ["ignite", "smite", "ignite", "heal", "ignite"],
+      "heavyControl": ["ignite", "smite", "ignite", "heal", "ignite"]
+    },
+    {
+      "champions": ["r1_abyss", "ink_stiletto", "cipher_moth", "scarlet_wisp", "dusk_lynx"],
+      "standard": ["ignite", "smite", "ignite", "heal", "exhaust"],
+      "heavyControl": ["ignite", "smite", "ignite", "heal", "exhaust"]
+    },
+    {
+      "champions": ["opus_arbiter", "astral_oracle", "mirror_judge", "jade_abacus", "ember_astrolabe", "pearl_diviner"],
+      "standard": ["teleport", "smite", "barrier", "heal", "exhaust"],
+      "heavyControl": ["teleport", "smite", "cleanse", "cleanse", "exhaust"]
+    },
+    {
+      "champions": ["o4_prism"],
+      "standard": ["teleport", "smite", "teleport", "heal", "exhaust"],
+      "heavyControl": ["teleport", "smite", "cleanse", "cleanse", "exhaust"]
+    }
+  ],
+  "drafts": [
+    {
+      "assignments": {
+        "B1": { "championId": "ash_marshal", "summonerSpells": ["flash", "teleport"] },
+        "B2": { "championId": "basalt_smith", "summonerSpells": ["flash", "smite"] },
+        "B3": { "championId": "reed_lancer", "summonerSpells": ["flash", "teleport"] },
+        "B4": { "championId": "sonnet_weaver", "summonerSpells": ["flash", "heal"] },
+        "B5": { "championId": "tide_duelist", "summonerSpells": ["flash", "exhaust"] },
+        "R1": { "championId": "bronze_ram", "summonerSpells": ["flash", "teleport"] },
+        "R2": { "championId": "coil_breaker", "summonerSpells": ["flash", "smite"] },
+        "R3": { "championId": "gale_fencer", "summonerSpells": ["flash", "ignite"] },
+        "R4": { "championId": "granite_axeman", "summonerSpells": ["flash", "heal"] },
+        "R5": { "championId": "snow_courier", "summonerSpells": ["flash", "ignite"] }
+      },
+      "playbooks": {
+        "blue": {
+          "level1Plan": "late_ward_river",
+          "strongSide": "bot",
+          "weakSide": "mid",
+          "objectiveFocus": "dragon_soul_first",
+          "teamfightStyle": "split_1_3_1",
+          "priorityTargets": ["R2", "R3", "R1", "R4", "R5"],
+          "seatDirectives": {
+            "B1": { "laningPosture": "safe_farm", "recommendedCounterStat": "anti_heal" },
+            "B2": { "laningPosture": "fast_push_roam", "recommendedCounterStat": "anti_heal" },
+            "B3": { "laningPosture": "freeze_near_tower", "recommendedCounterStat": "armor_pen" },
+            "B4": { "laningPosture": "aggressive_trade", "recommendedCounterStat": "anti_heal" },
+            "B5": { "laningPosture": "aggressive_trade", "recommendedCounterStat": "anti_heal" }
+          }
+        },
+        "red": {
+          "level1Plan": "invade_top_jungle",
+          "strongSide": "mid",
+          "weakSide": "bot",
+          "objectiveFocus": "herald_plates_first",
+          "teamfightStyle": "front_to_back",
+          "priorityTargets": ["B4", "B3", "B5", "B1", "B2"],
+          "seatDirectives": {
+            "R1": { "laningPosture": "safe_farm", "recommendedCounterStat": "qss_tenacity" },
+            "R2": { "laningPosture": "fast_push_roam", "recommendedCounterStat": "anti_heal" },
+            "R3": { "laningPosture": "fast_push_roam", "recommendedCounterStat": "anti_heal" },
+            "R4": { "laningPosture": "freeze_near_tower", "recommendedCounterStat": "anti_heal" },
+            "R5": { "laningPosture": "aggressive_trade", "recommendedCounterStat": "anti_heal" }
+          }
+        }
+      }
+    },
+    {
+      "assignments": {
+        "B1": { "championId": "citadel_prime", "summonerSpells": ["flash", "teleport"] },
+        "B2": { "championId": "maverick_titan", "summonerSpells": ["flash", "smite"] },
+        "B3": { "championId": "furnace_duke", "summonerSpells": ["flash", "teleport"] },
+        "B4": { "championId": "jade_warden", "summonerSpells": ["flash", "heal"] },
+        "B5": { "championId": "qwen_bastion", "summonerSpells": ["flash", "exhaust"] },
+        "R1": { "championId": "bell_abbot", "summonerSpells": ["flash", "teleport"] },
+        "R2": { "championId": "frost_bulwark", "summonerSpells": ["flash", "smite"] },
+        "R3": { "championId": "iron_surveyor", "summonerSpells": ["flash", "teleport"] },
+        "R4": { "championId": "levee_keeper", "summonerSpells": ["flash", "heal"] },
+        "R5": { "championId": "vessel_guard", "summonerSpells": ["flash", "exhaust"] }
+      },
+      "playbooks": {
+        "blue": {
+          "level1Plan": "late_ward_river",
+          "strongSide": "top",
+          "weakSide": "mid",
+          "objectiveFocus": "scale_for_late",
+          "teamfightStyle": "front_to_back",
+          "priorityTargets": ["R1", "R2", "R4", "R3", "R5"],
+          "seatDirectives": {
+            "B1": { "laningPosture": "aggressive_trade", "recommendedCounterStat": "anti_heal" },
+            "B2": { "laningPosture": "fast_push_roam", "recommendedCounterStat": "anti_heal" },
+            "B3": { "laningPosture": "freeze_near_tower", "recommendedCounterStat": "armor_pen" },
+            "B4": { "laningPosture": "safe_farm", "recommendedCounterStat": "anti_heal" },
+            "B5": { "laningPosture": "safe_farm", "recommendedCounterStat": "anti_heal" }
+          }
+        },
+        "red": {
+          "level1Plan": "standard_guard",
+          "strongSide": "mid",
+          "weakSide": "top",
+          "objectiveFocus": "scale_for_late",
+          "teamfightStyle": "front_to_back",
+          "priorityTargets": ["B3", "B4", "B5", "B1", "B2"],
+          "seatDirectives": {
+            "R1": { "laningPosture": "freeze_near_tower", "recommendedCounterStat": "magic_pen" },
+            "R2": { "laningPosture": "fast_push_roam", "recommendedCounterStat": "anti_heal" },
+            "R3": { "laningPosture": "fast_push_roam", "recommendedCounterStat": "anti_heal" },
+            "R4": { "laningPosture": "safe_farm", "recommendedCounterStat": "magic_pen" },
+            "R5": { "laningPosture": "safe_farm", "recommendedCounterStat": "magic_pen" }
+          }
+        }
+      }
+    },
+    {
+      "assignments": {
+        "B1": { "championId": "cairn_porter", "summonerSpells": ["flash", "ignite"] },
+        "B2": { "championId": "haiku_wind", "summonerSpells": ["flash", "smite"] },
+        "B3": { "championId": "ink_stiletto", "summonerSpells": ["flash", "ignite"] },
+        "B4": { "championId": "r1_abyss", "summonerSpells": ["flash", "heal"] },
+        "B5": { "championId": "ochre_mason", "summonerSpells": ["flash", "exhaust"] },
+        "R1": { "championId": "cipher_moth", "summonerSpells": ["flash", "ignite"] },
+        "R2": { "championId": "glass_viper", "summonerSpells": ["flash", "smite"] },
+        "R3": { "championId": "night_comet", "summonerSpells": ["flash", "ignite"] },
+        "R4": { "championId": "phase_fox", "summonerSpells": ["flash", "heal"] },
+        "R5": { "championId": "scarlet_wisp", "summonerSpells": ["flash", "exhaust"] }
+      },
+      "playbooks": {
+        "blue": {
+          "level1Plan": "late_ward_river",
+          "strongSide": "top",
+          "weakSide": "bot",
+          "objectiveFocus": "herald_plates_first",
+          "teamfightStyle": "dive_backline",
+          "priorityTargets": ["R2", "R4", "R5", "R3", "R1"],
+          "seatDirectives": {
+            "B1": { "laningPosture": "aggressive_trade", "recommendedCounterStat": "magic_pen" },
+            "B2": { "laningPosture": "fast_push_roam", "recommendedCounterStat": "qss_tenacity" },
+            "B3": { "laningPosture": "safe_farm", "recommendedCounterStat": "armor_pen" },
+            "B4": { "laningPosture": "freeze_near_tower", "recommendedCounterStat": "anti_heal" },
+            "B5": { "laningPosture": "safe_farm", "recommendedCounterStat": "anti_heal" }
+          }
+        },
+        "red": {
+          "level1Plan": "invade_bot_jungle",
+          "strongSide": "bot",
+          "weakSide": "top",
+          "objectiveFocus": "dragon_soul_first",
+          "teamfightStyle": "dive_backline",
+          "priorityTargets": ["B3", "B4", "B2", "B1", "B5"],
+          "seatDirectives": {
+            "R1": { "laningPosture": "freeze_near_tower", "recommendedCounterStat": "anti_heal" },
+            "R2": { "laningPosture": "fast_push_roam", "recommendedCounterStat": "anti_heal" },
+            "R3": { "laningPosture": "aggressive_trade", "recommendedCounterStat": "anti_heal" },
+            "R4": { "laningPosture": "aggressive_trade", "recommendedCounterStat": "anti_heal" },
+            "R5": { "laningPosture": "aggressive_trade", "recommendedCounterStat": "anti_heal" }
+          }
+        }
+      }
+    },
+    {
+      "assignments": {
+        "B1": { "championId": "dusk_lynx", "summonerSpells": ["flash", "ignite"] },
+        "B2": { "championId": "salt_jackal", "summonerSpells": ["flash", "smite"] },
+        "B3": { "championId": "astral_oracle", "summonerSpells": ["flash", "cleanse"] },
+        "B4": { "championId": "codex_forger", "summonerSpells": ["flash", "heal"] },
+        "B5": { "championId": "opus_arbiter", "summonerSpells": ["flash", "exhaust"] },
+        "R1": { "championId": "ember_astrolabe", "summonerSpells": ["flash", "teleport"] },
+        "R2": { "championId": "jade_abacus", "summonerSpells": ["flash", "smite"] },
+        "R3": { "championId": "mirror_judge", "summonerSpells": ["flash", "cleanse"] },
+        "R4": { "championId": "pearl_diviner", "summonerSpells": ["flash", "cleanse"] },
+        "R5": { "championId": "salt_geomancer", "summonerSpells": ["flash", "exhaust"] }
+      },
+      "playbooks": {
+        "blue": {
+          "level1Plan": "invade_top_jungle",
+          "strongSide": "top",
+          "weakSide": "mid",
+          "objectiveFocus": "herald_plates_first",
+          "teamfightStyle": "front_to_back",
+          "priorityTargets": ["R3", "R1", "R2", "R4", "R5"],
+          "seatDirectives": {
+            "B1": { "laningPosture": "aggressive_trade", "recommendedCounterStat": "qss_tenacity" },
+            "B2": { "laningPosture": "fast_push_roam", "recommendedCounterStat": "qss_tenacity" },
+            "B3": { "laningPosture": "freeze_near_tower", "recommendedCounterStat": "qss_tenacity" },
+            "B4": { "laningPosture": "safe_farm", "recommendedCounterStat": "anti_heal" },
+            "B5": { "laningPosture": "safe_farm", "recommendedCounterStat": "anti_heal" }
+          }
+        },
+        "red": {
+          "level1Plan": "standard_guard",
+          "strongSide": "mid",
+          "weakSide": "top",
+          "objectiveFocus": "scale_for_late",
+          "teamfightStyle": "poke_and_disengage",
+          "priorityTargets": ["B5", "B3", "B2", "B1", "B4"],
+          "seatDirectives": {
+            "R1": { "laningPosture": "freeze_near_tower", "recommendedCounterStat": "anti_heal" },
+            "R2": { "laningPosture": "fast_push_roam", "recommendedCounterStat": "anti_heal" },
+            "R3": { "laningPosture": "fast_push_roam", "recommendedCounterStat": "zhonya_rush" },
+            "R4": { "laningPosture": "safe_farm", "recommendedCounterStat": "zhonya_rush" },
+            "R5": { "laningPosture": "safe_farm", "recommendedCounterStat": "zhonya_rush" }
+          }
+        }
+      }
+    },
+    {
+      "assignments": {
+        "B1": { "championId": "chalk_alchemist", "summonerSpells": ["flash", "teleport"] },
+        "B2": { "championId": "lantern_scholar", "summonerSpells": ["flash", "smite"] },
+        "B3": { "championId": "prism_herald", "summonerSpells": ["flash", "ignite"] },
+        "B4": { "championId": "astra_ranger", "summonerSpells": ["flash", "heal"] },
+        "B5": { "championId": "rune_cartographer", "summonerSpells": ["flash", "exhaust"] },
+        "R1": { "championId": "cinder_slinger", "summonerSpells": ["flash", "ignite"] },
+        "R2": { "championId": "crane_archer", "summonerSpells": ["flash", "smite"] },
+        "R3": { "championId": "flash_bolt", "summonerSpells": ["flash", "ignite"] },
+        "R4": { "championId": "o4_prism", "summonerSpells": ["flash", "cleanse"] },
+        "R5": { "championId": "rivet_sniper", "summonerSpells": ["flash", "exhaust"] }
+      },
+      "playbooks": {
+        "blue": {
+          "level1Plan": "late_ward_river",
+          "strongSide": "bot",
+          "weakSide": "top",
+          "objectiveFocus": "dragon_soul_first",
+          "teamfightStyle": "poke_and_disengage",
+          "priorityTargets": ["R4", "R2", "R5", "R1", "R3"],
+          "seatDirectives": {
+            "B1": { "laningPosture": "freeze_near_tower", "recommendedCounterStat": "magic_pen" },
+            "B2": { "laningPosture": "fast_push_roam", "recommendedCounterStat": "anti_heal" },
+            "B3": { "laningPosture": "aggressive_trade", "recommendedCounterStat": "magic_pen" },
+            "B4": { "laningPosture": "aggressive_trade", "recommendedCounterStat": "anti_heal" },
+            "B5": { "laningPosture": "aggressive_trade", "recommendedCounterStat": "anti_heal" }
+          }
+        },
+        "red": {
+          "level1Plan": "late_ward_river",
+          "strongSide": "top",
+          "weakSide": "bot",
+          "objectiveFocus": "herald_plates_first",
+          "teamfightStyle": "dive_backline",
+          "priorityTargets": ["B4", "B3", "B1", "B2", "B5"],
+          "seatDirectives": {
+            "R1": { "laningPosture": "aggressive_trade", "recommendedCounterStat": "qss_tenacity" },
+            "R2": { "laningPosture": "fast_push_roam", "recommendedCounterStat": "qss_tenacity" },
+            "R3": { "laningPosture": "aggressive_trade", "recommendedCounterStat": "qss_tenacity" },
+            "R4": { "laningPosture": "freeze_near_tower", "recommendedCounterStat": "armor_pen" },
+            "R5": { "laningPosture": "safe_farm", "recommendedCounterStat": "armor_pen" }
+          }
+        }
+      }
+    },
+    {
+      "assignments": {
+        "B1": { "championId": "aurora_gunner", "summonerSpells": ["flash", "ignite"] },
+        "B2": { "championId": "comet_ballista", "summonerSpells": ["flash", "smite"] },
+        "B3": { "championId": "echo_harrier", "summonerSpells": ["flash", "ignite"] },
+        "B4": { "championId": "silk_crossbow", "summonerSpells": ["flash", "heal"] },
+        "B5": { "championId": "kimi_moon", "summonerSpells": ["flash", "exhaust"] },
+        "R1": { "championId": "grok_hook", "summonerSpells": ["flash", "ignite"] },
+        "R2": { "championId": "ocean_archivist", "summonerSpells": ["flash", "smite"] },
+        "R3": { "championId": "relay_cantor", "summonerSpells": ["flash", "teleport"] },
+        "R4": { "championId": "stair_lamplighter", "summonerSpells": ["flash", "heal"] },
+        "R5": { "championId": "veil_heron", "summonerSpells": ["flash", "ignite"] }
+      },
+      "playbooks": {
+        "blue": {
+          "level1Plan": "invade_top_jungle",
+          "strongSide": "mid",
+          "weakSide": "bot",
+          "objectiveFocus": "herald_plates_first",
+          "teamfightStyle": "poke_and_disengage",
+          "priorityTargets": ["R2", "R1", "R3", "R4", "R5"],
+          "seatDirectives": {
+            "B1": { "laningPosture": "aggressive_trade", "recommendedCounterStat": "qss_tenacity" },
+            "B2": { "laningPosture": "fast_push_roam", "recommendedCounterStat": "anti_heal" },
+            "B3": { "laningPosture": "fast_push_roam", "recommendedCounterStat": "anti_heal" },
+            "B4": { "laningPosture": "freeze_near_tower", "recommendedCounterStat": "anti_heal" },
+            "B5": { "laningPosture": "safe_farm", "recommendedCounterStat": "anti_heal" }
+          }
+        },
+        "red": {
+          "level1Plan": "standard_guard",
+          "strongSide": "bot",
+          "weakSide": "mid",
+          "objectiveFocus": "dragon_soul_first",
+          "teamfightStyle": "front_to_back",
+          "priorityTargets": ["B1", "B2", "B4", "B3", "B5"],
+          "seatDirectives": {
+            "R1": { "laningPosture": "aggressive_trade", "recommendedCounterStat": "anti_heal" },
+            "R2": { "laningPosture": "fast_push_roam", "recommendedCounterStat": "anti_heal" },
+            "R3": { "laningPosture": "freeze_near_tower", "recommendedCounterStat": "anti_heal" },
+            "R4": { "laningPosture": "aggressive_trade", "recommendedCounterStat": "anti_heal" },
+            "R5": { "laningPosture": "aggressive_trade", "recommendedCounterStat": "anti_heal" }
+          }
+        }
+      }
+    },
+    {
+      "assignments": {
+        "B1": { "championId": "sonnet_weaver", "summonerSpells": ["flash", "teleport"] },
+        "B2": { "championId": "delta_ferryman", "summonerSpells": ["flash", "smite"] },
+        "B3": { "championId": "opal_chorister", "summonerSpells": ["flash", "teleport"] },
+        "B4": { "championId": "pocket_sentinel", "summonerSpells": ["flash", "heal"] },
+        "B5": { "championId": "reef_whisper", "summonerSpells": ["flash", "exhaust"] },
+        "R1": { "championId": "ash_marshal", "summonerSpells": ["flash", "teleport"] },
+        "R2": { "championId": "basalt_smith", "summonerSpells": ["flash", "smite"] },
+        "R3": { "championId": "granite_axeman", "summonerSpells": ["flash", "teleport"] },
+        "R4": { "championId": "reed_lancer", "summonerSpells": ["flash", "heal"] },
+        "R5": { "championId": "tide_duelist", "summonerSpells": ["flash", "exhaust"] }
+      },
+      "playbooks": {
+        "blue": {
+          "level1Plan": "invade_bot_jungle",
+          "strongSide": "bot",
+          "weakSide": "mid",
+          "objectiveFocus": "dragon_soul_first",
+          "teamfightStyle": "front_to_back",
+          "priorityTargets": ["R4", "R5", "R1", "R2", "R3"],
+          "seatDirectives": {
+            "B1": { "laningPosture": "safe_farm", "recommendedCounterStat": "qss_tenacity" },
+            "B2": { "laningPosture": "fast_push_roam", "recommendedCounterStat": "anti_heal" },
+            "B3": { "laningPosture": "freeze_near_tower", "recommendedCounterStat": "anti_heal" },
+            "B4": { "laningPosture": "aggressive_trade", "recommendedCounterStat": "anti_heal" },
+            "B5": { "laningPosture": "aggressive_trade", "recommendedCounterStat": "anti_heal" }
+          }
+        },
+        "red": {
+          "level1Plan": "late_ward_river",
+          "strongSide": "mid",
+          "weakSide": "bot",
+          "objectiveFocus": "herald_plates_first",
+          "teamfightStyle": "dive_backline",
+          "priorityTargets": ["B1", "B3", "B2", "B4", "B5"],
+          "seatDirectives": {
+            "R1": { "laningPosture": "safe_farm", "recommendedCounterStat": "anti_heal" },
+            "R2": { "laningPosture": "fast_push_roam", "recommendedCounterStat": "anti_heal" },
+            "R3": { "laningPosture": "fast_push_roam", "recommendedCounterStat": "anti_heal" },
+            "R4": { "laningPosture": "freeze_near_tower", "recommendedCounterStat": "qss_tenacity" },
+            "R5": { "laningPosture": "safe_farm", "recommendedCounterStat": "qss_tenacity" }
+          }
+        }
+      }
+    }
+  ]
+}

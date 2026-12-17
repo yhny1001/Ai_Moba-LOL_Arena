@@ -1,0 +1,72 @@
+# R2 私有笔记（BO5#27 → #28）
+
+## 本局事实
+- 3W-2L，但 avgD 8.4（上一轮 5.3），pitOverpullWhileBaseThreat 37.2s/g，campContact0-10m 49.5%（上轮 56），missedSmiteInPit=4。
+- G1 赵信 30:11 满血站桩 15.4s（等待队友 308t），旁边就有野怪 → 不是视野抖动，是 spacing/regroup 分支在满血打野身上生效。
+
+## 本轮外科修正（只改判据，不叠补丁）
+1. macro.js 高地威胁改结构距离：own inhibitor/crystal/gate/nexus 任一被敌人贴到 max(950, 射程+300) 即进 invaders/criticalBase/baseEmergency，
+   打野因此无条件写 order.defense，并在既有分支里清空 preEpicRally/preEpicEta/visionPit。
+2. macro.js preEpic 扩展到 voidgrubs/herald/elemental_dragon，但只给 eta<=600 且 tick>=9000（保首轮清野），大龙/远古仍 1200。
+   base.js 早期集结额外要求距集结点<=2600，避免被拉穿半张图。
+3. 消费截止：recall.js 两处 preEpic 门槛由 eta<=900&&gold<1200 改成 eta<=700（35s）不看金币；
+   base.js 集结分支 eta<=900 即离泉向坑，高金币只在 eta>700 时才允许先消费。
+4. vision.js objectiveUrgent（eta<=600、无 900 内敌人）可越过 clearingCamp/farmFirst 走向坑侧眼点，
+   且超距时直接 return，不再 clamp 到 596/646 做假放。
+5. teamfight.js 爆发收割不再短路 hold/laneDisengage/holdForFarm（仅 GANK 锁定目标例外），
+   并要求 hp>=38%、落点安全；force 前核对 victim 附近友军数 >= 局部敌军数。这是 avgD +3.1 的直接回收。
+6. closing.js defense.urgent 时直接放弃 gate/crystal 收官，只有 3 人以上阵亡或首个复活>250t 且己方主堡无兵线才允许 nexus race。
+7. base.js 满血打野（hp>=65%、有营地、未贴脸）不再进 regroupUntil / spacing 站桩，修 15s 空转与刷野接触率。
+
+## G4 资源前置集结 vs 清野路径抖动（30:01.50 起 206 帧 167 次意图切换）
+- 根因：base.js 的 rallyContact 用“1300 内可见敌人>=2”做硬计数，两名敌人距离在 1296~1314 之间抖动，
+  每帧在集结/清野之间翻转；jungle.js 的 rallyHold 也用同一判据，被解除后 macro.js 仍每帧重算 preEpicRally，于是立刻重启。
+- 修复（通用、无距离对/时刻/英雄硬编码）：接触进入只认 max(720, 敌射程+180) 的威胁圈或 1050 内两人合围；
+  1300 只作为脱离带（迟滞），接触 latch 40tick；刚发起集结即遇敌时 120tick 内不重启集结。
+  jungle.js 的 hold 解除改用同一进入判据。真实贴脸/合围、抢龙、回防分支未改动，仍即时让位。
+- 下一步：若仍有折返，检查 threatened(1050) 与 finishCamp 的边界是否也需要同样的双档迟滞，而不是继续加冷却。
+
+## 验收
+- pitOverpullWhileBaseThreat <= 10s/g；avgD <= 6；campContact0-10m >= 58%；missedSmiteInPit <= 1。
+- 8:00/15:00/20:00 前坑侧至少 1 颗有效实眼，落点在可行走点（无 clamp 假放）。
+- 保留：faults=0、doorBounces=0、missedCsOutOfRange=0、earlyUltSelfCancels=0、base.reset(init)、applySurvivalAndActives、threatens。
+- 若 avgD 仍高，下一步查 field 的 flank/zone 分支是否也在 hold 下改写移动，而不是继续收紧 victim。
+
+## BO5#28 → #29（3W-0L，但 pitOverpullWhileBaseThreat 123.5s/g）
+- 核对结论：不是集结抖动复发（pitOscillations=0，intentPingPongs 83 主要来自团战），而是**回防被两道门槛锁死**：
+  1) recall.js safeToRecall 的资源前 45s 禁回与 o.threatened 都不豁免 defense/criticalBase；
+  2) base.js 提前回防分支要求 !threatened，坑口有敌方视野就整条跳过，只能步行回家。
+- 本轮修正：safeToRecall 增 urgentHome=defense||criticalBase 豁免这两项（真实打断/技能/兵线判定全部保留）；
+  base.js 回防分支去掉 !threatened；jungle.js 复用 macro 的 baseUnderSiege 判据，高地被兵线打时不生成 preEpicRally 并清 rallyHold。
+- 第二处：smiteTarget 把坑内可斩杀史诗提到最前（baron/elder/herald/dragon），voidgrubs 与小野优先逻辑不变，修 missedSmiteInPit=2。
+- 未动：clearCamp groveInteractionRange 清野、lane-safety 补刀/塔圈、vision 650 取整与 oracle、集结接触双档迟滞。
+- 验收：pitOverpullWhileBaseThreat <= 15s/g；missedSmiteInPit <= 1；20m 后拆建筑 >= 12/g；campContact0-10m 保持 >= 60%；faults=0。
+- 下一步若仍逛坑：查 defense 置位前 laneAction/postWaveRecall 的早退是否先于回防分支返回，而不是继续放宽 threatened。
+
+## BO5#29 → #30（3W-0L，avgD 2.0，CS@10 79.7，missedSmiteInPit=0）
+- 事实核对：三局 lastDeath 的 unusedSummoners 都是 smite（不是 flash），且都发生在 top_lane 而非坑内 → 不是抢惩失败，
+  是“惩戒只对野怪出手”的既有设计；本轮不动 smiteTarget（已达 missedSmiteInPit=0），避免把坑内优先级改坏。
+- 真硬伤两处：①携闪阵亡的落点判据太窄——survival.js 只算 toward(-400) 一个反向点，被墙/塔圈/safeLanding 拒绝就直接不交闪；
+  recall.js fallBack 把 retreat/fountain 当闪现 targetPos（常 >400 码）写进 action.cast，引擎拒收还堵住 E/W/Q 逃生。
+  改为 16 方向 400 码候选 + isWalkable/safeLanding 过滤 + 离敌/塔净空评分，recall 改写 instantCast，无合法落点就不写 cast。
+- ②首个 baron 无 respawnTick：macro.js L64 与 comms.js 的 preEpic 提案都只读 respawnTick，eta=Infinity → 刷新前 60s 既无 preEpicRally 也无集合信号。
+  两处统一改 respawnTick ?? spawnTick ?? nextSpawnTick（past 值被 eta>=0 过滤，不会误集结）。
+- 未动（已达标的不要改坏）：vision 取整/oracle、shop control_ward、smiteTarget 坑内史诗优先、集结接触双档迟滞、
+  recall 阈值（CS@10 79.7 与 campContact 56% 的取舍本轮先不叠加，避免重演 Gen28 的过度收紧）。
+- 验收：携闪阵亡 0；baron/herald 首刷前 60s 有 preEpicRally + 一条 PROPOSE；faults=0；CS@10 >= 78；missedSmiteInPit <= 1。
+- 下一步：若前 10 刷野接触率仍 <60%，再单独给 jungle 的 homeUpgrade 加 !firstClear && !clearingCamp 门控并用同 seed 验证 CS 不降。
+
+## BO5#30 → #31（3W-0L，avgD 3.7，CS@10 72，missedSmiteInPit=0，faults=0）
+- 先核对教练 P0，两条与源码不符，本轮不按它改：
+  1) “base.js 未定义 smiteTarget”——实际定义在 base.js L533-L546 并 module.exports，坑内史诗优先已在 #28 修好，missedSmiteInPit=0，不动。
+  2) “pitRally 未消费 order.preEpicRally/preEpicEta”——base.js L136-L144 已直接读这两个字段（含 eta<=700/900 门控），不是 request-only。
+  3) 五次“阵亡未交 smite”节点（1063/1300/2137/2667/2916）与 #29 结论一致：惩戒只对野怪出手，且 lastDeath.unusedSummoners 恒为 smite，非坑内漏惩。
+- 本轮只改两处经代码核实的问题：
+  ① vision.js L70 的 preEpic 只读 respawnTick，首刷/not_spawned 时 eta=Infinity → objectiveUrgent 不触发，坑侧提前落眼缺失。
+     改为 respawnTick ?? spawnTick ?? nextSpawnTick，与 macro.js L64 / comms.js L106 / jungle.js L87 同口径；spawning/alive 判据与 650 取整未动。
+  ② closing.js L309-L311 defenders = recent(lastSeen) + 可见守军，同一 seat 被重复计数（2 人→4 人），
+     together<defenders+2 几乎恒真，act 长期走 stage 并在 120 码内 stop → G2 44:33 起 28.4s、G3 55:48 起 23.6s 无新施法且净掉血。
+     改为按 seatId 去重；并加保护：守军已在我射程+HERO_RADIUS+120 内时不再干等，落到集火/拆建筑分支。
+- 未动（达标或本轮不叠加）：smiteTarget、集结接触双档迟滞、recall/survival 的 Gen29 阈值（CS@10 已从 79.7 掉到 72，先不再收紧）。
+- 验收：G2 44:33 / G3 55:48 无新施法时长与净掉血下降；8:00/15:00/20:00 前 600tick 内出现 WARD 且落点距坑<=650；CS@10 不低于 72；faults=0。
+- 下一步：若 CS@10 仍 <78，先审 Gen29 recall.js/survival.js 的保守阈值（而不是再加新分支），用同 seed 对比刷野接触率。

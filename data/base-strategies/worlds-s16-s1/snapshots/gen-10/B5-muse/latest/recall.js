@@ -1,0 +1,243 @@
+// Recall safety, active-channel dodge, fountain shelter/regen, Teleport return, and disengagement.
+const walkTo = target => ({ mode: 'path_to', target });
+const stopMove = () => ({ mode: 'stop' });
+const { max, min, hypot } = Math;
+const threatens = require('./teamfight').threatens;
+const shop = require('./shop');
+const state = { resetting: false, regroupUntil: 0, leavingShop: false, spacingTarget: undefined };
+let recallAttempt = -2, retryRecallAt = 0;
+function safeToRecall(ctx, o) {
+  const { self: h, sense, tick } = ctx, pos = h.position, gapTo = m => o.dist(pos, m.position);
+  const left = h.recallTicksRemaining;
+  if (!left && (tick < retryRecallAt || o.threatened || o.knownTurrets?.some(t => gapTo(t) <= 870))) return false;
+  if (o.tower && (o.tower.aggroTargetId === h.id || !o.cover && gapTo(o.tower) <= 850)) return false;
+  function canInterrupt(e) {
+    if (!e.hp) return false;
+    const gap = gapTo(e), v = e.velocity;
+    if (left) return gap < 750 && (left > 12 || gap <= (e.attackRange || 450) + 43 + hypot(v.x, v.y) * left);
+    const closing = -((e.position.x - pos.x) * v.x + (e.position.y - pos.y) * v.y) / max(1, gap);
+    return gap <= 1350 || closing > 0 && gap <= min(2400, (e.attackRange || 450) + closing * 90);
+  }
+  if (sense.activeSkillshots.some(s => threatens(s, o.side, pos, min(left || 12, 12))) || sense.visibleEnemies.some(canInterrupt)) return false;
+  if (left) return left <= 2 || !sense.minions.some(m => m.hp && m.side !== o.side && m.targetId === h.id && gapTo(m) <= 650 && h.shield < (m.kind === 'siege' || m.kind === 'super' ? 40 : 20));
+  return !sense.companions?.some(p => p.side !== o.side && p.kind === 'pet' && gapTo(p) <= 650) &&
+    !sense.minions.some(m => m.hp && m.side !== o.side && (m.targetId === h.id && gapTo(m) <= 650 || !m.targetId && gapTo(m) <= 550)) &&
+    !sense.monsters.some(m => m.hp > 0 && m.hp < m.maxHp && gapTo(m) <= (m.kind === 'baron' ? 955 : 650)) &&
+    !Object.values(sense.lastSeenEnemies).some(e => e.elapsedTicks < 60 && gapTo(e) <= 900);
+}
+function fallBack(ctx, order, low) {
+  if (order.holdWave) order.laneDisengage = true;
+  const exit = order.escapeTower?.(true);
+  if (exit) return exit;
+  const h = ctx.self, here = h.position, dist = order.dist;
+  const target = order.retreat && (!low || dist(here, order.fountain) > dist(order.retreat, order.fountain) + 120 && dist(here, order.retreat) > 240) ? order.retreat : order.fountain;
+  const action = { move: { mode: 'path_to', target }, intentTag: low ? '脱战补给' : '等待队友' };
+  order.hold = true;
+  if (!low) {
+    if (!state.spacingTarget && !state.regroupUntil) state.regroupUntil = ctx.tick + (order.lanePhase && order.role !== 'support' ? 48 : 100);
+    if (dist(here, target) <= 100 || order.enemies.length && order.enemies.every(e =>
+        dist(here, e.position) > max(850, (e.attackRange || 550) + 300)) && !order.minionAggro)
+      action.move = stopMove();
+    return action;
+  }
+  const enemy = order.enemies.find(e => dist(here, e.position) <= 650);
+  if (safeToRecall(ctx, order)) return { move: { mode: 'recall' }, intentTag: '重整补给' };
+  const active = h.inventory.find(i => i && !i.cooldownTicks &&
+    ['locket', 'gargoyle_plate', 'redemption', 'ghostblade'].includes(i.itemId));
+  if (active) action.cast = { slot: 'ITEM_ACTIVE', targetUnitId: active.itemId, targetPos: here };
+  else if (enemy) {
+    const ghost = h.lolRules ? h.summoners.findIndex(s => s.spell === 'ghost' && !s.cooldownTicks) : -1;
+    if (ghost >= 0) action.instantCast = { slot: ghost ? 'SUMMONER_2' : 'SUMMONER_1' };
+    const spell = h.summoners.findIndex(s => !s.cooldownTicks && ['exhaust', 'flash'].includes(s.spell));
+    if (!action.instantCast && spell >= 0) action.cast = h.summoners[spell].spell === 'flash' ?
+      { slot: spell ? 'SUMMONER_2' : 'SUMMONER_1', targetPos: target } :
+      { slot: spell ? 'SUMMONER_2' : 'SUMMONER_1', targetUnitId: enemy.id };
+  }
+  if (!action.cast && order.threatened) {
+    for (const slot of ['E', 'W', 'Q']) {
+      const skill = ctx.myHeroSpec[slot], skillState = h.skills[slot], p = skill.primitives[0];
+      const cost = skill.manaCostByRank[skillState.rank - 1] || 0;
+      if (!skillState.rank || skillState.cooldownTicks ||
+          (h.resourceType === 'ammo' ? h.mana < cost : (!h.resourceType || h.resourceType === 'mana' || h.resourceType === 'energy') && (h.resource ?? h.mana) < cost)) continue;
+      if (slot === 'E' && h.championId === 'akshan' && !(skillState.recastUntil > ctx.tick)) continue;
+      if (p.id === 'P07' || p.id === 'P14') { action.cast = { slot, targetPos: target }; break; }
+      if (enemy && p.control && dist(here, enemy.position) <= p.range) { action.cast = { slot, targetPos: enemy.position, targetUnitId: enemy.id }; break; }
+    }
+  }
+  return action;
+}
+function fountainShelter(ctx, order) {
+  const here = ctx.self.position, { x, y } = order.fountain, r = Math.floor(order.shopRadius * 0.85);
+  const safe = p => !ctx.sense.activeSkillshots.some(s => threatens(s, order.side, p, 12));
+  const safeStep = p => {
+    if (!safe(p) || !ctx.nav.isWalkable(p)) return false;
+    const leg = ctx.nav.findPath(here, p)[0] || p, gap = order.dist(here, leg);
+    const step = gap ? Math.min(1, ctx.self.stats.moveSpeed / 10 / gap) : 0;
+    return !safe(here) || safe({ x: here.x + (leg.x - here.x) * step, y: here.y + (leg.y - here.y) * step });
+  };
+  if (!order.atShop && safeStep(order.fountain)) return order.fountain;
+  const places = [order.fountain, { x: x - r, y }, { x: x + r, y }, { x, y: y - r }, { x, y: y + r }];
+  if (order.atShop) places.unshift(here);
+  const shelter = places.filter(safeStep).sort((a, b) => order.dist(here, a) - order.dist(here, b))[0];
+  if (shelter || order.atShop) return shelter;
+  if (safe(here)) return here;
+  // The entire healing zone is exposed. Find a reachable refuge on this side of the rim.
+  const refuge = places.slice(1).map(p => ({ x: here.x + (p.x - x) * 3, y: here.y + (p.y - y) * 3 }));
+  return refuge.filter(safeStep).sort((a, b) => order.dist(a, order.fountain) - order.dist(b, order.fountain))[0];
+}
+function needsFountainRegen(h, order, ctx) {
+  const lowMana = (!h.resourceType || h.resourceType === 'mana' || h.resourceType === 'energy') && h.mana < h.maxMana * 0.55;
+  if (order.atShop) return h.hp < h.maxHp * 0.85 || lowMana && !order.threatened;
+  if (state.leavingShop && h.hp >= h.maxHp * 0.55 && (!lowMana || h.mana > 0)) return false;
+  if (lowMana && h.mana > 0 && !order.atShop && order.defense && h.hp >= h.maxHp * 0.85) {
+    const rotation = ['Q', 'W', 'E', 'R'].reduce((sum, k) => sum + (ctx.myHeroSpec[k].manaCostByRank[h.skills[k].rank - 1] || 0), 0);
+    if (h.mana >= rotation) return false;
+  }
+  return order.threatened ? h.hp < h.maxHp * 0.35 : h.hp < h.maxHp * 0.85 || lowMana;
+}
+function maintainChannel(ctx, order) {
+  const h = ctx.self;
+  if (h.recallTicksRemaining > 0) recallAttempt = ctx.tick;
+  else if ((recallAttempt === ctx.tick - 1 || order.lastRecallRequest === ctx.tick - 1) && !order.atShop && h.hp) retryRecallAt = ctx.tick + 40;
+  if (h.recallTicksRemaining && safeToRecall(ctx, order)) {
+    order.hold = true;
+    return {};
+  }
+}
+function handleInterruptedOrFountain(ctx, order, openingItem) {
+  const h = ctx.self, here = h.position, dist = order.dist;
+  if (h.recallTicksRemaining > 0) {
+    order.hold = true;
+    const shot = ctx.sense.activeSkillshots.find(s => threatens(s, order.side, here, 12));
+    if (shot) {
+      const g = shot.geometry, v = shot.velocity.x || shot.velocity.y ? shot.velocity : g.direction;
+      const center = g.center || g.origin || shot.position;
+      const dx = g.shape === 'line' ? -v.y : here.x - center.x, dy = g.shape === 'line' ? v.x : here.y - center.y;
+      const len = Math.hypot(dx,dy) || 1, step = Math.min(280, h.stats.moveSpeed);
+      let best;
+      for (const sign of [1,-1]) {
+        const p = { x: Math.round(here.x+sign*step*dx/len), y: Math.round(here.y+sign*step*dy/len) };
+        if (!ctx.nav.isWalkable(p) || !order.safeLanding(p)) continue;
+        if (ctx.sense.activeSkillshots.some(s => threatens(s,order.side,p,12))) continue;
+        if (order.enemies.some(e => dist(p,e.position) < Math.min(dist(here,e.position),(e.attackRange||550)+50))) continue;
+        if (!best || dist(p,order.fountain) < dist(best,order.fountain)) best = p;
+      }
+      if (best) return { move: { mode: 'path_to', target: best }, intentTag: '躲避技能' };
+      return { move: walkTo(order.fountain), intentTag: '脱战补给' };
+    }
+    const back = order.retreat && dist(here, order.fountain) > dist(order.retreat, order.fountain) + 120 ? order.retreat : order.fountain;
+    return { move: walkTo(back), intentTag: '脱战补给' };
+  }
+  if (!h.hp || order.atShop || !order.nearFountain && dist(here, order.fountain) > 3400) state.leavingShop = false;
+  if (h.lolRules && h.hp && order.nearFountain) {
+    shop.observeShop(h);
+    if (!order.atShop) {
+      const pitCall = order.request?.intent === 'START_BARON' || order.request?.intent === 'CONTEST_DRAGON';
+      const needsSupplies = needsFountainRegen(h, order, ctx) ||
+        !state.leavingShop && !order.threatened && !(pitCall && h.inventory.some(Boolean)) && shop.purchase(ctx, order, openingItem);
+      const destination = needsSupplies && ctx.sense.activeSkillshots.length
+        ? fountainShelter(ctx, order) : order.fountain;
+      if (needsSupplies && destination) {
+        order.returningToShop = true;
+        return { move: { mode: 'path_to', target: destination }, intentTag: '泉水补给' };
+      }
+    }
+  }
+}
+function handleAtShop(ctx, order, action, openingItem) {
+  if (!order.atShop) return;
+  const h = ctx.self, here = h.position, dist = order.dist, gapTo = unit => dist(here, unit.position);
+  state.resetting = false;
+  const underFire = ctx.sense.activeSkillshots.some(s => s.side !== order.side && s.ticksToImpact < 12 &&
+    dist(here, s.geometry.shape === 'circle' ? s.geometry.center : s.position) <= (s.geometry.radius || 0) + 250);
+  const recovering = needsFountainRegen(h, order, ctx);
+  const op = !underFire && shop.recordOrder(h, shop.purchase(ctx, order, openingItem));
+  if (op) {
+    order.hold = true;
+    order.returningToShop = true;
+    action.shopOp = op;
+    action.move = { mode: 'stop' };
+    return action;
+  }
+  if (recovering && underFire) {
+    const shelter = fountainShelter(ctx, order);
+    if (shelter) {
+      order.hold = order.returningToShop = true;
+      action.move = shelter === here ? { mode: 'stop' } : { mode: 'path_to', target: shelter };
+      return action;
+    }
+  }
+  if (recovering && !underFire) {
+    order.hold = true;
+    order.returningToShop = true;
+    action.move = { mode: 'stop' };
+    return action;
+  }
+  state.leavingShop = true;
+  const tp = !op && !order.defense && ctx.tick >= 2400 ? h.summoners.findIndex(s => s.spell === 'teleport' && !s.cooldownTicks) : -1;
+  if (tp >= 0) {
+    const ownTurret = ctx.sense.structures
+      .filter(u => u.side === order.side && u.kind === 'turret' && u.hp > 0 && u.lane === order.lane && gapTo(u) > 3500)
+      .sort((a, b) => gapTo(b) - gapTo(a))[0];
+    const front = order.front;
+    const tpTarget = ctx.tick < 12000 ? ownTurret : (front && front.hp > front.maxHp * 0.75 && gapTo(front) > 4500 ? front : ownTurret);
+    if (tpTarget) {
+      action.cast = { slot: tp ? 'SUMMONER_2' : 'SUMMONER_1', targetUnitId: tpTarget.id };
+      return action;
+    }
+  }
+}
+// After a successful base defense, spend a shutdown near home before crossing the map.
+// A team-wide siege buff can still be active while the next attack is a full lane away.
+function postWaveRecall(ctx, order, camp, jungleSeat, stayForWave, hasLanePotion, pitRally) {
+  const h = ctx.self, here = h.position, dist = order.dist, range = h.stats.attackRange;
+  const { hp, maxHp } = h, gapTo = unit => dist(here, unit.position);
+  const { lanePhase, wave, atShop, activePit, convert, defense, threatened, structure } = order;
+  const healthy = lanePhase && hp >= maxHp * 0.65, crashed = order.waveCrashed && !order.waveToCollect;
+  const budget = (low, high) => max(low, min(shop.state.nextCombine, high));
+  const support = order.role==='support';
+  const gold = h.gold, baseThreshold = order.laneDuty && !crashed ? budget(2200, 2800) :
+    healthy ? (crashed ? budget(1600, 1950) : budget(2400, 2800)) : budget(lanePhase ? 1450 : 1600, 2200);
+  const threshold = support ? (ctx.tick<16800 ? Math.max(1500, Math.min(baseThreshold, crashed ? 1450 : 1600)) : Math.min(baseThreshold, 1000)) : baseThreshold;
+  const slots = h.inventory.filter(Boolean).length;
+  const canBuy = !state.leavingShop && !activePit && !shop.state.fullyBuilt && gold >= threshold && (!stayForWave || gold >= 2200) && (h.inventory.includes(null) || shop.purchase(ctx, order));
+  const homeUpgrade = !state.leavingShop && (!lanePhase || canBuy) && !shop.state.fullyBuilt && gold >= 1200 && dist(here, order.fountain) <= 3200 && h.inventory.length - slots >= 2 && shop.purchase(ctx, order);
+  const needsItems = ctx.tick >= 36000 && canBuy && slots <= 4 && (!structure || gapTo(structure) > 1800 || structure.kind === 'turret' && !order.structureCover);
+  const waveNear = radius => wave.some(m => gapTo(m) <= radius);
+  const ready = homeUpgrade || (!convert || needsItems) && (canBuy || !stayForWave && hp < maxHp * (order.laneDuty ? 0.28 : lanePhase ?
+    hasLanePotion ? 0.20 : gold < 950 && waveNear(1650) ? 0.23 : 0.32 : 0.55));
+  if (order.prepPit && order.role==='support' && order.dist(here,order.prepPit)<=3000) return;
+  if (ready && !atShop && !activePit && !order.prepPit && !(order.role==='support'&&ctx.tick<16800&&h.hp>=h.maxHp*0.35&&order.wave.some(m=>gapTo(m)<=1400)) && !order.clearingCamp && !(jungleSeat && order.reinforce) && !pitRally && !threatened && !defense &&
+      !(order.firstClear && hp >= maxHp * 0.45) && (!order.siege || needsItems) && !(order.epic && camp.hp > 0 && gapTo(camp) < 1100) &&
+      !(hp >= maxHp * 0.55 && (order.waveState === 'FAST_CRASH' && order.enemyWaveCount || !lanePhase && gold < max(1800, shop.state.nextCombine) && waveNear(1600))) &&
+      !(hp >= maxHp * 0.30 && (order.collectLane && wave.length || lanePhase && (order.waveToCollect || waveNear(healthy ? 2400 : 1800))))) {
+    const close = wave.filter(m => gapTo(m) <= range + 160);
+    if (close.length && close.length <= 3 && hp >= maxHp * 0.4 && safeToRecall(ctx, order) &&
+        close.every(m => m.hp <= ctx.math.estimateDamage('AA', m.id) * (m.kind === 'siege' ? 2.8 : 2.1))) {
+      const m = order.target = close.reduce((a, b) => a.hp < b.hp ? a : b);
+      const inRange = gapTo(m) <= range + 27;
+      return { move: inRange ? stopMove() : walkTo(m.position), ...(!h.attackCooldownTicks && inRange && { cast: { slot: 'AA', targetUnitId: m.id } }), intentTag: '推线后回城' };
+    }
+    return fallBack(ctx, order, true);
+  }
+}
+function reset() {
+  recallAttempt = -2;
+  retryRecallAt = 0;
+  state.resetting = false;
+  state.regroupUntil = 0;
+  state.leavingShop = false;
+  state.spacingTarget = undefined;
+}
+module.exports = {
+  state,
+  safeToRecall,
+  fallBack,
+  fountainShelter,
+  needsFountainRegen,
+  maintainChannel,
+  handleInterruptedOrFountain,
+  handleAtShop,
+  postWaveRecall,
+  reset,
+};

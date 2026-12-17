@@ -1,0 +1,244 @@
+{
+  "matchId": "worlds-s2-grand-finals-game-2",
+  "tickRateHz": 20,
+  "inventory": {
+    "B1": [
+      "sunfire_aegis",
+      "plated_steelcaps",
+      "gargoyle_plate",
+      "thornmail",
+      null,
+      null
+    ],
+    "B2": [
+      "ghostblade",
+      "lucidity_boots",
+      "edge_of_night",
+      "serylda_grudge",
+      "death_dance",
+      "guardian_angel"
+    ],
+    "B3": [
+      "luden_echo",
+      "sorcerer_shoes",
+      "zhonya_hourglass",
+      "needlessly_large_rod",
+      "amp_tome",
+      "amp_tome"
+    ],
+    "B4": [
+      "ruined_blade",
+      "berserker_greaves",
+      "infinity_edge",
+      "lord_dominiks_regards",
+      "vampiric_scepter",
+      "bf_sword"
+    ],
+    "B5": [
+      "locket",
+      "mercury_treads",
+      "redemption",
+      "thornmail",
+      "null_mantle",
+      null
+    ],
+    "R1": [
+      "trinity_force",
+      "plated_steelcaps",
+      "sterak_gage",
+      "black_cleaver",
+      "chain_vest",
+      "bf_sword"
+    ],
+    "R2": [
+      "trinity_force",
+      "plated_steelcaps",
+      "sterak_gage",
+      "black_cleaver",
+      "bf_sword",
+      "long_sword"
+    ],
+    "R3": [
+      "luden_echo",
+      "sorcerer_shoes",
+      "zhonya_hourglass",
+      "blasting_wand",
+      null,
+      null
+    ],
+    "R4": [
+      "ruined_blade",
+      "berserker_greaves",
+      "guardian_angel",
+      "bloodthirster",
+      "long_sword",
+      null
+    ],
+    "R5": [
+      "locket",
+      "mercury_treads",
+      "redemption",
+      "chain_vest",
+      "giants_belt",
+      null
+    ]
+  },
+  "items": {
+    "amp_tome": {
+      "name": "增幅典籍",
+      "icon": "item_deathcap"
+    },
+    "berserker_greaves": {
+      "name": "攻速鞋",
+      "icon": "item_boots"
+    },
+    "bf_sword": {
+      "name": "暴风大剑",
+      "icon": "item_crit_blade"
+    },
+    "black_cleaver": {
+      "name": "黑切破甲斧",
+      "icon": "item_axe"
+    },
+    "blasting_wand": {
+      "name": "爆裂魔杖",
+      "icon": "item_staff"
+    },
+    "bloodthirster": {
+      "name": "饮血剑",
+      "icon": "item_crit_blade"
+    },
+    "chain_vest": {
+      "name": "锁子甲",
+      "icon": "item_shield"
+    },
+    "death_dance": {
+      "name": "死亡之舞缓伤刀",
+      "icon": "item_axe"
+    },
+    "edge_of_night": {
+      "name": "夜之锋刃",
+      "icon": "item_dagger"
+    },
+    "gargoyle_plate": {
+      "name": "石像鬼板甲",
+      "icon": "item_shield"
+    },
+    "ghostblade": {
+      "name": "幽梦加速刀",
+      "icon": "item_dagger"
+    },
+    "giants_belt": {
+      "name": "巨人腰带",
+      "icon": "item_thornmail"
+    },
+    "guardian_angel": {
+      "name": "复活守护甲",
+      "icon": "item_zhonya"
+    },
+    "infinity_edge": {
+      "name": "无尽暴击刃",
+      "icon": "item_crit_blade"
+    },
+    "locket": {
+      "name": "钢铁烈阳群体盾",
+      "icon": "item_locket"
+    },
+    "long_sword": {
+      "name": "长剑",
+      "icon": "item_crit_blade"
+    },
+    "lord_dominiks_regards": {
+      "name": "多米尼克领主的致意",
+      "icon": "item_bow"
+    },
+    "lucidity_boots": {
+      "name": "技能急速鞋",
+      "icon": "item_boots"
+    },
+    "luden_echo": {
+      "name": "卢登溅射杖",
+      "icon": "item_staff"
+    },
+    "mercury_treads": {
+      "name": "水银韧性鞋",
+      "icon": "item_boots"
+    },
+    "needlessly_large_rod": {
+      "name": "无用大棒",
+      "icon": "item_staff"
+    },
+    "null_mantle": {
+      "name": "抗魔斗篷",
+      "icon": "item_thornmail"
+    },
+    "plated_steelcaps": {
+      "name": "铁板鞋",
+      "icon": "item_boots"
+    },
+    "redemption": {
+      "name": "救赎治疗阵",
+      "icon": "item_redemption"
+    },
+    "ruined_blade": {
+      "name": "破败百分比生命刃",
+      "icon": "item_crit_blade"
+    },
+    "serylda_grudge": {
+      "name": "赛瑞尔达穿甲减速弓",
+      "icon": "item_bow"
+    },
+    "sorcerer_shoes": {
+      "name": "法穿鞋",
+      "icon": "item_boots"
+    },
+    "sterak_gage": {
+      "name": "血手护盾爪",
+      "icon": "item_axe"
+    },
+    "sunfire_aegis": {
+      "name": "日炎灼烧甲",
+      "icon": "item_shield"
+    },
+    "thornmail": {
+      "name": "荆棘反伤甲",
+      "icon": "item_thornmail"
+    },
+    "trinity_force": {
+      "name": "三相咒刃",
+      "icon": "item_crit_blade"
+    },
+    "vampiric_scepter": {
+      "name": "吸血鬼节杖",
+      "icon": "item_staff"
+    },
+    "zhonya_hourglass": {
+      "name": "中娅沙漏",
+      "icon": "item_zhonya"
+    }
+  },
+  "banNames": {
+    "silk_crossbow": "绡弩",
+    "furnace_duke": "熔侯",
+    "sonnet_weaver": "索奈特",
+    "astra_ranger": "阿斯特拉",
+    "coil_breaker": "环铮",
+    "o4_prism": "欧肆",
+    "rivet_sniper": "铆隼",
+    "astral_oracle": "辰谕",
+    "comet_ballista": "驰彗",
+    "crane_archer": "鹤望"
+  },
+  "oceanTicks": [
+    19006,
+    25109,
+    31185,
+    37244
+  ],
+  "quadTicks": [
+    25539,
+    25614,
+    25663,
+    25968
+  ]
+}

@@ -1,0 +1,32 @@
+import { expect, it } from 'vitest';
+import { basicAttack } from '../src/combat.js';
+import { cast, duel, place, step } from './lol-world-fixture.js';
+
+it('sweeps unchallenged opponents and guards only Xin against distant champion damage', () => {
+  const {w,h,e} = duel('xin_zhao','ezreal','unsealed_spellbook');
+  const other = w.heroes.R2, ally = w.heroes.B2;
+  place(w,other,7450);
+  basicAttack(w,h,e);
+  expect(e.marks['challenged_'+h.seatId]?.expiresTick).toBe(w.tick+60);
+  cast(w,h,'R');
+  expect(h.skills.R.activeUntil ?? 0).toBe(0);
+  step(w,7);
+  expect(e.forcedMove).toBeFalsy();
+  expect(other.forcedMove?.source).toBe(h);
+  expect(other.stunned).toBe(w.tick+15);
+  expect(h.skills.R.activeUntil).toBe(w.tick+80);
+  place(w,e,8051);
+  expect(w.damage(e,h,40,'true','spell')).toBe(0);
+  const pet = w.deploy(e,'pet',{...h.position},100,80);
+  expect(w.damage(pet,h,40,'physical','attack')).toBe(0);
+  const turret = w.structures.find(s => s.side === e.side && s.kind === 'turret')!;
+  expect(w.damage(turret,h,40,'physical','attack')).toBeGreaterThan(0);
+  expect(w.damage(e,ally,40,'true','spell')).toBeGreaterThan(0);
+  expect(w.damage(null,h,40,'true','spell')).toBeGreaterThan(0);
+  place(w,e,8050);
+  expect(w.damage(pet,h,40,'physical','attack')).toBeGreaterThan(0);
+  expect(w.damage(e,h,40,'true','spell')).toBeGreaterThan(0);
+  step(w,80);
+  place(w,e,8051);
+  expect(w.damage(e,h,40,'true','spell')).toBeGreaterThan(0);
+});

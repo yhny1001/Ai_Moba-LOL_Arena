@@ -1,0 +1,303 @@
+{
+  "matchId": "worlds-s16-v5-coach-10bo5-gen9-showcase-bo1-r4-game-1",
+  "tickRateHz": 20,
+  "inventory": {
+    "B1": [
+      "black_cleaver",
+      "stridebreaker",
+      "sterak_gage",
+      "plated_steelcaps",
+      "chain_vest",
+      "bf_sword"
+    ],
+    "B2": [
+      "void_staff",
+      "riftmaker",
+      "sorcerer_shoes",
+      "lich_bane",
+      "chain_vest",
+      "amp_tome"
+    ],
+    "B3": [
+      "needlessly_large_rod",
+      "luden_echo",
+      "sorcerer_shoes",
+      "deathcap",
+      "chain_vest",
+      null
+    ],
+    "B4": [
+      "ruined_blade",
+      "berserker_greaves",
+      "mortal_reminder",
+      "infinity_edge",
+      "vampiric_scepter",
+      "bf_sword"
+    ],
+    "B5": [
+      "bounty_of_worlds",
+      "mercury_treads",
+      "locket",
+      "randuin_omen",
+      "redemption",
+      "chain_vest"
+    ],
+    "R1": [
+      "sunfire_aegis",
+      "thornmail",
+      "plated_steelcaps",
+      "randuin_omen",
+      "force_of_nature",
+      null
+    ],
+    "R2": [
+      "black_cleaver",
+      "sterak_gage",
+      "trinity_force",
+      "plated_steelcaps",
+      null,
+      null
+    ],
+    "R3": [
+      "trinity_force",
+      "mercury_treads",
+      "black_cleaver",
+      "sterak_gage",
+      "bf_sword",
+      "cloth_armor"
+    ],
+    "R4": [
+      "ruined_blade",
+      "berserker_greaves",
+      "runaans_hurricane",
+      "lord_dominiks_regards",
+      "bf_sword",
+      "pickaxe"
+    ],
+    "R5": [
+      "bounty_of_worlds",
+      "chemtech_putrifier",
+      "lucidity_boots",
+      "redemption",
+      "ardent_censer",
+      "kindlegem"
+    ]
+  },
+  "items": {
+    "amp_tome": {
+      "name": "增幅典籍",
+      "icon": "item_deathcap"
+    },
+    "berserker_greaves": {
+      "name": "攻速鞋",
+      "icon": "item_boots"
+    },
+    "bf_sword": {
+      "name": "暴风大剑",
+      "icon": "item_crit_blade"
+    },
+    "black_cleaver": {
+      "name": "黑切破甲斧",
+      "icon": "item_axe"
+    },
+    "blasting_wand": {
+      "name": "爆裂魔杖",
+      "icon": "item_staff"
+    },
+    "bloodthirster": {
+      "name": "饮血剑",
+      "icon": "item_crit_blade"
+    },
+    "chain_vest": {
+      "name": "锁子甲",
+      "icon": "item_shield"
+    },
+    "death_dance": {
+      "name": "死亡之舞缓伤刀",
+      "icon": "item_axe"
+    },
+    "edge_of_night": {
+      "name": "夜之锋刃",
+      "icon": "item_dagger"
+    },
+    "gargoyle_plate": {
+      "name": "石像鬼板甲",
+      "icon": "item_shield"
+    },
+    "ghostblade": {
+      "name": "幽梦加速刀",
+      "icon": "item_dagger"
+    },
+    "giants_belt": {
+      "name": "巨人腰带",
+      "icon": "item_thornmail"
+    },
+    "guardian_angel": {
+      "name": "复活守护甲",
+      "icon": "item_zhonya"
+    },
+    "infinity_edge": {
+      "name": "无尽之刃",
+      "icon": "item_crit_blade"
+    },
+    "locket": {
+      "name": "钢铁烈阳之匣",
+      "icon": "item_locket"
+    },
+    "long_sword": {
+      "name": "长剑",
+      "icon": "item_crit_blade"
+    },
+    "lord_dominiks_regards": {
+      "name": "多米尼克领主致意",
+      "icon": "item_bow"
+    },
+    "lucidity_boots": {
+      "name": "明朗之靴",
+      "icon": "item_boots"
+    },
+    "luden_echo": {
+      "name": "卢登的回声",
+      "icon": "item_staff"
+    },
+    "mercury_treads": {
+      "name": "水银之靴",
+      "icon": "item_boots"
+    },
+    "needlessly_large_rod": {
+      "name": "无用大棒",
+      "icon": "item_staff"
+    },
+    "null_mantle": {
+      "name": "抗魔斗篷",
+      "icon": "item_thornmail"
+    },
+    "plated_steelcaps": {
+      "name": "铁板靴",
+      "icon": "item_boots"
+    },
+    "redemption": {
+      "name": "救赎",
+      "icon": "item_redemption"
+    },
+    "ruined_blade": {
+      "name": "破败王者之刃",
+      "icon": "item_bow"
+    },
+    "serylda_grudge": {
+      "name": "赛瑞尔达穿甲减速弓",
+      "icon": "item_bow"
+    },
+    "sorcerer_shoes": {
+      "name": "法师之靴",
+      "icon": "item_boots"
+    },
+    "sterak_gage": {
+      "name": "斯特拉克血手",
+      "icon": "item_shield"
+    },
+    "sunfire_aegis": {
+      "name": "日炎圣盾",
+      "icon": "item_thornmail"
+    },
+    "thornmail": {
+      "name": "荆棘之甲",
+      "icon": "item_thornmail"
+    },
+    "trinity_force": {
+      "name": "三相之力",
+      "icon": "item_axe"
+    },
+    "vampiric_scepter": {
+      "name": "吸血鬼节杖",
+      "icon": "item_dagger"
+    },
+    "zhonya_hourglass": {
+      "name": "中娅沙漏",
+      "icon": "item_zhonya"
+    },
+    "stridebreaker": {
+      "name": "挺进破坏者",
+      "icon": "item_axe"
+    },
+    "void_staff": {
+      "name": "虚空之杖",
+      "icon": "item_staff"
+    },
+    "riftmaker": {
+      "name": "峡谷制造者",
+      "icon": "item_staff"
+    },
+    "lich_bane": {
+      "name": "巫妖之祸",
+      "icon": "item_dagger"
+    },
+    "deathcap": {
+      "name": "灭世者的死亡之帽",
+      "icon": "item_deathcap"
+    },
+    "mortal_reminder": {
+      "name": "凡性的提醒",
+      "icon": "item_bow"
+    },
+    "bounty_of_worlds": {
+      "name": "世界图集",
+      "icon": "item_locket"
+    },
+    "randuin_omen": {
+      "name": "兰顿之兆",
+      "icon": "item_shield"
+    },
+    "force_of_nature": {
+      "name": "自然之力",
+      "icon": "item_shield"
+    },
+    "cloth_armor": {
+      "name": "布甲",
+      "icon": "item_shield"
+    },
+    "runaans_hurricane": {
+      "name": "卢安娜的飓风",
+      "icon": "item_bow"
+    },
+    "pickaxe": {
+      "name": "十字镐",
+      "icon": "item_axe"
+    },
+    "chemtech_putrifier": {
+      "name": "炼金科技纯化器",
+      "icon": "item_staff"
+    },
+    "ardent_censer": {
+      "name": "炽热香炉",
+      "icon": "item_redemption"
+    },
+    "kindlegem": {
+      "name": "燃烧宝石",
+      "icon": "item_locket"
+    }
+  },
+  "banNames": {
+    "anivia": "冰晶凤凰",
+    "galio": "正义巨像",
+    "lee_sin": "盲僧",
+    "blitzcrank": "蒸汽机器人",
+    "morgana": "堕落天使",
+    "caitlyn": "皮城女警",
+    "elise": "蜘蛛女皇",
+    "annie": "黑暗之女",
+    "lulu": "仙灵女巫",
+    "ezreal": "探险家"
+  },
+  "soulTicks": [
+    19166,
+    25881,
+    32351,
+    51053
+  ],
+  "clutchTicks": [
+    29083,
+    56268,
+    56421
+  ]
+}

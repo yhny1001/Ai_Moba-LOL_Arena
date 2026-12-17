@@ -1,0 +1,41 @@
+{
+  "name": "bp-studio",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "node scripts/start.mjs --dev",
+    "start": "node scripts/start.mjs",
+    "sync:assets": "node scripts/sync-assets.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "mkdir -p .cache/tmp && TMPDIR=\"$PWD/.cache/tmp\" vitest run",
+    "build": "vite build",
+    "render": "node scripts/render-video.mjs",
+    "verify:frames": "node scripts/verify-frames.mjs",
+    "browser:install": "mkdir -p .cache/tmp && TMPDIR=\"$PWD/.cache/tmp\" PLAYWRIGHT_BROWSERS_PATH=\"$PWD/.cache/browsers\" playwright install chromium --only-shell"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "pinyin-pro": "^3.27.0",
+    "playwright": "^1.56.1",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "sharp": "^0.34.3",
+    "tsx": "^4.20.5",
+    "ws": "^8.18.3",
+    "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.3",
+    "@types/node": "^22.18.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@types/ws": "^8.18.1",
+    "typescript": "~5.9.3",
+    "vite": "^7.1.0",
+    "vitest": "^3.2.4"
+  }
+}

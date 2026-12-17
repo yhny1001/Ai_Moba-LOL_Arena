@@ -1,0 +1,21 @@
+{
+  "name": "@arena/rift-sim",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "development": "./src/index.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "test": "vitest run --root ../.. packages/rift-sim/test --no-file-parallelism",
+    "typecheck": "tsc -b && tsc -p test/tsconfig.json"
+  },
+  "dependencies": {
+    "@arena/protocol": "workspace:*"
+  }
+}

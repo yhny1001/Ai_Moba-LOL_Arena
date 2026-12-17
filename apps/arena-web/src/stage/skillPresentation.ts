@@ -1,0 +1,230 @@
+import type { ChampionProfile } from '../data/champion-profile.js';
+import {
+  decodeReplayChunk,
+  readReplaySnapshot,
+  SKILL_SLOTS,
+  SEAT_IDS,
+  sideOf,
+  type SeatId,
+  type SkillSlot,
+  type Vec2,
+} from '@arena/protocol';
+import { championKey } from '../data/catalog.js';
+import { upper } from '../data/demo-replay.js';
+import { latest, type ReplayIndex } from '../services/replayIndex.js';
+
+export type Cast = ReplayIndex['casts'][SeatId][number];
+export type ActiveSkill = ChampionProfile['kit'][SkillSlot];
+export type Lineup = Readonly<Record<SeatId, ChampionProfile>>;
+export const skillSlot = (slot: Cast['slot']) => SKILL_SLOTS.find((s) => s === slot);
+export const layeredChampion = (hero: ChampionProfile) =>
+  !!hero.weaponStance || SKILL_SLOTS.some((s) => !!hero.kit[s].anim);
+export const hasChampionPresentation = (hero: ChampionProfile) =>
+  !!(hero.resourceType || hero.vfxTheme || hero.lolPatch) || layeredChampion(hero) ||
+  SKILL_SLOTS.some(s => !!(hero.kit[s].vfxTheme || hero.kit[s].vfxOverride));
+
+const castAnchors = new WeakMap<ReplayIndex, { target: WeakMap<Cast, Vec2>; orb: WeakMap<Cast, Vec2> }>();
+/** Targets and companion origins are fixed at cast time, including when seeking. */
+export function castAnchor(index: ReplayIndex, cast: Cast, orbital = false): Vec2 {
+  if (!orbital && (cast.targetPos || !cast.targetId)) return cast.targetPos ?? cast.position;
+  let anchors = castAnchors.get(index);
+  if (!anchors) {
+    anchors = { target: new WeakMap(), orb: new WeakMap() };
+    castAnchors.set(index, anchors);
+  }
+  const cache = orbital ? anchors.orb : anchors.target;
+  const cached = cache.get(cast);
+  if (cached) return cached;
+  const states = readReplaySnapshot(index.replay.frames.chunks, cast.tick);
+  let point: Vec2 | undefined;
+  if (orbital) {
+    for (const [i, prop] of index.companions) {
+      if (prop.owner !== cast.seatId || prop.companionKind !== 'orb') continue;
+      point = states.get(i);
+      if (point) break;
+    }
+    point ??= cast.targetPos ?? states.get(index.heroes[cast.seatId]);
+  } else point = states.get(index.ids.get(cast.targetId!) ?? -1);
+  point ??= cast.position;
+  cache.set(cast, point);
+  return point;
+}
+
+export function castMaterial(champions: Lineup, cast?: Cast) {
+  if (!cast) return;
+  const slot = skillSlot(cast.slot);
+  if (slot) return champions[cast.seatId].kit[slot].vfxTheme ?? champions[cast.seatId].vfxTheme;
+}
+const stages = new WeakMap<Cast, { skill: ActiveSkill; stage: number }>();
+
+/** stage is the next zero-based stage in a stats snapshot. Apply subsequent casts up to,
+ * but excluding, the action being drawn. The same sample works when seeking backwards. */
+export function stageOfCast(index: ReplayIndex, cast: Cast, skill: ActiveSkill) {
+  const cached = stages.get(cast);
+  if (cached?.skill === skill) return cached.stage;
+  const slot = skillSlot(cast.slot),
+    cycle = skill.primitives.find((p) => p.id === 'P24'),
+    recast = skill.primitives.find((p) => p.id === 'P23');
+  if (!slot || (!cycle && !recast)) return 0;
+  const phaseTicks = cycle?.resetTicks ?? recast!.windowTicks,
+    count = cycle?.stages.length ?? 2;
+  const rows = index.casts[cast.seatId];
+  const snapshot = latest(index.stats[cast.seatId], cast.tick - 1);
+  const state = snapshot?.skills[slot];
+  const observed = cycle
+    ? state?.stage
+    : state?.recastUntil === undefined
+      ? undefined
+      : Number(state.recastUntil >= cast.tick);
+  let next = cast.tick,
+    advances = 0;
+  for (let i = upper(rows, cast.tick - 1, (e) => e.tick) - 1; i >= 0; i--) {
+    const prev = rows[i]!;
+    if (next - prev.tick > phaseTicks || (observed !== undefined && prev.tick <= snapshot!.tick)) break;
+    if (prev.slot !== slot) continue;
+    advances++;
+    next = prev.tick;
+    const prior = stages.get(prev);
+    if (prior?.skill === skill) {
+      const stage = (prior.stage + advances) % count;
+      stages.set(cast, { skill, stage });
+      return stage;
+    }
+  }
+  const stage = (advances + (observed !== undefined && next - snapshot!.tick <= phaseTicks ? observed : 0)) % count;
+  stages.set(cast, { skill, stage });
+  return stage;
+}
+
+type Contact = ReplayIndex['impacts'][number];
+type Missile = Exclude<Contact, { kind: 'mark_proc' }>;
+export type MissileBinding = { seat: SeatId; cast?: Cast; skill?: ActiveSkill; contacts: readonly Missile[] };
+const cache = new WeakMap<
+  ReplayIndex,
+  { champions: Lineup; missiles: Map<string, MissileBinding>; casts: Map<Cast, Missile[]>; launches: Set<Cast> }
+>();
+export function missileBindings(index: ReplayIndex, champions: Lineup) {
+  const old = cache.get(index);
+  if (old?.champions === champions) return old;
+  const missiles = new Map<string, MissileBinding>(), casts = new Map<Cast, Missile[]>(), launches = new Set<Cast>();
+  const pending = new Set(
+    [...index.missileContacts.keys()].map((id) => index.ids.get(id)).filter((i) => i !== undefined),
+  );
+  for (const [i, entity] of index.replay.entities.entries()) {
+    if (entity.kind === 'skillshot' && entity.geometry.shape === 'line' && hasChampionPresentation(champions[entity.owner]))
+      pending.add(i);
+  }
+  function bind(i: number, tick: number) {
+    const entity = index.replay.entities[i]!;
+    if (entity.kind !== 'skillshot') return;
+    const seat = entity.owner, hero = champions[seat], contacts = index.missileContacts.get(entity.id) ?? [];
+    const key = championKey(hero);
+    const cast = index.window(index.casts[seat], tick - 120, tick).reverse().find(e => {
+      const slot = skillSlot(e.slot);
+      if (!slot) return false;
+      if (hero.kit[slot].primitives.some(p => p.id === entity.primitiveId)) return true;
+      // The simulator launches these projectiles from a cycle or a vault primitive.
+      return (key === 'yasuo' && slot === 'Q' && entity.primitiveId === 'P02') ||
+        (key === 'caitlyn' && slot === 'E' && entity.primitiveId === 'P01');
+    });
+    const slot = cast && skillSlot(cast.slot);
+    missiles.set(entity.id, { seat, cast, contacts, skill: slot && hero.kit[slot] });
+    if (cast && entity.geometry.shape === 'line') launches.add(cast);
+    if (cast && contacts.length) casts.set(cast, [...(casts.get(cast) ?? []), ...contacts].sort((a, b) => a.tick - b.tick));
+  }
+  // Prefer the launch frame so a later spell cannot steal an in-flight projectile.
+  for (const chunk of index.replay.frames.chunks) {
+    if (!pending.size) break;
+    let tick = chunk.startTick;
+    for (const changes of decodeReplayChunk(chunk)) {
+      for (const change of changes)
+        if (change.kind === 'spawn' && pending.delete(change.entity)) bind(change.entity, tick);
+      if (!pending.size) break;
+      tick++;
+    }
+  }
+  // Recorder.remember also registers missiles which hit during their launch tick, before capture().
+  for (const i of pending) {
+    const first = index.missileContacts.get(index.replay.entities[i]!.id)?.[0];
+    if (first) bind(i, first.tick);
+  }
+  const result = { champions, missiles, casts, launches };
+  cache.set(index, result);
+  return result;
+}
+
+export function condemnAt(index: ReplayIndex, champions: Lineup, tick: number, position: { x: number; y: number }) {
+  for (const seat of Object.keys(champions) as SeatId[]) {
+    const hero = champions[seat];
+    if (championKey(hero) !== 'vayne' && hero.kit.E.vfxOverride !== 'vayne_condemn') continue;
+    const slam = hero.kit.E.primitives.find((p) => p.id === 'P25');
+    if (!slam?.wallSlamStunTicks) continue;
+    for (const cast of index.window(index.casts[seat], tick - slam.knockbackTicks - slam.castDelayTicks - 1, tick)) {
+      if (cast.slot !== 'E' || !cast.targetId) continue;
+      const target = index.frame(tick)[index.ids.get(cast.targetId) ?? -1];
+      if (target && Math.hypot(target.x - position.x, target.y - position.y) < 2) return true;
+    }
+  }
+  return false;
+}
+
+const controlTracks = new WeakMap<ReplayIndex, { champions?: Lineup; rows: { tick: number; position: Vec2 }[] }>();
+export function massControlBeats(index: ReplayIndex, champions?: Lineup) {
+  const cached = controlTracks.get(index);
+  if (cached && (!champions || champions === cached.champions)) return cached.rows;
+  const beats = new Map<number, Vec2>();
+  if (!index.airborne.size && !SEAT_IDS.some((id) => champions?.[id].kit.R.primitives.some((p) => p.id === 'P21'))) {
+    const rows: { tick: number; position: Vec2 }[] = [];
+    controlTracks.set(index, { champions, rows });
+    return rows;
+  }
+  const ultimates = index.actions.filter((e) => e.kind === 'cast' && e.slot === 'R');
+  const groups = new Map<object, Set<string>>();
+  for (const event of index.directorEvents) {
+    if (event.kind !== 'airborne') continue;
+    const target = index.replay.entities[index.ids.get(event.targetId) ?? -1];
+    if (target?.kind !== 'hero') continue;
+    const ult = index
+      .window(ultimates, event.tick - 24, event.tick)
+      .reverse()
+      .find((e) => {
+        if (e.kind !== 'cast' || sideOf(e.seatId) === sideOf(target.seatId)) return false;
+        const orbital = champions?.[e.seatId].kit.R.primitives.some((p) => p.id === 'P21' && p.center === 'companion');
+        const anchor = orbital ? castAnchor(index, e, true) : e.targetPos;
+        return [e.position, anchor].some((p) => p && Math.hypot(p.x - event.position.x, p.y - event.position.y) < 1600);
+      });
+    if (!ult) continue;
+    const targets = groups.get(ult) ?? new Set<string>();
+    if (!targets.has(event.targetId) && targets.size === 2) beats.set(event.tick, event.position);
+    targets.add(event.targetId);
+    groups.set(ult, targets);
+  }
+  // P21 may pull without lifting. Count opposing heroes whose recorded movement converges
+  // inside its authored radius over the pull, including a cast centred on the clockwork ball.
+  if (champions)
+    for (const e of ultimates) {
+      if (e.kind !== 'cast') continue;
+      const pull = champions[e.seatId].kit.R.primitives.find((p) => p.id === 'P21');
+      if (!pull) continue;
+      const start = e.tick + pull.castDelayTicks,
+        before = index.frame(start),
+        after = index.frame(start + pull.pullTicks);
+      const orb =
+        pull.center === 'companion'
+          ? [...index.companions].find(([i, c]) => c.owner === e.seatId && c.companionKind === 'orb' && before[i])
+          : undefined;
+      const center = (orb && before[orb[0]]) ?? (pull.center === 'point' ? e.targetPos : undefined) ?? e.position;
+      const pulled = SEAT_IDS.filter((id) => {
+        const i = index.heroes[id],
+          a = before[i],
+          b = after[i];
+        if (sideOf(id) === sideOf(e.seatId) || !a?.hp || !b) return false;
+        const d = Math.hypot(a.x - center.x, a.y - center.y);
+        return d <= pull.radius && Math.hypot(b.x - center.x, b.y - center.y) < d * 0.65;
+      });
+      if (pulled.length >= 3) beats.set(start, center);
+    }
+  const rows = [...beats].sort(([a], [b]) => a - b).map(([tick, position]) => ({ tick, position }));
+  controlTracks.set(index, { champions, rows });
+  return rows;
+}

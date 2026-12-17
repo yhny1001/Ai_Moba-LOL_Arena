@@ -1,0 +1,27 @@
+{
+  "name": "@arena/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --conditions=development --import tsx scripts/sync-spectator-catalog.ts && vitest run --root ../.. apps/arena-web/test --no-file-parallelism",
+    "build": "tsc -b && vite build",
+    "typecheck": "tsc -b",
+    "dev": "vite"
+  },
+  "dependencies": {
+    "@arena/protocol": "workspace:*",
+    "@arena/voxkit": "workspace:*",
+    "three": "0.187.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "happy-dom": "21.0.4",
+    "@types/three": "0.187.0",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "vite": "7.3.8",
+    "@vitejs/plugin-react": "5.2.0"
+  }
+}

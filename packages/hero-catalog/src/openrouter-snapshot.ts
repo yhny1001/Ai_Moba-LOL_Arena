@@ -1,0 +1,81 @@
+import { freezeData } from '@arena/protocol';
+import type { OpenRouterPrototype } from '@arena/protocol';
+
+type Trait = OpenRouterPrototype['traits'][number];
+
+function model<const Id extends string>(
+  modelId: Id, displayName: string, contextLength: number, traits: readonly Trait[],
+  inputModalities: readonly string[] = ['text'], outputModalities: readonly string[] = ['text'],
+) {
+  return { modelId, displayName, contextLength, traits, architecture: { inputModalities, outputModalities } };
+}
+
+/** Versioned gameplay reference synced to live OpenRouter models. */
+export const OPENROUTER_MODEL_SNAPSHOT = freezeData([
+  model('anthropic/claude-sonnet-5.5', 'Claude Sonnet 5.5', 1_000_000, ['long_context', 'multimodal'], ['text', 'image', 'file'], ['text']),
+  model('qwen/qwen3-coder-flash', 'Qwen3 Coder Flash', 1_000_000, ['coder', 'moe'], ['text'], ['text']),
+  model('mistralai/mistral-medium-3-5', 'Mistral Medium 3.5', 262_144, ['multimodal'], ['text', 'image', 'file'], ['text']),
+  model('qwen/qwen3.8-max-prime', 'Qwen3.8 Max Prime', 1_000_000, ['reasoning'], ['text', 'image', 'video'], ['text']),
+  model('bytedance-seed/seed-2-1-turbo', 'Seed 2.1 Turbo', 262_144, ['reasoning', 'long_context'], ['text', 'image', 'video'], ['text']),
+  model('z-ai/glm-5.3', 'GLM 5.3', 1_048_576, ['long_context'], ['text'], ['text']),
+  model('bytedance-seed/seed-2.0-mini', 'Seed 2.0 Mini', 262_144, ['compact'], ['text', 'image', 'video'], ['text']),
+  model('nvidia/nemotron-3.5-super-vl', 'Nemotron 3.5 Super VL', 1_048_576, ['reasoning'], ['text', 'image', 'video'], ['text']),
+  model('tencent/hy4', 'Tencent Hy4', 1_048_576, ['moe', 'reasoning'], ['text', 'image'], ['text']),
+  model('bytedance-seed/seed-2.0-lite', 'Seed 2.0 Lite', 262_144, ['compact'], ['text', 'image', 'video'], ['text']),
+  model('google/gemini-4-argon', 'Gemini 4 Argon', 1_048_576, ['multimodal'], ['audio', 'file', 'image', 'text', 'video'], ['text']),
+  model('meta/muse-ember', 'Meta Muse Ember', 1_048_576, ['flagship'], ['text', 'image', 'video', 'file', 'audio'], ['text']),
+  model('qwen/qwen4-max', 'Qwen4 Max', 1_000_000, ['flagship'], ['text', 'image', 'video'], ['text']),
+  model('meta-llama/llama-4-maverick', 'Llama 4 Maverick', 524_288, ['moe', 'multimodal', 'long_context'], ['text', 'image'], ['text']),
+  model('nvidia/nemotron-3-ultra-550b-a55b', 'Nemotron 3 Ultra 550B', 262_144, ['flagship', 'reasoning'], ['text'], ['text']),
+  model('qwen/qwen3.8-2.4t-a95b', 'Qwen3.8 2.4T A95B', 1_000_000, ['flagship', 'moe'], ['text'], ['text']),
+  model('z-ai/glm-5.3-prime', 'GLM 5.3 Prime', 1_000_000, ['moe', 'reasoning'], ['text'], ['text']),
+  model('anthropic/claude-fable-5.2', 'Claude Fable 5.2', 1_000_000, ['flagship', 'reasoning', 'multimodal'], ['text', 'image', 'file'], ['text']),
+  model('mistralai/mistral-large-4-0', 'Mistral Large 4', 1_048_576, ['flagship'], ['text', 'image'], ['text']),
+  model('moonshotai/kimi-k2.6', 'Kimi K2.6', 262_144, ['long_context'], ['text', 'image'], ['text']),
+  model('inclusionai/lingsante-3.1-air-vl', 'LingSante 3.1 Air VL', 131_072, ['compact', 'moe'], ['text', 'image'], ['text']),
+  model('qwen/qwen3-coder-next', 'Qwen3 Coder Next', 262_144, ['coder', 'moe', 'long_context'], ['text'], ['text']),
+  model('anthropic/claude-haiku-5.5', 'Claude Haiku 5.5', 1_000_000, ['compact', 'multimodal'], ['text', 'image', 'file'], ['text']),
+  model('deepseek/deepseek-v4-pro', 'DeepSeek V4 Pro', 1_048_576, ['reasoning', 'moe'], ['text'], ['text']),
+  model('moonshotai/kimi-k3.1-pro', 'Kimi K3.1 Pro', 1_048_576, ['reasoning', 'moe', 'long_context'], ['text', 'image', 'video'], ['text']),
+  model('openai/gpt-6.1-terra', 'GPT-6.1 Terra', 1_050_000, ['compact', 'reasoning'], ['file', 'image', 'text'], ['text']),
+  model('x-ai/grok-4.20-multi-agent', 'Grok 4.20 Multi-Agent', 2_000_000, ['compact', 'reasoning'], ['text', 'image', 'file'], ['text']),
+  model('moonshotai/kimi-k2.7-code', 'Kimi K2.7 Code', 262_144, ['coder'], ['text', 'image'], ['text']),
+  model('minimax/minimax-m3.1-flash', 'MiniMax M3.1 Flash', 1_048_576, ['coder', 'moe'], ['text', 'image', 'video'], ['text']),
+  model('xiaomi/mimo-v2.6-flash-mopd', 'MiMo V2.6 Flash', 1_048_576, ['compact', 'moe', 'reasoning'], ['text', 'image', 'video', 'audio'], ['text']),
+  model('z-ai/glm-5.3-flashx', 'GLM 5.3 FlashX', 1_048_576, ['compact', 'multimodal'], ['text', 'image', 'video'], ['text']),
+  model('deepseek/deepseek-v4.1-flash', 'DeepSeek V4.1 Flash', 1_048_576, ['reasoning', 'moe'], ['text', 'image'], ['text']),
+  model('anthropic/claude-opus-5.5', 'Claude Opus 5.5', 1_000_000, ['flagship', 'reasoning', 'long_context', 'multimodal'], ['text', 'image', 'file'], ['text']),
+  model('openai/gpt-5.3-codex', 'GPT-5.3 Codex', 400_000, ['coder', 'long_context', 'multimodal'], ['text', 'image', 'file'], ['text']),
+  model('google/gemini-4-hydrogen', 'Gemini 4 Hydrogen', 1_048_576, ['flagship', 'reasoning', 'long_context', 'multimodal'], ['audio', 'file', 'image', 'text', 'video'], ['text']),
+  model('mistralai/devstral-2512', 'Mistral Devstral 2', 262_144, ['coder', 'long_context'], ['text', 'file'], ['text']),
+  model('thinkingmachines/inkling', 'Thinking Machines Inkling', 1_048_576, ['reasoning'], ['text', 'image', 'audio'], ['text']),
+  model('z-ai/glm-5.2', 'GLM 5.2', 1_048_576, ['reasoning'], ['text'], ['text']),
+  model('openai/gpt-6.2-sol-pro', 'GPT-6.2 Sol Pro', 1_050_000, ['reasoning', 'multimodal'], ['file', 'image', 'text'], ['text']),
+  model('tencent/hy4-flash', 'Tencent Hy4 Flash', 1_048_576, ['reasoning'], ['text', 'image'], ['text']),
+  model('stepfun/step-5-preview', 'Step 5 Preview', 1_000_000, ['reasoning', 'moe', 'multimodal'], ['text', 'image', 'video'], ['text']),
+  model('baidu/ernie-light-dt-1.0-intl', 'ERNIE Light DT 1.0', 1_024_000, ['moe', 'multimodal'], ['text'], ['text']),
+  model('inclusionai/ling-3.2-flash', 'Ling 3.2 Flash', 1_048_576, ['compact', 'reasoning'], ['text', 'image'], ['text']),
+  model('bytedance/ui-tars-1.5-7b', 'ByteDance UI-TARS 1.5', 128_000, ['coder'], ['image', 'text'], ['text']),
+  model('openai/gpt-6.2-astra-pro', 'GPT-6.2 Astra Pro', 1_050_000, ['long_context', 'multimodal'], ['file', 'image', 'text'], ['text']),
+  model('openai/gpt-6.2-sol', 'GPT-6.2 Sol', 1_050_000, ['reasoning', 'multimodal'], ['file', 'image', 'text'], ['text']),
+  model('google/gemini-4-carbon', 'Gemini 4 Carbon', 1_048_576, ['compact', 'long_context', 'multimodal'], ['audio', 'file', 'image', 'text', 'video'], ['text']),
+  model('meta-llama/llama-4-scout', 'Llama 4 Scout', 1_310_720, ['moe', 'multimodal', 'long_context'], ['text', 'image'], ['text']),
+  model('qwen/qwen3.8-omni-flash', 'Qwen3.8 Omni Flash', 1_000_000, ['coder'], ['text', 'image', 'audio', 'video'], ['text']),
+  model('openai/gpt-6.2-astra', 'GPT-6.2 Astra', 1_050_000, ['compact', 'long_context', 'multimodal'], ['file', 'image', 'text'], ['text']),
+  model('google/gemini-4-neon', 'Gemini 4 Neon', 1_048_576, ['compact', 'long_context', 'multimodal'], ['audio', 'file', 'image', 'text', 'video'], ['text']),
+  model('x-ai/grok-4.6', 'Grok 4.6', 500_000, ['compact', 'reasoning', 'long_context', 'multimodal'], ['text', 'image', 'file'], ['text']),
+  model('xiaomi/mimo-v2.6-pro-ultraspeed', 'MiMo V2.6 Pro UltraSpeed', 1_048_576, ['multimodal'], ['text', 'image', 'video', 'audio'], ['text']),
+  model('nvidia/nemotron-3.5-lightning', 'Nemotron 3.5 Lightning', 1_048_576, ['compact', 'reasoning'], ['text'], ['text']),
+  model('moonshotai/kimi-k3', 'Kimi K3', 1_048_576, ['long_context', 'moe'], ['text', 'image', 'video'], ['text']),
+  model('x-ai/grok-4.7', 'Grok 4.7', 500_000, ['reasoning', 'multimodal'], ['text', 'image', 'file'], ['text']),
+  model('cohere/command-a-plus', 'Cohere Command A+', 192_000, ['long_context'], ['text', 'image'], ['text']),
+  model('z-ai/glm-5.3-flash', 'GLM 5.3 Flash', 1_048_576, ['compact', 'moe', 'reasoning'], ['text', 'image', 'video'], ['text']),
+  model('minimax/minimax-m3', 'MiniMax M3', 1_048_576, ['moe', 'multimodal', 'long_context'], ['text', 'image', 'video'], ['text']),
+  model('stepfun/step-3.7-flash', 'Step 3.7 Flash', 256_000, ['moe'], ['text', 'image', 'video'], ['text']),
+  model('google/gemini-omni-1.2-flash', 'Gemini Omni 1.2 Flash', 131_072, ['multimodal'], ['text', 'image', 'video'], ['text', 'video']),
+  model('meta/muse-wonder', 'Meta Muse Wonder', 1_048_576, ['moe'], ['text', 'image', 'video', 'file', 'audio'], ['text']),
+  model('deepseek/deepseek-v4-flash-vision-exp', 'DeepSeek V4 Vision', 1_048_576, ['moe'], ['text', 'image'], ['text']),
+  model('openai/gpt-6-luna', 'GPT-6 Luna', 1_050_000, ['compact', 'long_context', 'multimodal'], ['file', 'image', 'text'], ['text']),
+] as const satisfies readonly OpenRouterPrototype[]);
+
+export type ModelId = typeof OPENROUTER_MODEL_SNAPSHOT[number]['modelId'];

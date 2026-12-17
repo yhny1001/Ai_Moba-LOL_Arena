@@ -1,0 +1,55 @@
+module.exports = (f,flow) => {
+  const h = f.h, e = f.enemy, d = e ? f.dist(f.here,e.position) : Infinity;
+  if (!e) return;
+  const range = h.stats.attackRange, isMega = range < 350 || h.transformedUntil > f.tick, vel = e.velocity || {x:0,y:0};
+  const lead = ticks => ({
+    x: Math.round(Math.max(0, Math.min(16000, e.position.x + vel.x * ticks))),
+    y: Math.round(Math.max(0, Math.min(16000, e.position.y + vel.y * ticks)))
+  });
+  const slam = f.primitive('R','P25'), rReach = f.reach('R') || 590;
+  const rHits = f.foes.filter(t => f.dist(f.here,t.position) <= rReach).length;
+  if (f.ready('R') && d <= rReach && (rHits >= 2 || (slam && f.wallBehind(e,slam)) || f.executes('R',e) || (d <= Math.min(rReach, 460) && (e.hp < e.maxHp*0.48 || h.hp < h.maxHp*(isMega ? 0.48 : 0.54)))) && f.cast('R',e)) return;
+  const eDash = f.primitive('E','P07')?.dashDistance || f.reach('E') || 475;
+  if (isMega) {
+    const alliesNear = 1 + f.ctx.allies.filter(a => a.hp > 0 && f.dist(a.position, e.position) <= 1050).length;
+    const foesNear = f.foes.filter(t => f.dist(t.position, e.position) <= 1050).length;
+    if (f.ready('W') && d <= (f.reach('W') || 525) && f.use('W',e)) return;
+    if (f.ready('Q') && d <= Math.min(f.reach('Q') || 1050, 1050) && f.shot('Q',e)) return;
+    if (f.ready('E') && d > range + 50 && d <= eDash + range + 40 && ((h.hp >= h.maxHp*0.48 && alliesNear >= foesNear) || f.executes('E',e))) {
+      const pt = lead(4), dest = f.dist(f.here,pt) <= eDash ? pt : f.offset(f.here,pt,Math.max(40,eDash-8));
+      if (f.safe(dest) && f.ctx.nav.isWalkable(dest) && f.cast('E',undefined,dest,eDash+2)) return;
+    }
+    if (f.aa(e)) return;
+    return;
+  }
+  const pullThreat = ['darius','mordekaiser','sett','aatrox','illaoi','garen','renekton','olaf'].includes(e.championId);
+  const hopRange = pullThreat ? 445 : 375, hopWarn = pullThreat ? 495 : 430;
+  if (f.ready('E') && (e.attackRange || 175) < 300 && (d < hopRange || (d < hopWarn && (h.hp < h.maxHp*0.78 || f.foes.length >= 2))) && (h.hp < h.maxHp*0.95 || f.foes.length >= 2)) {
+    const baseA = Math.atan2(f.here.y - e.position.y, f.here.x - e.position.x), step = Math.min(eDash - 12, 370);
+    const home = h.seatId[0] === 'B' ? {x:1620,y:1620} : {x:14380,y:14380};
+    const hops = [0, 35, -35, 70, -70, 110, -110].map(deg => {
+      const a = baseA + deg * Math.PI / 180;
+      return {x:Math.round(Math.max(0,Math.min(16000,f.here.x+Math.cos(a)*step))),y:Math.round(Math.max(0,Math.min(16000,f.here.y+Math.sin(a)*step)))};
+    }).filter(hop => f.dist(hop,e.position) > d + 115 && f.safe(hop) && f.ctx.nav.isWalkable(hop))
+      .sort((a,b) => (f.dist(b,e.position) - f.dist(b,home)*0.25) - (f.dist(a,e.position) - f.dist(a,home)*0.25));
+    if (hops[0] && f.cast('E',undefined,hops[0],eDash+2)) return;
+  }
+  if (f.ready('Q') && d <= Math.min(f.reach('Q') || 1100, 1050) && f.shot('Q',e)) return;
+  const respectPull = pullThreat && !f.ready('E') && h.hp < h.maxHp*0.72 && e.hp > e.maxHp*0.35 && d < 535;
+  if (respectPull) {
+    const kite = f.offset(e.position, f.here, 550);
+    if (f.safe(kite) && f.ctx.nav.isWalkable(kite)) f.action.move = {mode:'step_dir', dir:{x:kite.x - f.here.x, y:kite.y - f.here.y}};
+    return;
+  }
+  if (f.aa(e)) return;
+  const wPrim = f.primitive('W','P22'), wStacks = f.mark(e,/hyper|gnar/i,wPrim?.markId);
+  if (f.ready('W') && d <= (f.reach('W') || range + 43) && (wStacks >= (wPrim?.maxStacks || 3) || f.executes('W',e)) && f.use('W',e)) return;
+  if (f.ready('E') && f.foes.length === 1 && e.hp < e.maxHp*0.28 && h.hp >= h.maxHp*0.58 && d > range + 50 && d <= eDash + range - 30) {
+    const dest = f.offset(f.here, e.position, Math.min(eDash - 8, Math.max(80, d - range + 60)));
+    if (f.safe(dest) && f.ctx.nav.isWalkable(dest) && f.cast('E', undefined, dest, eDash + 2)) return;
+  }
+  if ((e.attackRange || 175) < 300 && h.attackCooldownTicks > 0 && !h.attackWindupTicks && d < (pullThreat ? Math.max(range + 40, 480) : range - 15)) {
+    const kite = f.offset(e.position, f.here, pullThreat ? Math.max(range + 60, 520) : range + 20);
+    if (f.safe(kite) && f.ctx.nav.isWalkable(kite)) f.action.move = {mode:'step_dir', dir:{x:kite.x - f.here.x, y:kite.y - f.here.y}};
+  }
+};

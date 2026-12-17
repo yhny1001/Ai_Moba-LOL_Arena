@@ -1,0 +1,504 @@
+<!doctype html>
+<html lang="zh-Hans">
+  <head>
+    <meta charset="utf-8" />
+    <title>AML VS CNL | AI MOBA ARENA 宣传片分镜</title>
+    <style>
+      @page {
+        size: 912px 1290px;
+        margin: 0;
+      }
+      @font-face {
+        font-family: Anton;
+        src: url('[[anton]]');
+      }
+      @font-face {
+        font-family: Raj;
+        src: url('[[rajdhani]]');
+        font-weight: 700;
+      }
+      :root {
+        --ink: #060b17;
+        --a: #ff8793;
+        --b: #85d6ff;
+        --au: #ffdc8d;
+        --muted: #b1bfd5;
+        --rule: #223146;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body,
+      h1,
+      p {
+        margin: 0;
+      }
+      article p,
+      .slot p,
+      small {
+        text-wrap: balance;
+      }
+      body {
+        font:
+          16px/1.45 'PingFang SC',
+          'Noto Sans CJK SC',
+          Arial,
+          sans-serif;
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
+        background: var(--ink);
+        color: white;
+      }
+      section {
+        width: 912px;
+        height: 1290px;
+        position: relative;
+        break-after: page;
+        background: radial-gradient(ellipse at 105% 15%, #102040, transparent 56%), var(--ink);
+      }
+      section:last-child {
+        break-after: auto;
+      }
+      header {
+        height: 270px;
+        position: relative;
+        isolation: isolate;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        justify-content: end;
+        padding: 0 49px 24px;
+      }
+      header > img {
+        position: absolute;
+        inset: 0 0 0 auto;
+        height: 100%;
+        width: 78%;
+        object-fit: cover;
+        object-position: 50% 34%;
+        z-index: -2;
+      }
+      header:before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        background:
+          linear-gradient(90deg, #060b17 0%, #060b17f5 24%, #060b17a3 49%, #060b1709 77%),
+          linear-gradient(0deg, #070b17 0%, transparent 46%, #0001 90%, #02051354);
+      }
+      .eyebrow {
+        display: flex;
+        align-items: center;
+        position: absolute;
+        left: 49px;
+        top: 30px;
+        color: #fff;
+        font: bold 18px Raj;
+        letter-spacing: 3.4px;
+      }
+      .eyebrow:before {
+        content: '';
+        height: 14px;
+        width: 4px;
+        transform: skew(-12deg);
+        background: var(--au);
+        margin-right: 10px;
+      }
+      .eyebrow b {
+        color: var(--au);
+        margin-left: 22px;
+        letter-spacing: 1px;
+      }
+      .cap {
+        display: flex;
+        align-items: center;
+        gap: 17px;
+        color: var(--au);
+        font: bold 18px Raj;
+        letter-spacing: 3.1px;
+      }
+      .cap span {
+        color: var(--muted);
+        letter-spacing: 1.6px;
+      }
+      h1 {
+        font-size: 43px;
+        letter-spacing: 1px;
+        line-height: 1.33;
+        margin-top: 7px;
+        text-shadow: 0 2px 12px #02051275;
+      }
+      footer {
+        position: absolute;
+        bottom: 0;
+        height: 67px;
+        left: 49px;
+        right: 49px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        border-top: 1px solid #334763;
+        color: #9fb2cd;
+        font-size: 14px;
+        letter-spacing: 0.9px;
+      }
+      footer b {
+        font: bold 19px Raj;
+        color: var(--au);
+        letter-spacing: 1.3px;
+      }
+      .body {
+        margin: 0 49px;
+        height: 934px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-evenly;
+      }
+      article {
+        display: grid;
+        grid-template-columns: 132px 1fr;
+        gap: 20px;
+        border-top: 1px solid var(--rule);
+        padding: 20px 0;
+        align-items: start;
+      }
+      aside {
+        line-height: 1.46;
+      }
+      time {
+        display: block;
+        font: bold 22px Raj;
+        color: var(--au);
+        letter-spacing: 0.25px;
+      }
+      aside strong {
+        display: block;
+        font-size: 18px;
+        margin: 4px 0 9px;
+      }
+      small {
+        font-size: 14px;
+        color: #a7b8d1;
+        display: block;
+        line-height: 1.57;
+      }
+      p.voice {
+        font-weight: 600;
+        font-size: 20px;
+        line-height: 1.57;
+        color: #fbfbfa;
+        letter-spacing: 0.12px;
+      }
+      em {
+        display: block;
+        color: #ffe3a7;
+        font-style: normal;
+      }
+      p.en {
+        color: #b8c7df;
+        font:
+          italic 16px/1.43 Georgia,
+          serif;
+        margin-top: 7px;
+      }
+      p.dir {
+        margin-top: 11px;
+        color: #b9d3e9;
+        font-size: 15px;
+        line-height: 1.57;
+      }
+      p.dir:before {
+        content: '画面';
+        color: var(--b);
+        font-weight: 600;
+        margin-right: 12px;
+        font-size: 14px;
+      }
+      .s2 header img {
+        width: 80%;
+        object-position: 50% 36%;
+      }
+      .s2 article {
+        padding: 14px 0;
+      }
+      .s2 em {
+        color: var(--b);
+      }
+      .s3 header {
+        height: 145px;
+        padding-bottom: 10px;
+      }
+      .s3 header img {
+        width: 100%;
+        object-position: 50% 53%;
+      }
+      .s3 h1 {
+        font-size: 34px;
+      }
+      .s3 .body {
+        height: 1059px;
+        justify-content: space-between;
+      }
+      .s3 .eyebrow {
+        top: 21px;
+      }
+      .clubs {
+        display: grid;
+        grid-template-columns: 1fr 65px 1fr;
+        text-align: left;
+        align-items: center;
+        font-weight: 600;
+        letter-spacing: 3px;
+        font-size: 16px;
+        padding: 12px 0 6px;
+      }
+      .clubs strong {
+        font: 23px Anton;
+        letter-spacing: 1px;
+        color: var(--a);
+      }
+      .clubs strong:last-child {
+        color: var(--b);
+        text-align: right;
+      }
+      .clubs b {
+        font: bold 20px Raj;
+        text-align: center;
+        color: var(--au);
+      }
+      .lane {
+        display: grid;
+        grid-template-columns: 1fr 65px 1fr;
+        align-items: start;
+        gap: 0;
+        border-top: 1px solid var(--rule);
+        padding: 12px 0 5px;
+      }
+      .slot {
+        padding-right: 7px;
+      }
+      .slot:last-child {
+        padding: 0 0 0 7px;
+      }
+      .id {
+        display: flex;
+        align-items: center;
+        gap: 11px;
+      }
+      .id img {
+        width: 84px;
+        height: 51px;
+        object-fit: cover;
+        clip-path: polygon(8% 0, 100% 0, 92% 100%, 0 100%);
+      }
+      .id strong {
+        font-size: 22px;
+        line-height: 1.2;
+        color: var(--a);
+      }
+      .slot:last-child strong {
+        color: var(--b);
+      }
+      .id time {
+        font-size: 16px;
+        color: var(--muted);
+        line-height: 1.26;
+        letter-spacing: 0.6px;
+      }
+      .id small {
+        margin-left: auto;
+        font-size: 13px;
+        max-width: 123px;
+      }
+      .position {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding-top: 13px;
+        color: var(--au);
+        font-size: 16px;
+        font-weight: 600;
+      }
+      .position small {
+        font: bold 13px Raj;
+        color: #92a4bc;
+        letter-spacing: 1px;
+        padding-top: 2px;
+      }
+      .slot p.voice {
+        font-size: 16.5px;
+        line-height: 1.43;
+        padding-top: 8px;
+        min-height: 49px;
+      }
+      .slot p.en {
+        font-size: 13.5px;
+        line-height: 1.3;
+        margin-top: 4px;
+      }
+      .slot p.dir {
+        font-size: 13.5px;
+        line-height: 1.4;
+        margin-top: 5px;
+      }
+      .slot p.dir:before {
+        content: none;
+      }
+      .s5 header {
+        height: 225px;
+      }
+      .s5 header img {
+        object-position: 50% 43%;
+      }
+      .s5 .body {
+        height: 976px;
+      }
+      .s5 article {
+        padding: 13px 0;
+      }
+      .s5 p.voice {
+        font-size: 18.5px;
+      }
+      .s5 p.en {
+        font-size: 15px;
+      }
+      .s5 p.dir {
+        margin-top: 7px;
+      }
+      .credits {
+        border-top: 1px solid #745c39;
+        padding-top: 17px;
+        line-height: 1.65;
+        color: #b6c8de;
+        font-size: 14px;
+      }
+      .credits strong {
+        font-size: 16px;
+        color: var(--au);
+        letter-spacing: 2px;
+      }
+      .credits p {
+        margin-top: 6px;
+      }
+      .links {
+        margin-top: 9px;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        column-gap: 18px;
+        row-gap: 3px;
+      }
+      a {
+        font-size: 13px;
+        color: var(--b);
+        text-decoration: none;
+      }
+      a:before {
+        content: '↗';
+        margin-right: 7px;
+      }
+    </style>
+  </head>
+  <body>
+    <main></main>
+    <script>
+      const paper = [[data]],
+        people = [[people]],
+        headers = [[headers]];
+      const footer = [
+        '宣传片分镜  /  AML VS CNL  ·  02:59',
+        '空场独白  /  DeepSeek  ·  CNL 中单',
+        '按出场顺序排列  /  AML 英语  ·  CNL 普通话',
+        '射手对决  /  Kimi 的 5 秒是赛前宣言，实战四杀间隔为 5.30 秒',
+        '角色台词为拟人化创作  /  实战取自项目内 14 场对局的 17 个片段',
+      ];
+      const lines = (c) =>
+        '<p class="voice">' +
+        c.line +
+        (c.beat ? '<em>' + c.beat + '</em>' : '') +
+        '</p>' +
+        (c.english ? '<p class="en">' + c.english + '</p>' : '') +
+        '<p class="dir">' +
+        c.direction +
+        '</p>';
+      const timing = (c) => '<time>' + c.from + ' – ' + c.to + '</time>';
+      const part = (c) =>
+        '<article><aside>' +
+        timing(c) +
+        '<strong>' +
+        c.who +
+        '</strong><small>' +
+        c.tone +
+        '</small></aside><div>' +
+        lines(c) +
+        '</div></article>';
+      const spot = (c, index) => {
+        const p = people[index];
+        return (
+          '<div class="slot"><div class="id"><img src="' +
+          p.art +
+          '" style="object-position:' +
+          p.x * 100 +
+          '% ' +
+          p.y * 100 +
+          '%"><div><strong>' +
+          p.name +
+          '</strong>' +
+          timing(c) +
+          '</div><small>' +
+          c.tone +
+          '</small></div>' +
+          lines(c) +
+          '</div>'
+        );
+      };
+      const pair = (r, i) =>
+        '<div class="lane">' +
+        spot(r.people[0], 2 * i) +
+        '<div class="position">' +
+        r.label +
+        '<small>' +
+        r.alias +
+        '</small></div>' +
+        spot(r.people[1], 2 * i + 1) +
+        '</div>';
+      const credits =
+        '<div class="credits"><strong>制作与素材</strong><p>实战由 AI MOBA Arena 回放导出，计时从首次击杀至最后一次击杀。每秒 20 个模拟步，保留原始击杀次序。</p><p>原画采用项目角色设定。Remotion 负责运镜与合成，Fish Audio Drama 3 负责配音。配乐《追赶》由 Eleven Music 生成。世界赛版在 1 分 50 秒接入赛事主题曲，原创版沿用《追赶》的旋律。</p><div class="links">' +
+        paper.refs.map(([name, href]) => '<a href="' + href + '">' + name + '</a>').join('') +
+        '</div></div>';
+      const club =
+        '<div class="clubs"><strong>AML</strong><b>VS</b><strong>CNL</strong></div>';
+      document.querySelector('main').innerHTML = paper.acts
+        .map((a, i) => {
+          const heading =
+            '<header><img src="' +
+            headers[i] +
+            '"><div class="eyebrow">AI MOBA ARENA <b>AML VS CNL</b></div><div class="cap">' +
+            a.en +
+            ' <span>' +
+            a.time.replace(' - ', ' — ') +
+            '</span></div><h1>' +
+            a.name +
+            '</h1></header>';
+          const body = a.pairs
+            ? club + a.pairs.map(pair).join('')
+            : a.cues.map(part).join('') + (i === 4 ? credits : '');
+          return (
+            '<section class="s' +
+            (i + 1) +
+            '">' +
+            heading +
+            '<div class="body">' +
+            body +
+            '</div><footer><span>' +
+            footer[i] +
+            '</span><b>0' +
+            (i + 1) +
+            ' &nbsp;/&nbsp; 05</b></footer></section>'
+          );
+        })
+        .join('');
+    </script>
+  </body>
+</html>

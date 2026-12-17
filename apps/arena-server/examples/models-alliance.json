@@ -1,0 +1,76 @@
+{
+  "bindings": {
+    "B1": {
+      "model": "b1-model-id",
+      "protocol": "openai_chat",
+      "baseUrl": "https://blue.example.invalid/v1",
+      "apiKeyEnv": "ARENA_BLUE_API_KEY"
+    },
+    "B2": {
+      "model": "b2-model-id",
+      "protocol": "openai_chat",
+      "baseUrl": "https://blue.example.invalid/v1",
+      "apiKeyEnv": "ARENA_BLUE_API_KEY"
+    },
+    "B3": {
+      "model": "b3-model-id",
+      "protocol": "openai_chat",
+      "baseUrl": "https://blue.example.invalid/v1",
+      "apiKeyEnv": "ARENA_BLUE_API_KEY"
+    },
+    "B4": {
+      "model": "b4-model-id",
+      "protocol": "openai_chat",
+      "baseUrl": "https://blue.example.invalid/v1",
+      "apiKeyEnv": "ARENA_BLUE_API_KEY"
+    },
+    "B5": {
+      "model": "b5-model-id",
+      "protocol": "openai_chat",
+      "baseUrl": "https://blue.example.invalid/v1",
+      "apiKeyEnv": "ARENA_BLUE_API_KEY"
+    },
+    "R1": {
+      "model": "r1-model-id",
+      "protocol": "anthropic_messages",
+      "baseUrl": "https://red.example.invalid",
+      "apiKeyEnv": "ARENA_RED_API_KEY"
+    },
+    "R2": {
+      "model": "r2-model-id",
+      "protocol": "anthropic_messages",
+      "baseUrl": "https://red.example.invalid",
+      "apiKeyEnv": "ARENA_RED_API_KEY"
+    },
+    "R3": {
+      "model": "r3-model-id",
+      "protocol": "anthropic_messages",
+      "baseUrl": "https://red.example.invalid",
+      "apiKeyEnv": "ARENA_RED_API_KEY"
+    },
+    "R4": {
+      "model": "r4-model-id",
+      "protocol": "anthropic_messages",
+      "baseUrl": "https://red.example.invalid",
+      "apiKeyEnv": "ARENA_RED_API_KEY"
+    },
+    "R5": {
+      "model": "r5-model-id",
+      "protocol": "anthropic_messages",
+      "baseUrl": "https://red.example.invalid",
+      "apiKeyEnv": "ARENA_RED_API_KEY"
+    },
+    "blue": {
+      "model": "blue-model-id",
+      "protocol": "openai_chat",
+      "baseUrl": "https://blue.example.invalid/v1",
+      "apiKeyEnv": "ARENA_BLUE_API_KEY"
+    },
+    "red": {
+      "model": "red-model-id",
+      "protocol": "anthropic_messages",
+      "baseUrl": "https://red.example.invalid",
+      "apiKeyEnv": "ARENA_RED_API_KEY"
+    }
+  }
+}

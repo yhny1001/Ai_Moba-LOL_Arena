@@ -1,0 +1,7 @@
+node_modules/
+.cache/
+dist/
+out/
+public/cdragon/
+public/media/
+.env

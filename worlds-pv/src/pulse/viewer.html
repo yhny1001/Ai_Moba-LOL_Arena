@@ -1,0 +1,1015 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>国模 VS 美模 · AI MOBA ARENA</title>
+    <link rel="icon" href="data:," />
+    <style>
+      @font-face {
+        font-family: Anton;
+        src: url('asset:anton');
+      }
+      @font-face {
+        font-family: Raj;
+        src: url('asset:raj');
+      }
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        color-scheme: dark;
+        --gold: #ffdc94;
+        --blue: #8bd6ff;
+        --red: #ff9094;
+        --dim: #94a4bd;
+        --thin: #ffffff24;
+        --team: var(--gold);
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        color: #f9fbff;
+        background: #030610;
+        font:
+          500 15px/1.5 'PingFang SC',
+          'Microsoft YaHei',
+          sans-serif;
+      }
+      body:before {
+        content: '';
+        position: fixed;
+        inset: 0;
+        background:
+          radial-gradient(ellipse at 0 10%, #0c2669aa, transparent 60%),
+          radial-gradient(ellipse at 98% 8%, #55193055, transparent 52%),
+          linear-gradient(144deg, transparent 30%, #1b2d5019 30.1%, transparent 67%);
+        pointer-events: none;
+        z-index: -1;
+      }
+      body[data-side='cn'] {
+        --team: var(--blue);
+      }
+      body[data-side='us'] {
+        --team: var(--red);
+      }
+      button,
+      a {
+        color: inherit;
+        font: inherit;
+      }
+      button {
+        border: 0;
+        padding: 0;
+        background: none;
+        cursor: pointer;
+        text-align: left;
+      }
+      button:focus-visible,
+      a:focus-visible {
+        outline: 3px solid #ffd676;
+        outline-offset: 3px;
+      }
+      header,
+      main,
+      footer {
+        width: min(94vw, 1620px);
+        margin: auto;
+      }
+      header,
+      footer,
+      .head,
+      .brand,
+      .split,
+      .meta,
+      .number {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      header {
+        padding: 24px 0 22px;
+        gap: 24px;
+      }
+      .brand {
+        font: 400 clamp(20px, 2.1vw, 32px)/1 Anton;
+        gap: 14px;
+        letter-spacing: 1px;
+      }
+      .brand svg {
+        width: 46px;
+        height: 38px;
+        fill: var(--gold);
+      }
+      .meta {
+        color: #bac8df;
+        font: 700 16px/1.25 Raj;
+        gap: 16px;
+        letter-spacing: 2px;
+      }
+      .meta span + span {
+        border-left: 1px solid #ffffff47;
+        padding-left: 17px;
+      }
+      .board {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(296px, 23.5%);
+        gap: clamp(18px, 2.1vw, 36px);
+        align-items: start;
+      }
+      .film {
+        aspect-ratio: 16/9;
+        position: relative;
+        background: #000;
+        box-shadow:
+          0 22px 70px #0008,
+          0 0 0 1px #aacaff30;
+        overflow: hidden;
+        isolation: isolate;
+      }
+      video {
+        width: 100%;
+        height: 100%;
+        display: block;
+        object-fit: contain;
+      }
+      #poster {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-flow: column;
+        align-items: center;
+        justify-content: flex-end;
+        overflow: hidden;
+        width: 100%;
+        padding-bottom: 3.2%;
+        isolation: isolate;
+      }
+      #poster[hidden] {
+        display: none;
+      }
+      #poster:before,
+      #poster:after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+      }
+      #poster:before {
+        background: center/cover url('Cover.png');
+        animation: push 11s ease-in-out alternate infinite;
+      }
+      #poster:after {
+        background: linear-gradient(0deg, #01040cdd, transparent 27%);
+      }
+      @keyframes push {
+        to {
+          transform: scale(1.048);
+        }
+      }
+      .play {
+        margin-top: 3.4%;
+        font-size: clamp(13px, 1.12vw, 19px);
+        font-weight: 800;
+        padding: 0.64em 1.8em;
+        letter-spacing: 0.09em;
+        color: #06132a;
+        display: flex;
+        align-items: center;
+        gap: 0.77em;
+        background: var(--gold);
+        clip-path: polygon(9px 0, 100% 0, calc(100% - 9px) 100%, 0 100%);
+        transition: transform 0.24s;
+      }
+      #poster:hover .play {
+        background: #ffe8b8;
+        transform: scale(1.055);
+      }
+      .play svg {
+        width: 1em;
+        height: 1em;
+        fill: currentColor;
+      }
+      #bar {
+        height: 3px;
+        background: #243451;
+      }
+      #timebar {
+        height: 100%;
+        width: 0;
+        background: var(--team);
+        box-shadow: 0 0 20px var(--team);
+      }
+      .split {
+        gap: 15px;
+        margin: 14px 0;
+      }
+      .split strong {
+        font-size: clamp(16px, 1.4vw, 22px);
+      }
+      .number {
+        color: var(--team);
+        font: 700 18px Raj;
+        gap: 10px;
+        letter-spacing: 0.06em;
+      }
+      #status {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        color: var(--team);
+        font-size: 13px;
+      }
+      #status:before {
+        content: '';
+        width: 6px;
+        height: 6px;
+        transform: rotate(45deg);
+        background: currentColor;
+        box-shadow: 0 0 12px currentColor;
+      }
+      aside {
+        min-width: 0;
+      }
+      .head {
+        margin: 0 0 12px;
+        color: white;
+        font-weight: 750;
+        font-size: clamp(17px, 1.35vw, 24px);
+        line-height: 1.4;
+      }
+      .minor {
+        font: 700 13px Raj;
+        color: #9caccc;
+        letter-spacing: 2.5px;
+      }
+      .teams {
+        display: grid;
+        gap: 10px;
+      }
+      .team {
+        position: relative;
+        isolation: isolate;
+        overflow: hidden;
+        height: clamp(78px, 6.7vw, 120px);
+        box-shadow: inset 0 0 0 1px var(--thin);
+        color: #fff;
+        transition: box-shadow 0.2s;
+        display: flex;
+        align-items: center;
+        padding: 0 6%;
+      }
+      .team:before,
+      .team:after {
+        content: '';
+        position: absolute;
+        inset: 1px;
+        z-index: -2;
+        transition: transform 0.45s;
+      }
+      .team:after {
+        z-index: -1;
+        background: linear-gradient(90deg, var(--bg) 0%, var(--bg) 26%, transparent 75%);
+      }
+      .team:first-child {
+        --col: var(--blue);
+        --bg: #06275b;
+      }
+      .team:last-child {
+        --col: var(--red);
+        --bg: #520e24;
+      }
+      .team:before {
+        background:
+          repeating-linear-gradient(-64deg, transparent 0 19px, #ffffff16 20px 21px, transparent 22px 32px),
+          radial-gradient(ellipse at 82% 80%, var(--col) -45%, var(--bg) 68%);
+      }
+      .team svg {
+        position: absolute;
+        right: 7%;
+        width: 24%;
+        height: 85%;
+        color: var(--col);
+        filter: drop-shadow(0 0 14px var(--col));
+        transform: skewX(-7deg);
+        transition: transform 0.32s;
+      }
+      .team:hover svg {
+        transform: skewX(-7deg) scale(1.13);
+      }
+      .team:hover:before {
+        transform: scale(1.08);
+      }
+      .team:hover,
+      .team[aria-pressed='true'] {
+        box-shadow: inset 0 0 0 2px var(--col);
+      }
+      .team span {
+        font-size: clamp(19px, 1.6vw, 28px);
+        font-weight: 900;
+        letter-spacing: 2px;
+        text-shadow: 0 3px 15px #020817;
+      }
+      .team span:before {
+        content: attr(data-label);
+        display: block;
+        font: 700 15px Raj;
+        color: var(--col);
+        letter-spacing: 2px;
+      }
+      .team[aria-pressed='true'] span:before {
+        content: '已应援';
+      }
+      .team[aria-pressed='true']:after {
+        border-left: 5px solid var(--col);
+      }
+      aside .head:nth-of-type(3) {
+        margin-top: clamp(17px, 1.5vw, 25px);
+      }
+      #matchups {
+        border-top: 1px solid var(--thin);
+      }
+      .lane {
+        display: grid;
+        align-items: center;
+        grid-template-columns: 1fr 53px 1fr;
+        text-align: center;
+        width: 100%;
+        padding: 0 12px;
+        height: clamp(40px, 3.52vw, 60px);
+        font: 700 clamp(17px, 1.4vw, 24px) Raj;
+        letter-spacing: 0.02em;
+        border-bottom: 1px solid var(--thin);
+        transition: background 0.2s;
+      }
+      .lane span:nth-child(1) {
+        color: var(--blue);
+        text-align: left;
+      }
+      .lane span:last-child {
+        color: var(--red);
+        text-align: right;
+      }
+      .lane span:nth-child(2) {
+        color: #d2ddf0;
+        font:
+          500 13px 'PingFang SC',
+          sans-serif;
+      }
+      .lane:hover,
+      .lane.active {
+        background: #ffffff10;
+      }
+      .lane.active span:nth-child(2) {
+        color: var(--gold);
+      }
+      .lane button {
+        text-align: center;
+        height: 100%;
+        padding-inline: 5px;
+      }
+      .lane button:first-child {
+        text-align: left;
+        color: var(--blue);
+      }
+      .lane button:last-child {
+        text-align: right;
+        color: var(--red);
+      }
+      .lane button:nth-child(2) {
+        font:
+          600 13px 'PingFang SC',
+          sans-serif;
+        color: #d7e4fa;
+      }
+      .lane button:hover,
+      .lane button.active {
+        background: #ffe49616;
+        color: var(--gold);
+      }
+      .lane button.spotlight {
+        background: linear-gradient(90deg, #ffdc9436, transparent);
+        box-shadow: inset 3px 0 var(--gold);
+        color: var(--gold);
+      }
+      .lane button.spotlight:last-child {
+        background: linear-gradient(270deg, #ffdc9436, transparent);
+        box-shadow: inset -3px 0 var(--gold);
+      }
+      #headline.live {
+        color: var(--gold);
+      }
+      #slow {
+        font-weight: 700;
+        border: 1px solid #85c5ffaa;
+        padding: 4px 10px;
+        color: var(--blue);
+      }
+      #slow[aria-pressed='true'] {
+        color: #05172c;
+        background: var(--blue);
+      }
+      body[data-edition='cast'] .chapter span {
+        white-space: nowrap;
+      }
+      body[data-edition='cast'] .chapter {
+        padding-inline: clamp(7px, 1vw, 14px);
+      }
+      @media (min-width: 1081px) and (max-width: 1270px) {
+        body[data-edition='cast'] .chapter {
+          font-size: 13px;
+          gap: 2px;
+        }
+      }
+      nav {
+        display: grid;
+        grid-template-columns: repeat(6, 1fr);
+        gap: 12px;
+        margin-top: 18px;
+      }
+      nav button {
+        padding: 12px 14px 13px;
+        border-top: 2px solid #374865;
+        background: #0b142760;
+        display: flex;
+        gap: 6px;
+        justify-content: space-between;
+        align-items: center;
+        font-size: clamp(13px, 1.15vw, 19px);
+        font-weight: 650;
+        transition: background 0.3s;
+      }
+      nav button b {
+        font: 700 16px Raj;
+        color: #99aecc;
+      }
+      nav button:hover,
+      nav button.active {
+        color: var(--gold);
+        border-color: var(--gold);
+        background: #ffd1790c;
+      }
+      nav button.active b {
+        color: inherit;
+      }
+      footer {
+        margin: 25px auto 0;
+        padding: 15px 0 25px;
+        gap: 16px;
+        color: var(--dim);
+        border-top: 1px solid var(--thin);
+        font-size: 12px;
+      }
+      footer a {
+        color: #e4ebff;
+        text-decoration: none;
+      }
+      footer a:hover {
+        text-decoration: underline;
+      }
+      footer small {
+        display: block;
+        margin-top: 4px;
+        font-size: 12px;
+      }
+      footer div {
+        display: flex;
+        gap: 22px;
+        white-space: nowrap;
+      }
+      #burst {
+        pointer-events: none;
+        opacity: 0;
+        position: absolute;
+        inset: 0;
+        z-index: 2;
+        display: grid;
+        place-items: center;
+        overflow: hidden;
+        background: linear-gradient(105deg, #030813ea, #061638a0);
+      }
+      #burst b {
+        color: white;
+        font:
+          900 clamp(24px, 4.1vw, 71px) 'PingFang SC',
+          sans-serif;
+        letter-spacing: 0.12em;
+        padding: 10px 5%;
+        border-block: 2px solid var(--team);
+        text-shadow: 0 0 35px var(--team);
+      }
+      #burst.on {
+        animation: flag 1.45s both;
+      }
+      @keyframes flag {
+        0% {
+          opacity: 0;
+          clip-path: polygon(0 0, 0 0, 0 100%, 0 100%);
+        }
+        21%,
+        70% {
+          opacity: 1;
+          clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%);
+        }
+        100% {
+          opacity: 0;
+          clip-path: polygon(100% 0, 100% 0, 100% 100%, 100% 100%);
+        }
+      }
+      @media (max-width: 1080px) {
+        .board {
+          grid-template-columns: 1fr;
+        }
+        .teams {
+          grid-template-columns: 1fr 1fr;
+        }
+        .team {
+          height: 92px;
+        }
+        .lane {
+          height: 45px;
+          font-size: 21px;
+        }
+        #matchups {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 0 25px;
+        }
+        .split {
+          margin-bottom: 0;
+        }
+        nav {
+          grid-template-columns: repeat(3, 1fr);
+        }
+        .play {
+          padding: 0.5em 1.45em;
+          font-size: 12px;
+        }
+        .lane {
+          height: 38px;
+          font-size: 18px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #poster:before {
+          animation: none;
+        }
+        .team:before {
+          transition: none;
+        }
+        #burst.on {
+          animation-duration: 0.1s;
+        }
+      }
+      #fork {
+        position: absolute;
+        top: 17%;
+        left: 4%;
+        width: clamp(163px, 32%, 360px);
+        padding: 1.7%;
+        background: #020716e8;
+        box-shadow: 0 0 32px #0006;
+        font-size: clamp(12px, 1.25vw, 20px);
+      }
+      #fork strong {
+        display: block;
+        font-size: 1.2em;
+        letter-spacing: 0.033em;
+      }
+      .picks {
+        display: flex;
+        gap: 8px;
+        margin: 0.58em 0 0.24em;
+      }
+      .picks button {
+        text-align: center;
+        flex: 1;
+        color: #10172d;
+        font-weight: 800;
+        background: var(--gold);
+        padding: 0.62em 2px;
+      }
+      .picks button + button {
+        background: var(--blue);
+      }
+      .picks button:hover {
+        background: #fff;
+      }
+      #limit {
+        width: 100%;
+        height: 3px;
+        background: var(--gold);
+        position: absolute;
+        left: 0;
+        bottom: 0;
+        transform-origin: left;
+        transition: transform 0.25s linear;
+      }
+      #how {
+        display: flex;
+        align-items: center;
+        gap: 15px;
+        margin-top: 22px;
+        color: #b5c3d8;
+        font-size: 14px;
+        flex-wrap: wrap;
+      }
+      #decision {
+        color: var(--gold);
+        border-left: 3px solid var(--gold);
+        padding: 3px 11px;
+        font-weight: 700;
+        background: #ffdb8a12;
+      }
+      #decision:hover {
+        color: white;
+      }
+      #choice {
+        font-weight: 700;
+        color: var(--gold);
+      }
+      @media (max-width: 650px) {
+        header {
+          padding: 15px 0;
+          gap: 8px;
+        }
+        .brand {
+          gap: 8px;
+          white-space: nowrap;
+          font-size: clamp(16px, 5.1vw, 21px);
+        }
+        .brand svg {
+          width: 29px;
+          height: 26px;
+        }
+        .meta {
+          font-size: 14px;
+          letter-spacing: 0.3px;
+          white-space: nowrap;
+        }
+        .meta span:last-child {
+          display: none;
+        }
+        #matchups {
+          grid-template-columns: 1fr;
+        }
+        nav {
+          gap: 7px;
+          margin-top: 14px;
+        }
+        nav button {
+          flex-direction: column;
+          align-items: flex-start;
+          padding: 8px 10px;
+          gap: 2px;
+          white-space: nowrap;
+        }
+        nav button b {
+          font-size: 14px;
+        }
+        .team {
+          height: 64px;
+        }
+        .team span {
+          font-size: 17px;
+        }
+        .team span:before {
+          font-size: 12px;
+        }
+        .head {
+          margin-bottom: 8px;
+        }
+        footer {
+          flex-direction: column;
+          align-items: flex-start;
+          margin-top: 16px;
+        }
+        #fork {
+          top: 9%;
+          left: 2%;
+          font-size: 12px;
+        }
+        #fork strong {
+          font-size: 13px;
+        }
+        #how {
+          gap: 9px;
+          font-size: 12px;
+        }
+        .split {
+          gap: 5px;
+          flex-wrap: wrap;
+        }
+        .split strong {
+          font-size: 13px;
+        }
+        .number {
+          font-size: 13px;
+        }
+        #poster {
+          padding-bottom: 2%;
+        }
+        .play {
+          padding: 0.41em 1.2em;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 140 112" aria-hidden="true">
+          <path
+            d="M70 0 86 32 70 79 54 32Z M3 20 43 38 63 84 32 66Z M137 20 97 38 77 84 108 66Z M35 78 70 93 105 78 98 94 70 107 42 94Z"
+          /></svg
+        >AI MOBA ARENA
+      </div>
+      <div class="meta"><span>5V5　/　02:30</span><span>1080P　60 FPS</span></div>
+    </header>
+    <main>
+      <div class="board">
+        <section>
+          <div class="film">
+            <video
+              id="trailer"
+              playsinline
+              controls
+              preload="metadata"
+              aria-label="国模对美模项目宣传片，音乐版"
+              src="AI-MOBA-Pulse.mp4"
+            ></video>
+            <button id="poster" aria-label="播放交互版宣传片">
+              <span class="play"
+                ><svg viewBox="0 0 16 16"><path d="M3 1 15 8 3 15Z" /></svg><span id="playLabel">开始放映</span></span
+              >
+            </button>
+            <div id="fork" hidden>
+              <strong>你会怎么走？</strong>
+              <div class="picks"><button id="chase">追击</button><button id="scout">先探视野</button></div>
+              <i id="limit"></i>
+            </div>
+            <div id="burst" aria-hidden="true"><b></b></div>
+          </div>
+          <div id="bar"><div id="timebar"></div></div>
+          <div class="split">
+            <strong id="headline">十个大模型，自己写代码打职业</strong
+            ><span class="number" id="clock">00:00 / 02:30</span>
+          </div>
+        </section>
+        <aside>
+          <div class="head">你站哪边？<span id="status" aria-live="polite">选择应援队伍</span></div>
+          <div class="teams">
+            <button class="team" data-team="cn" aria-pressed="false" aria-label="支持全华班">
+              <svg viewBox="0 0 100 100" aria-hidden="true" fill="currentColor">
+                <path
+                  d="M91 20 59 7 18 34 9 72 39 91 77 76 88 54 46 71 33 60 44 37 74 38ZM80 22 59 18 42 27Z"
+                  fill-rule="evenodd"
+                />
+                <path d="M87 39 60 43 51 54 88 46Z" fill="#fff" /></svg
+              ><span data-label="CNL">全华班</span>
+            </button>
+            <button class="team" data-team="us" aria-pressed="false" aria-label="支持全美班">
+              <svg viewBox="0 0 100 100" aria-hidden="true" fill="currentColor">
+                <path d="M52 5 97 86 71 79 52 39 28 79 4 86Z" />
+                <path d="M28 62 52 84 75 62 52 69Z" fill="#fff" /></svg
+              ><span data-label="AML">全美班</span>
+            </button>
+          </div>
+          <div class="head">五路对位<span class="minor">PLAY MATCHUPS</span></div>
+          <div id="matchups"></div>
+        </aside>
+      </div>
+      <nav aria-label="宣传片章节"></nav>
+      <div id="how">
+        <button id="slow" hidden aria-pressed="false">0.5× 慢放</button>
+        <button id="decision">跳到河道决策　↗</button
+        ><span id="proposal">00:56 到达河道，选择追击或探视野。未选择时按完整剧情播放。</span
+        ><span id="choice" role="status"></span>
+      </div>
+    </main>
+    <footer>
+      <span>
+        策略为剧情演绎　·　应援仅在本机生效
+        <small>配乐选段《2026 World Championship Theme》 · League of Legends Music &amp; Pentakill</small>
+      </span>
+      <div><a href="AI-MOBA-Pulse.mp4" download>保存视频</a><a href="Cover.png" download>保存封面</a></div>
+    </footer>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const video = $('trailer');
+      const fork = $('fork');
+      const cast = document.body.dataset.edition === 'cast';
+      const highlights = [];
+      const headline = $('headline');
+      const tagline = headline.textContent;
+      const text = cast ? '点击选手看个人特写，或选一段实战慢放。' : $('proposal').textContent;
+      const plays = [
+        [4.88, 8.48, '千问秒杀'],
+        [64, 70.38, '中单反打'],
+        [94.48, 99.94, '惩戒抢龙'],
+        [106.13, 111.59, '高地强攻'],
+        [126.09, 131.89, 'Kimi 收割'],
+      ];
+      let slow;
+      const slowButton = $('slow');
+      function restoreSpeed() {
+        if (!slow) return;
+        video.playbackRate = 1;
+        slow = undefined;
+        slowButton.setAttribute('aria-pressed', 'false');
+        $('choice').textContent = '';
+      }
+      if (cast) {
+        $('decision').textContent = '挑一段实战　↗';
+        $('proposal').textContent = text;
+        slowButton.hidden = false;
+        slowButton.onclick = () => {
+          if (slow) {
+            restoreSpeed();
+            update();
+            return;
+          }
+          const play = atPlay(video.currentTime);
+          seek(play[0]);
+          slow = play;
+          video.playbackRate = 0.5;
+          slowButton.setAttribute('aria-pressed', 'true');
+          $('choice').textContent = '慢放中 · ' + play[2];
+          update();
+          if (innerWidth <= 1080) video.scrollIntoView({block: 'center'});
+        };
+      }
+      function atPlay(t) {
+        return plays[t < 56.5 ? 0 : t < 89.9 ? 1 : t < 103.4 ? 2 : t < 113.5 ? 3 : 4];
+      }
+      function pick(verb, at) {
+        fork.hidden = true;
+        $('proposal').textContent = '可跳回河道尝试另一条路线。';
+        $('choice').textContent = '已选 · ' + verb;
+        seek(at);
+      }
+      $('chase').onclick = () => pick('追击', 64);
+      $('scout').onclick = () => pick('先探视野', 84.54);
+      $('decision').onclick = () => {
+        if (cast) {
+          const target = video.currentTime < 89.9 ? 89.9 : 56.5;
+          seek(target);
+          if (innerWidth <= 1080) video.scrollIntoView({block: 'center'});
+          return;
+        }
+        $('choice').textContent = '';
+        $('proposal').textContent = '在画面中选择路线。未选择时按完整剧情播放。';
+        seek(56.1);
+        if (innerWidth <= 1080) video.scrollIntoView({block: 'center'});
+      };
+      const chapters = cast
+        ? [
+            [0, '千问秒杀'],
+            [11, '十人登场'],
+            [56.5, '中单反打'],
+            [89.9, '惩戒抢龙'],
+            [103.4, '高地强攻'],
+            [113.5, 'Kimi 收割'],
+          ]
+        : [
+            [0, '两队登场'],
+            [24.6, '策略编写'],
+            [37.59, '五路对位'],
+            [56, '河道抉择'],
+            [72, '复盘改写'],
+            [106.74, '高地告急'],
+          ];
+      const roles = [
+        ['GLM', '上单', 'Gemini'],
+        ['Qwen', '打野', 'Grok'],
+        ['DeepSeek', '中单', 'Claude'],
+        ['Kimi', '射手', 'GPT'],
+        ['Seed', '辅助', 'Muse'],
+      ];
+      const time = (t) => [Math.floor(t / 60), Math.floor(t % 60)].map((n) => String(n).padStart(2, '0')).join(':');
+      async function seek(at) {
+        restoreSpeed();
+        video.currentTime = at;
+        try {
+          await video.play();
+        } catch (error) {
+          $('status').textContent = '请把网页和视频放在同一文件夹';
+        }
+      }
+      video.addEventListener('play', () => {
+        $('poster').hidden = true;
+      });
+      video.addEventListener('ended', () => {
+        restoreSpeed();
+        $('poster').hidden = false;
+        $('playLabel').textContent = '再看一遍';
+      });
+      $('poster').onclick = () => {
+        $('choice').textContent = '';
+        $('proposal').textContent = text;
+        seek(0);
+      };
+      const jumps = [];
+      function jump(parent, className, html, t, end) {
+        const b = document.createElement('button');
+        b.className = className;
+        b.innerHTML = html;
+        b.onclick = () => {
+          seek(t);
+          if (innerWidth <= 1080) video.scrollIntoView({block: 'center'});
+        };
+        jumps.push([b, t, end]);
+        parent.append(b);
+      }
+      roles.forEach((r, i) => {
+        if (cast) {
+          const row = document.createElement('div');
+          row.className = 'lane';
+          const at = 40.5 + i * 3.2;
+          jump(row, 'player', r[0], at, at + 0.9);
+          jump(row, 'role', r[1], at + 1.8, at + 3.2);
+          jump(row, 'player', r[2], at + 0.9, at + 1.8);
+          $('matchups').append(row);
+        } else
+          jump(
+            $('matchups'),
+            'lane',
+            r.map((x) => '<span>' + x + '</span>').join(''),
+            37.59 + 3.2 * i,
+            37.59 + 3.2 * (i + 1),
+          );
+      });
+      chapters.forEach(([t, name], i) =>
+        jump(
+          document.querySelector('nav'),
+          'chapter',
+          '<span>' + name + '</span><b>' + time(t) + '</b>',
+          t,
+          chapters[i + 1]?.[0] || 151,
+        ),
+      );
+      const players = [...document.querySelectorAll('.player')];
+      let lastEvent;
+      function update() {
+        const t = video.currentTime;
+        if (cast) {
+          if (slow && (t >= slow[1] || t < slow[0] - 0.4)) restoreSpeed();
+          slowButton.textContent = slow ? '恢复原速' : '0.5× 慢放 · ' + atPlay(t)[2];
+          $('decision').textContent = t < 89.9 ? '看打野抢龙　↗' : '看中单反打　↗';
+          const event = highlights.findLast(([start, end]) => t >= start && t < end);
+          if (event !== lastEvent) {
+            lastEvent = event;
+            headline.textContent = event ? event[2] + ' ' + event[3] : tagline;
+            headline.classList.toggle('live', Boolean(event));
+            players.forEach((button) => button.classList.toggle('spotlight', button.textContent === event?.[2]));
+          }
+        }
+        fork.hidden = cast || t < 56.12 || t >= 64 || video.ended;
+        $('limit').style.transform = 'scaleX(' + Math.max(0, Math.min(1, (64 - t) / 7.88)) + ')';
+        $('timebar').style.width = Math.min(100, t / 1.5) + '%';
+        $('clock').textContent = time(t) + ' / 02:30';
+        jumps.forEach(([b, x, y]) => {
+          b.classList.toggle('active', t >= x && t < y);
+        });
+      }
+      video.addEventListener('timeupdate', update);
+      update();
+      const teams = [...document.querySelectorAll('.team')];
+      function choose(id, animate) {
+        document.body.dataset.side = id;
+        teams.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.team === id)));
+        const team = id === 'cn' ? '全华班' : '全美班';
+        $('status').textContent = '支持' + team;
+        if (animate) {
+          const burst = $('burst');
+          burst.classList.remove('on');
+          void burst.offsetWidth;
+          burst.querySelector('b').textContent = team + '，加油！';
+          burst.classList.add('on');
+        }
+      }
+      let side;
+      try {
+        side = localStorage.getItem('arena-rivals-side');
+      } catch {}
+      if (side === 'cn' || side === 'us') choose(side, false);
+      teams.forEach(
+        (b) =>
+          (b.onclick = () => {
+            const id = b.dataset.team;
+            choose(id, true);
+            try {
+              localStorage.setItem('arena-rivals-side', id);
+            } catch {}
+          }),
+      );
+      document.addEventListener('keydown', (e) => {
+        if (e.target.closest('button, a, video')) return;
+        if (e.code === 'Space') {
+          e.preventDefault();
+          video.paused ? seek(video.ended ? 0 : video.currentTime) : video.pause();
+        }
+      });
+    </script>
+  </body>
+</html>

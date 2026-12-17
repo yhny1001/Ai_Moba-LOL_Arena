@@ -1,0 +1,11 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["node", "vite/client"],
+    "jsx": "react-jsx"
+  },
+  "include": ["./*.test.ts"],
+  "references": [{"path": "../../../packages/rift-sim"}, {"path": "../../../packages/hero-catalog"}, {"path": "../../../packages/protocol"}, {"path": "../../../packages/voxkit"}]
+}

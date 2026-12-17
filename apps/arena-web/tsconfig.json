@@ -1,0 +1,33 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": true,
+    "noEmit": true,
+    "tsBuildInfoFile": "./node_modules/.cache/web.tsbuildinfo",
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "types": [
+      "vite/client",
+      "node"
+    ],
+    "jsx": "react-jsx"
+  },
+  "include": [
+    "src",
+    "test",
+    "vite.config.ts"
+  ],
+  "references": [
+    { "path": "../../packages/rift-sim" },
+    { "path": "../../packages/hero-catalog" },
+    {
+      "path": "../../packages/protocol"
+    },
+    {
+      "path": "../../packages/voxkit"
+    }
+  ]
+}

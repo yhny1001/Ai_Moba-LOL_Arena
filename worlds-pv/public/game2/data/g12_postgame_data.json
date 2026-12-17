@@ -1,0 +1,632 @@
+{
+  "durationStr": "36:55",
+  "winnerSide": "red",
+  "blue": {
+    "code": "CNL",
+    "kills": 35,
+    "gold": 62448,
+    "dmg": 139328,
+    "cs": 760,
+    "vision": 212,
+    "turrets": 3,
+    "inhibs": 0,
+    "dragons": 2,
+    "herald": 0,
+    "baron": 2,
+    "plates": 22,
+    "bans": [
+      "aatrox",
+      "skarner",
+      "sejuani",
+      "tristana",
+      "anivia"
+    ]
+  },
+  "red": {
+    "code": "AML",
+    "kills": 40,
+    "gold": 67170,
+    "dmg": 176106,
+    "cs": 789,
+    "vision": 213,
+    "turrets": 7,
+    "inhibs": 1,
+    "dragons": 4,
+    "herald": 1,
+    "baron": 1,
+    "plates": 29,
+    "bans": [
+      "renekton",
+      "zac",
+      "mel",
+      "zeri",
+      "ezreal"
+    ]
+  },
+  "seats": {
+    "B1": {
+      "family": "glm",
+      "championId": "fiora",
+      "heroTitle": "菲奥娜 · 无双剑姬",
+      "k": 16,
+      "d": 5,
+      "a": 4,
+      "earned": 15202,
+      "dmg": 40266,
+      "cs": 205,
+      "jgCs": 0,
+      "vision": 32
+    },
+    "B2": {
+      "family": "qwen",
+      "championId": "amumu",
+      "heroTitle": "阿木木 · 殇之木乃伊",
+      "k": 10,
+      "d": 4,
+      "a": 13,
+      "earned": 15696,
+      "dmg": 30824,
+      "cs": 222,
+      "jgCs": 0,
+      "vision": 49
+    },
+    "B3": {
+      "family": "dpsk",
+      "championId": "orianna",
+      "heroTitle": "奥莉安娜 · 发条魔灵",
+      "k": 5,
+      "d": 11,
+      "a": 7,
+      "earned": 11131,
+      "dmg": 25229,
+      "cs": 170,
+      "jgCs": 0,
+      "vision": 40
+    },
+    "B4": {
+      "family": "kimi",
+      "championId": "ashe",
+      "heroTitle": "艾希 · 寒冰射手",
+      "k": 3,
+      "d": 15,
+      "a": 11,
+      "earned": 11187,
+      "dmg": 25961,
+      "cs": 131,
+      "jgCs": 0,
+      "vision": 23
+    },
+    "B5": {
+      "family": "seed",
+      "championId": "alistar",
+      "heroTitle": "阿利斯塔 · 牛头酋长",
+      "k": 1,
+      "d": 5,
+      "a": 5,
+      "earned": 9232,
+      "dmg": 17048,
+      "cs": 32,
+      "jgCs": 0,
+      "vision": 68
+    },
+    "R1": {
+      "family": "gemini",
+      "championId": "gwen",
+      "heroTitle": "格温 · 灵罗娃娃",
+      "k": 6,
+      "d": 11,
+      "a": 8,
+      "earned": 12023,
+      "dmg": 31796,
+      "cs": 150,
+      "jgCs": 0,
+      "vision": 22
+    },
+    "R2": {
+      "family": "grok",
+      "championId": "maokai",
+      "heroTitle": "茂凯 · 扭曲树精",
+      "k": 5,
+      "d": 5,
+      "a": 11,
+      "earned": 11514,
+      "dmg": 29166,
+      "cs": 135,
+      "jgCs": 0,
+      "vision": 45
+    },
+    "R3": {
+      "family": "claude",
+      "championId": "twisted_fate",
+      "heroTitle": "崔斯特 · 卡牌大师",
+      "k": 3,
+      "d": 9,
+      "a": 17,
+      "earned": 14359,
+      "dmg": 34638,
+      "cs": 224,
+      "jgCs": 0,
+      "vision": 56
+    },
+    "R4": {
+      "family": "gpt",
+      "championId": "caitlyn",
+      "heroTitle": "凯特琳 · 皮城女警",
+      "k": 18,
+      "d": 4,
+      "a": 9,
+      "earned": 18072,
+      "dmg": 60447,
+      "cs": 244,
+      "jgCs": 0,
+      "vision": 37
+    },
+    "R5": {
+      "family": "muse",
+      "championId": "braum",
+      "heroTitle": "布隆 · 弗雷尔卓德之心",
+      "k": 8,
+      "d": 7,
+      "a": 16,
+      "earned": 11202,
+      "dmg": 20059,
+      "cs": 36,
+      "jgCs": 0,
+      "vision": 53
+    }
+  },
+  "ecoMin": -1419,
+  "ecoMax": 4722,
+  "ecoFinal": 4722,
+  "ecoCount": 112,
+  "economyTimeline": [
+    {
+      "min": 0.0,
+      "diff": 0
+    },
+    {
+      "min": 0.33,
+      "diff": 0
+    },
+    {
+      "min": 0.67,
+      "diff": 0
+    },
+    {
+      "min": 1.0,
+      "diff": 2
+    },
+    {
+      "min": 1.33,
+      "diff": 35
+    },
+    {
+      "min": 1.67,
+      "diff": 17
+    },
+    {
+      "min": 2.0,
+      "diff": 359
+    },
+    {
+      "min": 2.33,
+      "diff": -21
+    },
+    {
+      "min": 2.67,
+      "diff": -379
+    },
+    {
+      "min": 3.0,
+      "diff": -535
+    },
+    {
+      "min": 3.33,
+      "diff": -583
+    },
+    {
+      "min": 3.67,
+      "diff": 133
+    },
+    {
+      "min": 4.0,
+      "diff": 58
+    },
+    {
+      "min": 4.33,
+      "diff": 231
+    },
+    {
+      "min": 4.66,
+      "diff": -336
+    },
+    {
+      "min": 5.0,
+      "diff": -609
+    },
+    {
+      "min": 5.33,
+      "diff": -741
+    },
+    {
+      "min": 5.66,
+      "diff": -631
+    },
+    {
+      "min": 6.0,
+      "diff": -742
+    },
+    {
+      "min": 6.33,
+      "diff": -700
+    },
+    {
+      "min": 6.67,
+      "diff": -724
+    },
+    {
+      "min": 7.0,
+      "diff": -797
+    },
+    {
+      "min": 7.33,
+      "diff": -853
+    },
+    {
+      "min": 7.67,
+      "diff": -954
+    },
+    {
+      "min": 8.0,
+      "diff": -342
+    },
+    {
+      "min": 8.33,
+      "diff": -174
+    },
+    {
+      "min": 8.67,
+      "diff": 111
+    },
+    {
+      "min": 9.0,
+      "diff": 409
+    },
+    {
+      "min": 9.33,
+      "diff": 398
+    },
+    {
+      "min": 9.67,
+      "diff": 390
+    },
+    {
+      "min": 10.0,
+      "diff": 282
+    },
+    {
+      "min": 10.33,
+      "diff": 515
+    },
+    {
+      "min": 10.67,
+      "diff": 937
+    },
+    {
+      "min": 11.0,
+      "diff": 946
+    },
+    {
+      "min": 11.34,
+      "diff": 516
+    },
+    {
+      "min": 11.67,
+      "diff": 869
+    },
+    {
+      "min": 12.0,
+      "diff": 1372
+    },
+    {
+      "min": 12.34,
+      "diff": 1261
+    },
+    {
+      "min": 12.67,
+      "diff": 1138
+    },
+    {
+      "min": 13.0,
+      "diff": 1202
+    },
+    {
+      "min": 13.33,
+      "diff": 2043
+    },
+    {
+      "min": 13.66,
+      "diff": 2155
+    },
+    {
+      "min": 14.0,
+      "diff": 2278
+    },
+    {
+      "min": 14.33,
+      "diff": 1518
+    },
+    {
+      "min": 14.66,
+      "diff": 936
+    },
+    {
+      "min": 15.0,
+      "diff": 644
+    },
+    {
+      "min": 15.33,
+      "diff": 457
+    },
+    {
+      "min": 15.66,
+      "diff": 873
+    },
+    {
+      "min": 16.0,
+      "diff": 778
+    },
+    {
+      "min": 16.33,
+      "diff": 821
+    },
+    {
+      "min": 16.67,
+      "diff": 1319
+    },
+    {
+      "min": 17.0,
+      "diff": 943
+    },
+    {
+      "min": 17.33,
+      "diff": 72
+    },
+    {
+      "min": 17.67,
+      "diff": 582
+    },
+    {
+      "min": 18.0,
+      "diff": 1049
+    },
+    {
+      "min": 18.34,
+      "diff": 1051
+    },
+    {
+      "min": 18.66,
+      "diff": 825
+    },
+    {
+      "min": 19.0,
+      "diff": 1024
+    },
+    {
+      "min": 19.33,
+      "diff": 588
+    },
+    {
+      "min": 19.66,
+      "diff": 323
+    },
+    {
+      "min": 20.0,
+      "diff": 1487
+    },
+    {
+      "min": 20.33,
+      "diff": 1581
+    },
+    {
+      "min": 20.67,
+      "diff": 2584
+    },
+    {
+      "min": 21.0,
+      "diff": 2609
+    },
+    {
+      "min": 21.33,
+      "diff": 1683
+    },
+    {
+      "min": 21.66,
+      "diff": 1492
+    },
+    {
+      "min": 22.0,
+      "diff": 1270
+    },
+    {
+      "min": 22.33,
+      "diff": 1240
+    },
+    {
+      "min": 22.67,
+      "diff": -972
+    },
+    {
+      "min": 23.0,
+      "diff": -1154
+    },
+    {
+      "min": 23.33,
+      "diff": -1128
+    },
+    {
+      "min": 23.67,
+      "diff": -764
+    },
+    {
+      "min": 24.0,
+      "diff": -92
+    },
+    {
+      "min": 24.34,
+      "diff": -233
+    },
+    {
+      "min": 24.67,
+      "diff": 213
+    },
+    {
+      "min": 25.0,
+      "diff": -407
+    },
+    {
+      "min": 25.34,
+      "diff": -480
+    },
+    {
+      "min": 25.66,
+      "diff": -764
+    },
+    {
+      "min": 26.0,
+      "diff": -731
+    },
+    {
+      "min": 26.33,
+      "diff": 656
+    },
+    {
+      "min": 26.67,
+      "diff": 836
+    },
+    {
+      "min": 27.0,
+      "diff": 850
+    },
+    {
+      "min": 27.33,
+      "diff": -459
+    },
+    {
+      "min": 27.67,
+      "diff": -429
+    },
+    {
+      "min": 28.0,
+      "diff": -1419
+    },
+    {
+      "min": 28.33,
+      "diff": -475
+    },
+    {
+      "min": 28.67,
+      "diff": -680
+    },
+    {
+      "min": 29.0,
+      "diff": -489
+    },
+    {
+      "min": 29.34,
+      "diff": -590
+    },
+    {
+      "min": 29.66,
+      "diff": -501
+    },
+    {
+      "min": 30.0,
+      "diff": -301
+    },
+    {
+      "min": 30.33,
+      "diff": -154
+    },
+    {
+      "min": 30.66,
+      "diff": -19
+    },
+    {
+      "min": 31.0,
+      "diff": -23
+    },
+    {
+      "min": 31.33,
+      "diff": 739
+    },
+    {
+      "min": 31.67,
+      "diff": 908
+    },
+    {
+      "min": 32.0,
+      "diff": 1296
+    },
+    {
+      "min": 32.33,
+      "diff": 349
+    },
+    {
+      "min": 32.66,
+      "diff": 273
+    },
+    {
+      "min": 33.0,
+      "diff": 213
+    },
+    {
+      "min": 33.34,
+      "diff": 978
+    },
+    {
+      "min": 33.67,
+      "diff": 1124
+    },
+    {
+      "min": 34.0,
+      "diff": 1162
+    },
+    {
+      "min": 34.34,
+      "diff": 1392
+    },
+    {
+      "min": 34.67,
+      "diff": 1871
+    },
+    {
+      "min": 35.0,
+      "diff": 1852
+    },
+    {
+      "min": 35.33,
+      "diff": 1601
+    },
+    {
+      "min": 35.66,
+      "diff": 1586
+    },
+    {
+      "min": 36.0,
+      "diff": 1700
+    },
+    {
+      "min": 36.33,
+      "diff": 2578
+    },
+    {
+      "min": 36.66,
+      "diff": 2868
+    },
+    {
+      "min": 36.91,
+      "diff": 4722
+    }
+  ]
+}

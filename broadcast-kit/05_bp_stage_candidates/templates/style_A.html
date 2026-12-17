@@ -1,0 +1,63 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+  
+  @font-face { font-family: 'Anton'; src: url('../../02_assets/fonts/anton.ttf'); }
+  @font-face { font-family: 'Rajdhani'; src: url('../../02_assets/fonts/rajdhani-bold.ttf'); font-weight: 700; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1920px; height: 1080px; overflow: hidden; background: #060d24; }
+  .canvas { position: relative; width: 1920px; height: 1080px; overflow: hidden; }
+  .bg-full { position: absolute; inset: 0; width: 1920px; height: 1080px; object-fit: cover; }
+
+  .crest-wrap {
+    position: absolute; top: 106px; width: 236px; height: 236px;
+    display: grid; place-items: center;
+  }
+  .crest-wrap.left { left: 312px; }   /* center x = 430, y = 224 */
+  .crest-wrap.right { left: 1372px; } /* center x = 1490, y = 224 */
+  .crest-wrap::before {
+    content: ''; position: absolute; inset: -6px; border-radius: 50%;
+    border: 1.5px solid rgba(255,255,255,0.30);
+    background: radial-gradient(circle, rgba(8,20,52,0.28) 0%, transparent 72%);
+  }
+  .crest-wrap.left::before {
+    border-color: rgba(120,214,255,0.52);
+    box-shadow: 0 0 36px rgba(57,126,255,0.36);
+  }
+  .crest-wrap.right::before {
+    border-color: rgba(255,168,176,0.52);
+    box-shadow: 0 0 36px rgba(214,79,98,0.34);
+  }
+  .crest-wrap img {
+    width: 216px; height: 220px; object-fit: contain; position: relative; z-index: 2;
+  }
+  .crest-wrap.left img {
+    filter: drop-shadow(0 10px 24px rgba(5,14,38,0.68)) drop-shadow(0 0 22px rgba(57,126,255,0.44));
+  }
+  .crest-wrap.right img {
+    filter: drop-shadow(0 10px 24px rgba(18,8,24,0.68)) drop-shadow(0 0 22px rgba(214,79,98,0.42));
+  }
+  .vs-center {
+    position: absolute; left: 840px; top: 154px; width: 240px; height: 140px;
+    display: grid; place-items: center;
+    background: radial-gradient(ellipse 115px 68px at center, rgba(12,28,68,0.44) 0%, rgba(12,28,68,0.16) 58%, transparent 85%);
+  }
+  .vs-text {
+    font-family: 'Anton', sans-serif; font-size: 90px; line-height: 1; letter-spacing: 0.05em;
+    transform: skewX(-8deg);
+    background: linear-gradient(180deg, #ffffff 0%, #fff6df 46%, #e6c17a 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 5px 14px rgba(6,16,44,0.88)) drop-shadow(0 0 24px rgba(255,220,140,0.62));
+  }
+</style></head><body>
+  <div class="canvas">
+    <img class="bg-full" src="../../05_bp_stage_candidates/raw_v3_full/stage_a_full_1080p.png" alt="" />
+    <svg style="position:absolute;inset:0;width:1920px;height:1080px;pointer-events:none;" viewBox="0 0 1920 1080" fill="none">
+      <circle cx="430" cy="224" r="134" stroke="rgba(130,220,255,0.36)" stroke-width="1.2" stroke-dasharray="120 24 32 24"/>
+      <circle cx="1490" cy="224" r="134" stroke="rgba(255,175,185,0.36)" stroke-width="1.2" stroke-dasharray="120 24 32 24"/>
+      <line x1="358" y1="362" x2="502" y2="362" stroke="rgba(98,210,255,0.78)" stroke-width="2.2"/>
+      <line x1="1418" y1="362" x2="1562" y2="362" stroke="rgba(255,180,120,0.78)" stroke-width="2.2"/>
+    </svg>
+    <div class="crest-wrap left"><img src="../../02_assets/identity/emblem_cn.png" alt="CNL" /></div>
+    <div class="vs-center"><div class="vs-text">VS</div></div>
+    <div class="crest-wrap right"><img src="../../02_assets/identity/emblem_us.png" alt="AML" /></div>
+  </div>
+</body></html>

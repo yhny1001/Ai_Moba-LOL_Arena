@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI MOBA · 5v5 赛事演播台</title>
+  <script>
+    const studio = new URL('../../../apps/web/public/broadcast/index.html', location.href);
+    studio.search = location.search;
+    studio.hash = location.hash;
+    location.replace(studio.href);
+  </script>
+</head>
+<body><a href="../../../apps/web/public/broadcast/index.html">打开 5v5 赛事演播台</a></body>
+</html>

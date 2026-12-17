@@ -1,0 +1,1039 @@
+<!doctype html>
+<html lang="zh-Hans">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#050913" />
+    <title>角色音色试听 · AML VS CNL | AI MOBA ARENA</title>
+    <style>
+      @font-face {
+        font-family: Anton;
+        src: url([[anton]]);
+      }
+      @font-face {
+        font-family: Raj;
+        src: url([[rajdhani]]);
+        font-weight: 700;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        color-scheme: dark;
+        --ink: #f4f7ff;
+        --gold: #ffdc8e;
+        --pale: #aebed6;
+        --ice: #84d7ff;
+        --red: #ff94a4;
+        --tone: var(--ice);
+        --wire: #28354b;
+      }
+      body {
+        margin: 0;
+        color: var(--ink);
+        background: radial-gradient(ellipse at 80% 15%, #102342, transparent 65%), #040813;
+        font:
+          14px/1.5 'PingFang SC',
+          'Noto Sans CJK SC',
+          system-ui,
+          sans-serif;
+      }
+      main {
+        width: min(93%, 1280px);
+        margin: auto;
+        padding-bottom: 22px;
+      }
+      a,
+      button {
+        color: inherit;
+        text-decoration: none;
+      }
+      button {
+        border: 0;
+        font: inherit;
+        background: transparent;
+        padding: 0;
+        cursor: pointer;
+      }
+      button:focus-visible,
+      a:focus-visible,
+      input:focus-visible {
+        outline: 2px solid var(--gold);
+        outline-offset: 4px;
+      }
+      button:hover,
+      a:hover {
+        color: var(--gold);
+      }
+      svg {
+        vertical-align: middle;
+        width: 1.35em;
+        height: 1.35em;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.7;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      header,
+      .identity,
+      .identity a,
+      .stamp,
+      .info,
+      .idbar,
+      .player,
+      .transport,
+      .modes,
+      .rack,
+      .profile,
+      .group,
+      footer,
+      .counter,
+      .nameblock,
+      .heading {
+        display: flex;
+        align-items: center;
+      }
+      header {
+        height: 76px;
+        justify-content: space-between;
+        gap: 10px;
+      }
+      .identity,
+      .identity a {
+        gap: 13px;
+      }
+      .identity strong {
+        font: 21px Anton;
+        letter-spacing: 1.3px;
+      }
+      .identity svg {
+        width: 35px;
+        height: 35px;
+        color: var(--gold);
+      }
+      .identity b {
+        font-size: 14px;
+        letter-spacing: 0.15em;
+        border-left: 1px solid #475b72;
+        padding-left: 18px;
+        color: var(--pale);
+        margin-left: 6px;
+      }
+      .back {
+        color: #cad6eb;
+        font-size: 13px;
+      }
+      .back svg {
+        margin-right: 6px;
+      }
+      .stage {
+        position: relative;
+        border: 1px solid var(--wire);
+        border-radius: 10px;
+        overflow: hidden;
+        background: #060b17;
+        box-shadow: 0 22px 55px #0003;
+      }
+      .info {
+        position: relative;
+        min-height: clamp(320px, 39vh, 425px);
+        isolation: isolate;
+      }
+      #art {
+        position: absolute;
+        right: 0;
+        top: 0;
+        width: 71%;
+        height: 100%;
+        object-fit: cover;
+        z-index: -2;
+      }
+      .info:before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        background:
+          linear-gradient(90deg, #060c19 0%, #060c19 29%, #060c19e8 36%, #060c198a 49%, transparent 68%),
+          linear-gradient(0deg, #060c19cc, transparent 43%);
+      }
+      .info:after {
+        content: '';
+        position: absolute;
+        bottom: 0;
+        height: 1px;
+        width: 100%;
+        background: linear-gradient(90deg, transparent 0%, var(--tone) 71%, transparent 100%);
+        opacity: 0.4;
+      }
+      .text {
+        padding: 26px 4% 30px;
+        min-width: 49%;
+      }
+      .stamp {
+        color: var(--tone);
+        font-weight: 700;
+        letter-spacing: 0.1em;
+        gap: 11px;
+        font-size: 13px;
+      }
+      .stamp:before,
+      .group:before {
+        content: '';
+        width: 4px;
+        height: 16px;
+        transform: skew(-17deg);
+        background: currentColor;
+      }
+      #group {
+        font: 700 19px Raj;
+        letter-spacing: 0.13em;
+      }
+      .stamp i {
+        height: 13px;
+        width: 1px;
+        background: #53637c;
+        transform: skew(-18deg);
+      }
+      #kind {
+        color: var(--pale);
+        font-weight: 500;
+      }
+      .nameblock {
+        gap: 16px;
+        flex-wrap: wrap;
+        margin: 14px 0 11px;
+      }
+      h1 {
+        margin: 0;
+        font:
+          400 clamp(52px, 5.1vw, 75px)/1.17 Anton,
+          system-ui;
+        letter-spacing: 0.008em;
+      }
+      #voice {
+        color: var(--tone);
+        font-weight: 700;
+        letter-spacing: 0.02em;
+        font-size: 17px;
+        align-self: flex-end;
+        margin-bottom: 7px;
+      }
+      #voice:before {
+        content: '/';
+        margin-right: 13px;
+        font: 700 20px Raj;
+        opacity: 0.66;
+      }
+      #direction {
+        font-size: 14px;
+        color: #c1cfe1;
+        max-width: 36em;
+        line-height: 1.7;
+        margin: 6px 0 0;
+      }
+      .idbar {
+        gap: 9px;
+        color: #a8bdd8;
+        margin: 14px 0 0;
+      }
+      #fish {
+        font-size: 12px;
+        letter-spacing: 0.03em;
+        display: flex;
+        gap: 6px;
+        align-items: center;
+      }
+      #fish strong {
+        font-family: Raj, sans-serif;
+        font-size: 15px;
+      }
+      #fish svg {
+        width: 15px;
+        height: 15px;
+      }
+      code {
+        font:
+          13px ui-monospace,
+          SFMono-Regular,
+          monospace;
+        user-select: all;
+        letter-spacing: 0.02em;
+      }
+      #copy {
+        color: var(--tone);
+        font-size: 13px;
+        width: 45px;
+      }
+      #copy:hover {
+        color: var(--gold);
+      }
+      #subtitle {
+        font-size: clamp(16px, 1.65vw, 23px);
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        margin: 30px 0 0;
+        max-width: 26em;
+        line-height: 1.4;
+        text-shadow: 0 2px 6px #000;
+      }
+      #subtitle:before {
+        content: '“';
+        color: var(--tone);
+        margin-right: 5px;
+      }
+      #subtitle:after {
+        content: '”';
+        color: var(--tone);
+        margin-left: 5px;
+      }
+      .counter {
+        position: absolute;
+        right: 3%;
+        bottom: 23px;
+        gap: 8px;
+        font: 700 18px Raj;
+        color: #c1cad8;
+        text-shadow: 0 2px 7px #03070e;
+      }
+      .counter b {
+        font: 25px Anton;
+        color: white;
+      }
+      .player {
+        gap: 22px;
+        padding: 18px 3%;
+        background: #091120;
+      }
+      .transport {
+        gap: 17px;
+      }
+      .transport button {
+        display: grid;
+        place-items: center;
+        width: 28px;
+        height: 38px;
+      }
+      .transport #play {
+        width: 48px;
+        height: 48px;
+        border-radius: 50%;
+        background: var(--tone);
+        color: #061021;
+      }
+      .transport #play:hover {
+        background: white;
+      }
+      #play svg {
+        width: 24px;
+        height: 24px;
+        fill: currentColor;
+        stroke: none;
+      }
+      #progress {
+        flex: 1;
+        position: relative;
+        height: 45px;
+        display: flex;
+        align-items: center;
+        min-width: 110px;
+      }
+      #progress svg {
+        width: 100%;
+        height: 43px;
+        stroke: none;
+        fill: #44516a;
+      }
+      #progress input {
+        cursor: pointer;
+        appearance: none;
+        position: absolute;
+        inset: 0;
+        opacity: 0;
+        margin: 0;
+        width: 100%;
+      }
+      #progress:focus-within {
+        outline: 1px solid var(--tone);
+        outline-offset: 3px;
+      }
+      #timer {
+        font: 700 17px Raj;
+        color: #d4dded;
+        min-width: 80px;
+        text-align: center;
+        font-variant-numeric: tabular-nums;
+      }
+      .modes {
+        border: 1px solid #34435b;
+        padding: 3px;
+        border-radius: 6px;
+        gap: 3px;
+      }
+      .modes button {
+        font-size: 13px;
+        font-weight: 600;
+        min-width: 68px;
+        line-height: 30px;
+        border-radius: 4px;
+        color: #b0c2d9;
+      }
+      .modes button[aria-pressed='true'] {
+        background: #213049;
+        color: #fff;
+      }
+      .modes button:hover {
+        color: var(--tone);
+      }
+      .heading {
+        margin: 24px 0 14px;
+        justify-content: space-between;
+      }
+      h2 {
+        font-size: 16px;
+        letter-spacing: 0.1em;
+        margin: 0;
+      }
+      #continuous {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font: 500 13px system-ui;
+        color: var(--pale);
+        padding: 4px 0;
+      }
+      #continuous i {
+        border-radius: 20px;
+        display: block;
+        width: 33px;
+        height: 17px;
+        background: #26334a;
+        padding: 3px;
+      }
+      #continuous i:before {
+        content: '';
+        display: block;
+        border-radius: 50%;
+        height: 11px;
+        width: 11px;
+        background: #eef5ff;
+      }
+      #continuous[aria-checked='true'] i {
+        background: var(--tone);
+      }
+      #continuous[aria-checked='true'] i:before {
+        transform: translateX(16px);
+        background: #05101d;
+      }
+      .rack {
+        display: grid;
+        grid-template-columns: 62px repeat(5, 1fr);
+        gap: 12px;
+        margin-bottom: 12px;
+      }
+      .group {
+        font: 700 19px Raj;
+        color: var(--crew);
+        gap: 10px;
+        letter-spacing: 0.07em;
+      }
+      .profile {
+        background: #0d1729;
+        gap: 13px;
+        border: 1px solid #26344b;
+        border-radius: 7px;
+        position: relative;
+        isolation: isolate;
+        text-align: left;
+        overflow: hidden;
+        height: 75px;
+        transition: border-color 0.15s;
+      }
+      .profile[aria-pressed='true'],
+      .profile:hover {
+        color: white;
+        border-color: var(--crew);
+        background: #152843;
+      }
+      .profile[aria-pressed='true']:after {
+        position: absolute;
+        content: '';
+        inset: auto 0 0;
+        height: 2px;
+        background: var(--crew);
+      }
+      .profile img {
+        width: 40%;
+        height: 100%;
+        object-fit: cover;
+        mask-image: linear-gradient(90deg, black 62%, transparent);
+      }
+      .profile div {
+        margin-left: -8px;
+        min-width: 0;
+        flex: 1;
+      }
+      .profile strong {
+        display: block;
+        font:
+          700 clamp(16px, 1.34vw, 21px) Raj,
+          sans-serif;
+        line-height: 1.35;
+        letter-spacing: 0.01em;
+      }
+      .profile small {
+        word-break: keep-all;
+        display: block;
+        color: #a7b9d6;
+        font-size: 12px;
+        padding-right: 6px;
+      }
+      .profile[aria-pressed='true'] small {
+        color: var(--crew);
+      }
+      .rack:last-child {
+        grid-template-columns: 62px 1fr 1fr;
+      }
+      .profile[data-key='VO'] img,
+      .profile[data-key='OB'] img {
+        width: 42%;
+      }
+      .profile[data-key='VO'] strong,
+      .profile[data-key='OB'] strong {
+        font-size: 15px;
+        line-height: 1.7;
+      }
+      footer {
+        justify-content: space-between;
+        gap: 10px;
+        color: #869cb8;
+        font-size: 12px;
+        margin-top: 22px;
+        border-top: 1px solid var(--wire);
+        padding: 16px 0 0;
+      }
+      footer b {
+        font: 700 16px Raj;
+        letter-spacing: 0.09em;
+        white-space: nowrap;
+      }
+      @media (max-width: 1000px) {
+        .rack {
+          gap: 7px;
+          grid-template-columns: 48px repeat(5, 1fr);
+        }
+        .rack:last-child {
+          grid-template-columns: 48px 1fr 1fr;
+        }
+        .profile {
+          height: 65px;
+          gap: 8px;
+        }
+        .profile img {
+          width: 37%;
+        }
+        .profile small {
+          font-size: 11px;
+        }
+        .group {
+          font-size: 16px;
+          gap: 6px;
+        }
+        .player {
+          gap: 13px;
+          padding: 15px 2%;
+        }
+        .transport {
+          gap: 9px;
+        }
+        #direction {
+          max-width: 26em;
+        }
+        #subtitle {
+          max-width: 25em;
+        }
+        .info:before {
+          background:
+            linear-gradient(90deg, #060c19 30%, #060c19ce 45%, transparent 80%),
+            linear-gradient(0deg, #060c19f0, transparent 53%);
+        }
+      }
+      @media (max-width: 810px) {
+        .rack {
+          grid-template-columns: repeat(5, minmax(0, 1fr));
+          gap: 9px;
+        }
+        .rack:last-child {
+          grid-template-columns: repeat(2, 1fr);
+        }
+        .group {
+          grid-column: 1 / -1;
+        }
+        .profile {
+          height: 98px;
+          display: block;
+          padding: 0 8px 8px;
+        }
+        .profile img,
+        .profile[data-key='VO'] img,
+        .profile[data-key='OB'] img {
+          width: 100%;
+          height: 100%;
+          position: absolute;
+          inset: 0;
+          z-index: -1;
+          mask-image: linear-gradient(180deg, black, rgba(0, 0, 0, 0.8) 35%, transparent 94%);
+        }
+        .profile div {
+          position: absolute;
+          bottom: 5px;
+          left: 8px;
+          right: 2px;
+          margin: 0;
+          text-shadow: 0 1px 5px #020714;
+        }
+        .profile small {
+          color: #d9e5fc;
+        }
+        #progress {
+          order: 3;
+          flex-basis: 100%;
+        }
+        .player {
+          flex-wrap: wrap;
+          justify-content: space-between;
+          padding: 13px 4%;
+          gap: 7px;
+        }
+        #timer {
+          font-size: 16px;
+        }
+        .modes button {
+          min-width: 56px;
+        }
+        #art {
+          width: 75%;
+        }
+        .counter {
+          bottom: 13px;
+        }
+        .idbar {
+          gap: 6px;
+        }
+        .nameblock {
+          gap: 8px;
+        }
+        .info {
+          min-height: 340px;
+        }
+        #direction {
+          max-width: 22em;
+        }
+        #subtitle {
+          font-size: 17px;
+        }
+      }
+      @media (max-width: 640px) {
+        main {
+          width: 94%;
+        }
+        header {
+          height: 59px;
+        }
+        .identity a {
+          gap: 7px;
+        }
+        .identity strong {
+          font-size: 17px;
+        }
+        .identity svg {
+          width: 28px;
+          height: 28px;
+        }
+        .identity b {
+          display: none;
+        }
+        .back {
+          font-size: 12px;
+        }
+        .info {
+          align-items: flex-end;
+          min-height: 408px;
+        }
+        #art {
+          width: 100%;
+          height: 244px;
+        }
+        .info:before {
+          background:
+            linear-gradient(0deg, #060c19 0, #060c19 calc(100% - 239px), transparent calc(100% - 79px)),
+            linear-gradient(90deg, #060c1955, transparent);
+        }
+        .stamp {
+          font-size: 12px;
+          gap: 8px;
+        }
+        .text {
+          width: 100%;
+          padding: 145px 16px 16px;
+        }
+        .nameblock {
+          margin: 6px 0;
+        }
+        h1 {
+          font-size: 43px;
+        }
+        #voice {
+          font-size: 15px;
+          margin-bottom: 4px;
+        }
+        #direction {
+          max-width: none;
+          min-height: 42px;
+          margin: 5px 0 0;
+          font-size: 13px;
+        }
+        #subtitle {
+          margin-top: 16px;
+          font-size: 16px;
+          min-height: 45px;
+        }
+        .idbar {
+          margin-top: 9px;
+          flex-wrap: wrap;
+          row-gap: 0;
+        }
+        code {
+          font-size: 11px;
+        }
+        #fish {
+          font-size: 11px;
+        }
+        #fish strong {
+          font-size: 13px;
+        }
+        #copy {
+          font-size: 12px;
+          width: 40px;
+        }
+        .counter {
+          top: 15px;
+          right: 16px;
+          bottom: auto;
+        }
+        .counter b {
+          font-size: 21px;
+        }
+        .rack {
+          gap: 6px;
+        }
+        .profile {
+          height: 93px;
+        }
+        .profile div {
+          left: 4px;
+        }
+        .profile strong {
+          font-size: clamp(11px, 3.25vw, 16px);
+          letter-spacing: -0.01em;
+        }
+        .profile small {
+          font-size: 10px;
+          padding-right: 1px;
+        }
+
+        .profile[data-key='VO'] div,
+        .profile[data-key='OB'] div {
+          left: 10px;
+        }
+        .transport {
+          gap: 6px;
+        }
+        .transport #play {
+          width: 41px;
+          height: 41px;
+        }
+        .transport button {
+          width: 22px;
+        }
+        #timer {
+          font-size: 14px;
+          min-width: 65px;
+        }
+        .modes button {
+          font-size: 12px;
+          min-width: 41px;
+          line-height: 25px;
+          padding: 0 4px;
+        }
+        .heading {
+          margin: 17px 0 9px;
+        }
+        footer b {
+          display: none;
+        }
+      }
+      @media (max-width: 430px) {
+        .rack:first-child .profile small {
+          line-height: 1.2;
+          min-height: 2.4em;
+        }
+      }
+      @media (max-width: 398px) {
+        .idbar a {
+          width: 100%;
+        }
+        .profile small {
+          font-size: 9px;
+        }
+        .profile div {
+          left: 3px;
+        }
+        .player {
+          padding: 11px 8px;
+        }
+        .modes {
+          gap: 1px;
+          padding: 2px;
+        }
+        .modes button {
+          min-width: 36px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="identity">
+          <a href="index.html"
+            ><svg viewBox="0 0 38 38" aria-hidden="true">
+              <path d="M19 2L35 29H3zM19 10L28 25H10zM3 12l16 24 16-24" /></svg
+            ><strong>AI MOBA ARENA</strong></a
+          >
+          <b>角色音色试听</b>
+        </div>
+        <a href="index.html" class="back"
+          ><svg viewBox="0 0 24 24"><path d="M19 12H4M11 5l-7 7 7 7" /></svg>返回宣传片</a
+        >
+      </header>
+      <section class="stage" aria-label="当前角色">
+        <div class="info">
+          <img id="art" alt="" />
+          <div class="text">
+            <div class="stamp"><span id="group"></span><span id="role"></span><i></i><span id="kind"></span></div>
+            <div class="nameblock">
+              <h1 id="name"></h1>
+              <span id="voice"></span>
+            </div>
+            <p id="direction"></p>
+            <div class="idbar">
+              <a id="fish" target="_blank" rel="noopener"
+                ><strong>FISH AUDIO</strong
+                ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L18 6M7 6h11v11" /></svg
+              ></a>
+              <code id="native"></code>
+              <button id="copy" type="button" aria-label="复制音色 ID">复制</button>
+            </div>
+            <p id="subtitle"></p>
+          </div>
+          <div class="counter"><b id="which">01</b> / 12</div>
+        </div>
+        <div class="player">
+          <div class="transport">
+            <button id="previous" type="button" aria-label="上一个角色">
+              <svg viewBox="0 0 24 24"><path d="M5 5v14M19 5L8 12l11 7z" /></svg>
+            </button>
+            <button id="play" type="button" aria-label="播放">
+              <svg viewBox="0 0 24 24"><path id="symbol" d="M7 3v18l14-9z" /></svg>
+            </button>
+            <button id="next" type="button" aria-label="下一个角色">
+              <svg viewBox="0 0 24 24"><path d="M19 5v14M5 5l11 7-11 7z" /></svg>
+            </button>
+          </div>
+          <div id="progress">
+            <svg viewBox="0 0 656 80" preserveAspectRatio="none" aria-hidden="true">
+              <defs>
+                <clipPath id="played"><rect id="clip" width="0" height="80" /></clipPath>
+              </defs>
+              <path id="wave" />
+              <use href="#wave" fill="var(--tone)" clip-path="url(#played)" />
+            </svg>
+            <input id="seek" type="range" min="0" max="1" value="0" step="0.005" aria-label="试听进度" />
+          </div>
+          <span id="timer"></span>
+          <div class="modes" role="group" aria-label="音轨">
+            <button id="dry" type="button" aria-pressed="true">干声</button>
+            <button id="mixed" type="button" aria-pressed="false">混音</button>
+          </div>
+        </div>
+      </section>
+      <div class="heading">
+        <h2>选角试听</h2>
+        <button id="continuous" type="button" role="switch" aria-checked="false">连续播放<i></i></button>
+      </div>
+      <nav id="racks" aria-label="全部角色"></nav>
+      <footer>
+        <span>Fish Audio Drama 3 合成配音。所列音色页供核对来源，商用授权尚未确认。</span><b>AI MOBA ARENA　/　02:59</b>
+      </footer>
+      <audio id="audio" preload="metadata"></audio>
+    </main>
+    <script>
+      const profiles = [[cast]];
+      const $ = (id) => document.getElementById(id);
+      const audio = $('audio');
+      const palette = {CNL: 'var(--ice)', AML: 'var(--red)', CAST: 'var(--gold)'};
+      const stamp = (s) =>
+        String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+      const tone = (object, value) => object.style.setProperty('--tone', value);
+      let index = 0,
+        channel = 'dry',
+        timer,
+        animation;
+      const buttons = [];
+      for (const [club, color] of Object.entries(palette)) {
+        const rack = document.createElement('div');
+        rack.className = 'rack';
+        rack.style.setProperty('--crew', color);
+        rack.innerHTML = '<span class="group">' + club + '</span>';
+        for (const [i, p] of profiles.entries()) {
+          if (p.club !== club) continue;
+          const button = document.createElement('button');
+          button.className = 'profile';
+          button.type = 'button';
+          button.dataset.key = p.name;
+          button.setAttribute('aria-label', '试听 ' + p.display + '，' + p.voice);
+          const photo = new Image();
+          photo.src = p.image;
+          photo.alt = '';
+          photo.style.objectPosition = p.x * 100 + '% ' + p.y * 100 + '%';
+          button.append(photo);
+          const box = document.createElement('div');
+          const title = document.createElement('strong');
+          const detail = document.createElement('small');
+          title.textContent = p.display;
+          detail.textContent = p.voice;
+          box.append(title, detail);
+          button.append(box);
+          button.onclick = () => select(i, true);
+          buttons[i] = button;
+          rack.append(button);
+        }
+        $('racks').append(rack);
+      }
+      function sync() {
+        const p = profiles[index];
+        const total = Number.isFinite(audio.duration) ? audio.duration : p.duration;
+        const t = audio.currentTime;
+        $('seek').max = total;
+        $('seek').value = t;
+        $('clip').setAttribute('width', String(Math.min(656, (656 * t) / total)));
+        $('timer').textContent = stamp(t) + ' / ' + stamp(total);
+        const current = p.words.findLast((w) => w[0] <= t + 0.02) || p.words[0];
+        if ($('subtitle').textContent !== current[1]) $('subtitle').textContent = current[1];
+      }
+      function controls() {
+        $('play').setAttribute('aria-label', audio.paused ? '播放' : '暂停');
+        $('symbol').setAttribute('d', audio.paused ? 'M7 3v18l14-9z' : 'M5 4h5v16H5zM14 4h5v16h-5z');
+        cancelAnimationFrame(animation);
+        function tick() {
+          sync();
+          if (!audio.paused) animation = requestAnimationFrame(tick);
+        }
+        tick();
+      }
+      async function start() {
+        try {
+          await audio.play();
+        } catch (e) {
+          if (e.name !== 'AbortError') $('subtitle').textContent = '无法开始试听，请点击播放。';
+        }
+      }
+      function changeTrack(mode, at, resume) {
+        channel = mode;
+        $('dry').setAttribute('aria-pressed', mode === 'dry');
+        $('mixed').setAttribute('aria-pressed', mode === 'mixed');
+        audio.src = profiles[index][mode];
+        if (at > 0) audio.currentTime = at;
+        if (resume) start();
+        controls();
+      }
+      function select(n, resume) {
+        index = (n + profiles.length) % profiles.length;
+        const p = profiles[index];
+        tone(document.body, palette[p.club]);
+        $('name').textContent = p.name === 'VO' ? 'Narrator' : p.name === 'OB' ? 'Caster' : p.name;
+        $('group').textContent = p.club;
+        $('role').textContent = p.role;
+        $('kind').textContent = p.source === 'selected' ? '指定音色' : '设计音色';
+        $('which').textContent = String(index + 1).padStart(2, '0');
+        $('art').src = p.image;
+        $('art').style.objectPosition = p.x * 100 + '% ' + p.y * 100 + '%';
+        $('voice').textContent = p.voice;
+        $('direction').textContent = p.direction;
+        $('native').textContent = p.id;
+        $('fish').href = 'https://fish.audio/zh-CN/m/' + p.id + '/';
+        $('fish').setAttribute('aria-label', '在 Fish Audio 查看' + p.voice);
+        clearTimeout(timer);
+        $('copy').textContent = '复制';
+        $('wave').setAttribute(
+          'd',
+          p.wave
+            .map((v, i) => 'M' + i * 4 + ' ' + (40 - Math.max(2, v)) + 'h2.25v' + 2 * Math.max(2, v) + 'h-2.25z')
+            .join(''),
+        );
+        buttons.forEach((b, i) => b.setAttribute('aria-pressed', i === index));
+        changeTrack(channel, 0, resume);
+      }
+      $('copy').onclick = async () => {
+        const text = profiles[index].id;
+        try {
+          await navigator.clipboard.writeText(text);
+          $('copy').textContent = '已复制';
+        } catch {
+          const range = new Range();
+          range.selectNodeContents($('native'));
+          const selection = getSelection();
+          selection.removeAllRanges();
+          selection.addRange(range);
+          $('copy').textContent = document.execCommand('copy') ? '已复制' : '已选中';
+        }
+        clearTimeout(timer);
+        timer = setTimeout(() => ($('copy').textContent = '复制'), 1800);
+      };
+      $('play').onclick = () => (audio.paused ? start() : audio.pause());
+      $('continuous').onclick = () => {
+        const on = $('continuous').getAttribute('aria-checked') !== 'true';
+        $('continuous').setAttribute('aria-checked', on);
+        if (on && audio.paused) start();
+      };
+      audio.addEventListener('ended', () => {
+        if ($('continuous').getAttribute('aria-checked') === 'true' && index + 1 < profiles.length)
+          select(index + 1, true);
+      });
+      $('previous').onclick = () => select(index - 1, true);
+      $('next').onclick = () => select(index + 1, true);
+      for (const mode of ['dry', 'mixed'])
+        $(mode).onclick = () => {
+          if (channel !== mode) changeTrack(mode, audio.ended ? 0 : audio.currentTime, !audio.paused);
+        };
+      $('seek').oninput = () => {
+        audio.currentTime = Number($('seek').value);
+        sync();
+      };
+      for (const event of ['play', 'pause', 'ended', 'loadedmetadata', 'seeked'])
+        audio.addEventListener(event, controls);
+      document.addEventListener('keydown', (e) => {
+        if (e.target.closest('input,button,a') || e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.code === 'Space') {
+          e.preventDefault();
+          $('play').click();
+        }
+        if (e.key === 'ArrowRight') select(index + 1, true);
+        if (e.key === 'ArrowLeft') select(index - 1, true);
+      });
+      select(0, false);
+    </script>
+  </body>
+</html>

@@ -1,0 +1,489 @@
+const {max} = Math;
+const lanes={};
+for(const [id,points] of Object.entries({"top":[[1620,1620],[1350,2850],[1350,4580],[1350,7400],[1180,11250],[1350,12520],[1720,13380],[2180,13820],[2620,14280],[3480,14650],[4750,14820],[8600,14650],[11420,14650],[13150,14650],[14380,14380]],"mid":[[1620,1620],[2750,2750],[3940,3940],[5260,5260],[6600,6600],[8000,8000],[9400,9400],[10740,10740],[12060,12060],[13250,13250],[14380,14380]]})) lanes[id]=points.map(([x,y])=>({x,y}));
+lanes.bot=lanes.top.map(p=>({x:16000-p.x,y:16000-p.y})).reverse();
+const sites={}, rows=[["nexus",1620,1620],["top-outer",1180,11250],["top-inner",1350,7400],["top-inhibitor",1350,4580],["top-crystal",1350,3780],["mid-outer",6550,6680],["mid-inner",5260,5260],["mid-inhibitor",3940,3940],["mid-crystal",3420,3420],["bot-outer",11250,1180],["bot-inner",7400,1350],["bot-inhibitor",4580,1350],["bot-crystal",3780,1350],["gate-1",1950,2380],["gate-2",2380,1950]];
+for(const [id,x,y] of rows) sites['blue-'+id]={x,y};
+for(const [id,x,y] of rows) {
+	const red=id.startsWith('top-')?'bot'+id.slice(3):id.startsWith('bot-')?'top'+id.slice(3):id;
+	sites['red-'+red]={x:16000-x,y:16000-y};
+}
+const fountains = {"blue":{"center":{"x":1620,"y":1620},"radius":560},"red":{"center":{"x":14380,"y":14380},"radius":560}};
+const pits = [{"x":11750,"y":3650},{"x":4250,"y":12350}];
+const roles = ['top', 'jungle', 'mid', 'bot', 'support'];
+const laneOrder = ['top', 'mid', 'bot'];
+const gates=['gate-1','gate-2','nexus'];
+const safety = require('./lane-safety');
+const lengths={};
+for (const [lane,path] of Object.entries(lanes)) {
+	let length=0;
+	lengths[lane]=path.map((p,i)=>{
+		if (i) length+=Math.hypot(p.x-path[i-1].x,p.y-path[i-1].y);
+		return Math.round(length);
+	});
+}
+function laneProgress(road,marks,p) {
+	let best=Infinity, progress=0;
+	for (let i=1;i<road.length;i++) {
+		const a=road[i-1], b=road[i], dx=b.x-a.x, dy=b.y-a.y;
+		const k=max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy)));
+		const gap=(p.x-a.x-k*dx)**2+(p.y-a.y-k*dy)**2;
+		if (gap<best) { best=gap; progress=marks[i-1]+k*(marks[i]-marks[i-1]); }
+	}
+	return progress;
+}
+let previousFocus, previousFocusSeat, gankProposal, gankDeaths, collectedLane, claimUntil, lastCrashLane, crashUntil, crashing;
+const publicTurrets = safety.publicTurrets(sites);
+const scoreboard=new Map(); let dragonSample,baronPair,dragonSide;
+const destroyedUntil = new Map();
+const hypot = Math.hypot;
+const dist = (a, b) => hypot(a.x - b.x, a.y - b.y);
+const health = new Map();
+let scoutedCounter;
+module.exports = (ctx, book) => {
+	const {self:h, sense, tick, allies:teammates}=ctx, here=h.position;
+	const {visibleEnemies, minions, structures, monsters}=sense;
+	const gapTo=unit=>dist(here,unit.position);
+	const role = roles[Number(h.seatId[1]) - 1], side = h.seatId[0] === 'B' ? 'blue' : 'red';
+	const foe = side === 'blue' ? 'red' : 'blue', base = fountains[side], enemyBase=fountains[foe].center, foePrefix=foe+'-';
+	const fromHome=p=>dist(p,base.center);
+	let lane = role === 'jungle' ? 'mid' : role === 'support' ? 'bot' : role;
+	const directive = book.seatDirectives[h.seatId];
+	const homeDistance = fromHome(here);
+	const shopRadius = h.lolRules ? base.radius / 4 : base.radius;
+	const order = {role, lane, side, dist, directive, fountain:base.center,
+		nearFountain:homeDistance <= base.radius, atShop:homeDistance <= shopRadius, shopRadius};
+	order.deathAdvantage = (sense.deadEnemies || 0) - teammates.filter(a => !a.hp).length;
+	order.convert = h.hp > h.maxHp*0.50 && (sense.alliedSiegeBuff || order.deathAdvantage >= 2);
+	if (sense.public) {
+		order.publicEpics = sense.public.epics;
+		order.enemyRespawnTicks = sense.public.enemyRespawnTicks;
+		order.soulPoint = sense.public.dragons.blue >= 3 && !sense.public.soul.blue || sense.public.dragons.red >= 3 && !sense.public.soul.red;
+		if (sense.public.structureFeed.length || sense.public.inhibitors.length) {
+			const downInh = new Map(sense.public.inhibitors.map(i => [i.id, i.respawnTick]));
+			for (const ev of sense.public.structureFeed) {
+				if (ev.side !== foe) continue;
+				if (ev.id.endsWith('-crystal')) {
+					if (downInh.has(ev.id)) destroyedUntil.set(ev.id, downInh.get(ev.id));
+					else destroyedUntil.delete(ev.id);
+				} else if (!ev.id.includes('-gate-')) destroyedUntil.set(ev.id, Infinity);
+			}
+		}
+	}
+	for (const [id, until] of destroyedUntil) if (tick >= until) destroyedUntil.delete(id);
+	const turrets = [];
+	for (const u of structures) {
+		if (u.side !== foe) continue;
+		if (!u.hp) {
+			destroyedUntil.set(u.id, u.kind === 'inhibitor' ? tick + (u.respawnTicksRemaining || 6000) : u.tier==='nexus' ? destroyedUntil.get(u.id) ?? tick+3600 : Infinity);
+		} else {
+			destroyedUntil.delete(u.id);
+			if (u.kind !== 'turret') continue;
+			turrets.push(u);
+		}
+	}
+	const openLane = destroyedUntil.size && laneOrder.find(l => destroyedUntil.has(foePrefix+l+'-crystal'));
+	const openLanes=destroyedUntil.size?laneOrder.filter(l=>destroyedUntil.has(foePrefix+l+'-crystal')):[];
+	const closedLanes=['mid','bot','top'].filter(l=>!destroyedUntil.has(foePrefix+l+'-crystal'));
+	const endBase=openLanes.length>=2 || !closedLanes.length || ['gate-1','gate-2'].some(g=>destroyedUntil.has(foePrefix+g)) || order.deathAdvantage>=2;
+	const carry=laneOrder.includes(role);
+	const living=[h,...teammates].filter(a=>a.hp);
+	const holders=living.filter(a=>a.baronBuffTicksRemaining>0).sort((a,b)=>a.seatId.localeCompare(b.seatId));
+	const split = carry && (!order.convert || book.teamfightStyle==='split_1_3_1') && tick >= 14400 && (!sense.alliedSiegeBuff || holders.length>=2) && !(openLane && endBase) &&
+		(dist(here,enemyBase) > 3200 || turrets.some(t => t.lane === lane && t.aggroTargetId !== h.id &&
+			gapTo(t) <= 850 && minions.some(m => m.hp && m.side === side && m.lane === lane && dist(m.position,t.position) <= 800))) &&
+		!teammates.some(a => a.hp > 0 && dist(a.position,enemyBase) < 1800);
+	order.split = split;
+	let baseOpen = !!(openLane && endBase);
+	if (baseOpen) lane = openLane;
+	else if (openLane || !split && (order.convert || laneOrder.some(l => destroyedUntil.has(foePrefix+l+'-inner')))) {
+		const pool = closedLanes.length ? closedLanes : ['mid','bot','top'];
+		lane = pool[0];
+		for (const tier of ['inhibitor','inner','outer']) {
+			const breach = pool.find(l => destroyedUntil.has(foePrefix+l+'-'+tier));
+			if (breach) { lane = breach; break; }
+		}
+	}
+	if (tick>=12000 && carry && !((baseOpen || order.convert) && dist(here,enemyBase)<3200)) {
+		order.laneDuty=tick<24000 && !openLane && !sense.alliedSiegeBuff;
+		const carriers=living.filter(a=>['1','3','4'].includes(a.seatId[1]));
+		const homeHalf = p => fromHome(p)<=dist(p,enemyBase);
+		const fronts={}, counts={}, owners={}, pushed={}, assigned=new Set();
+		for (const m of minions) {
+			if (m.hp && m.side===side && !homeHalf(m.position)) pushed[m.lane]=true;
+			if (!m.hp || m.side!==foe || !homeHalf(m.position) &&
+					!(tick<24000 && carriers.some(a=>dist(a.position,m.position)<=2400))) continue;
+			const l=m.lane;
+			counts[l]=(counts[l] || 0)+1;
+			if (!fronts[l] || fromHome(m.position)<fromHome(fronts[l])) fronts[l]=m.position;
+		}
+		const native=a=>roles[Number(a.seatId[1])-1];
+		const assign=(l,a)=>{owners[l]=a.seatId;assigned.add(a.seatId);};
+		if (tick<24000) for (const a of carriers) if (counts[native(a)]>=3) assign(native(a),a);
+		for (const l of laneOrder) {
+			if (!fronts[l] || owners[l]) continue;
+			let best,score=Infinity;
+			for (const a of carriers) {
+				if (assigned.has(a.seatId)) continue;
+				const gap=dist(a.position,fronts[l]), cost=gap-(native(a)===l && gap<=1400 ? 1400 : 0);
+				if (gap<=(order.laneDuty && native(a)!==l ? pushed[native(a)]?3600:2000 : 5000) &&
+						(cost<score || cost===score && a.seatId<best.seatId)) { best=a; score=cost; }
+			}
+			if (best) assign(l,best);
+		}
+		order.coveredWave=m=>owners[m.lane] && owners[m.lane]!==h.seatId;
+		const claim=laneOrder.find(l=>owners[l]===h.seatId);
+		if (claim) { collectedLane=claim; claimUntil=tick+600; }
+		else if (owners[collectedLane] || pushed[collectedLane] || tick>=claimUntil) collectedLane=undefined;
+		order.farmFirst=tick<24000 && counts[claim]>=3;
+		if (collectedLane) { lane=collectedLane; order.collectLane=true; if (collectedLane!==openLane) baseOpen=false; }
+		else if (order.laneDuty) lane=role;
+	} else collectedLane=undefined;
+	order.book=book;
+	let respawnWindow=Infinity;
+	for (const row of sense.enemyScoreboard || []) {
+		const previous=scoreboard.get(row.seatId);
+		if (previous && row.deaths>previous.deaths) previous.until=tick+[200,200,240,240,280,320,400,500,560,650,700,750,800,850,900,950,1000,1050][row.level-1];
+		if (previous) { previous.deaths=row.deaths; if (previous.until>tick) respawnWindow=Math.min(respawnWindow,previous.until-tick); }
+		else scoreboard.set(row.seatId,{deaths:row.deaths,until:0});
+	}
+	if (order.deathAdvantage>=2 && respawnWindow!==Infinity && h.hp>h.maxHp*.45) {
+		const waveNear=t=>minions.some(m=>m.hp && m.side===side && dist(m.position,t.position)<1200);
+		const objectives=[...structures.filter(t=>t.side===foe && t.hp && waveNear(t) &&
+			(t.kind==='nexus' && openLane && ['gate-1','gate-2'].every(k=>destroyedUntil.has(foePrefix+k)) ||
+			 t.kind==='inhibitor' && destroyedUntil.has(foePrefix+t.lane+'-inhibitor') || t.tier==='outer')),
+			...monsters.filter(m=>m.hp>0 && (m.kind==='baron' && living.filter(a=>dist(a.position,m.position)<2500).length>=3 || m.homeSide===foe))];
+		const priority=t=>t.kind==='nexus'?0:t.kind==='inhibitor'?1:t.kind==='baron'?2:t.kind==='turret'?3:4;
+		order.conversion=objectives.filter(t=>gapTo(t)*10/h.stats.moveSpeed+t.hp/Math.max(1,living.filter(a=>dist(a.position,t.position)<2200).reduce((v,a)=>v+a.stats.attackDamage/16,0))<respawnWindow)
+			.sort((a,b)=>priority(a)-priority(b)||gapTo(a)-gapTo(b))[0];
+		if (order.conversion?.lane) lane=order.conversion.lane;
+		if (!order.conversion && !visibleEnemies.some(e=>e.hp && gapTo(e)<1800) && h.gold>1200) order.resetAfterWave=true;
+	}
+	if (!openLane && tick>=9600 && tick<=21600 && !order.convert && role!=='jungle') {
+		const vacant=['bot','top'].find(l=>destroyedUntil.has(foePrefix+l+'-outer') ||
+			structures.some(t=>t.id===side+'-'+l+'-outer' && !t.hp));
+		if (vacant) {
+			const next=monsters.filter(m=>['herald','elemental_dragon','voidgrubs'].includes(m.kind) &&
+				(m.hp>0 || m.respawnTicksRemaining!=null)).sort((a,b)=>(a.hp>0?0:a.respawnTicksRemaining)-(b.hp>0?0:b.respawnTicksRemaining))[0];
+			if (next) dragonSide=next.kind==='elemental_dragon';
+			const target=(dragonSide?['mid','top']:['top','mid']).find(l=>!destroyedUntil.has(foePrefix+l+'-outer'));
+			if (target) {
+				lane=role==='bot'||role==='support'?target:role===target?'bot':role;
+				order.coveredWave=m=>m.lane!==lane;
+				order.collectLane=order.farmFirst=false;
+			}
+		}
+	}
+	if (!baseOpen && holders.length>=2 && h.baronBuffTicksRemaining>0) {
+		const times={};
+		const macroApi = safety.macroTactics(ctx);
+		for (const l of (closedLanes.length>=2?closedLanes:laneOrder)) {
+			const eta=macroApi.waveStatus(l).etaToEnemyTowerTicks;
+			if (eta!=null) { times[l]=eta; continue; }
+			const target=['outer','inner','inhibitor'].map(t=>foePrefix+l+'-'+t).find(id=>!destroyedUntil.has(id));
+			for (const m of minions) if (target && m.hp && m.side===side && m.lane===l)
+				times[l]=Math.min(times[l]??Infinity,dist(m.position,sites[target])/17.5);
+		}
+		const waves=laneOrder.filter(l=>l in times).sort((a,b)=>times[a]-times[b]);
+		if (waves.length>=2) {
+			const index=holders.findIndex(a=>a.seatId===h.seatId)%2;
+			if (!baronPair?.every(l=>l in times)) baronPair=waves.slice(0,2);
+			lane=baronPair[index]; order.split=true; order.collectLane=order.farmFirst=false;
+			order.baronWait=times[baronPair[1-index]]>times[lane]+30;
+			order.baronLane=lane;
+		}
+	} else baronPair=undefined;
+	order.lane = lane;
+	order.baseOpen = baseOpen;
+	const standing=s=>!destroyedUntil.has(foePrefix+s);
+	const nextGate=()=>gates.find(standing);
+	let stage=baseOpen?nextGate():['outer','inner','inhibitor','crystal'].map(t=>lane+'-'+t).find(standing) || nextGate();
+	if (baseOpen && stage !== 'nexus') {
+		const gates = turrets.filter(u => u.tier === 'nexus' && minions.some(m =>
+			m.hp > 0 && m.side === side && dist(m.position,u.position) <= 800));
+		gates.sort((a,b) => a.hp/a.maxHp-b.hp/b.maxHp || gapTo(a)-gapTo(b));
+		if (gates.length) stage = gates[0].id.slice(foe.length+1);
+	}
+	const siteId = foePrefix+stage, road = lanes[lane];
+	order.anchor = sites[siteId] || road[Math.floor(road.length/2)];
+	order.structure = structures.find(u => u.id === siteId && u.hp > 0);
+	order.pushLane = baseOpen || tick >= 16800 || destroyedUntil.has(foePrefix+lane+'-inner');
+	order.siege = order.pushLane && dist(here,order.anchor) < 2200;
+	safety.towers(ctx,order,turrets,publicTurrets,destroyedUntil,foe);
+	const tower=order.tower;
+	const towerShelter=(_,pos)=>order.knownTurrets.some(t=>dist(t.position,pos)<=870);
+	let retreatDistance = Infinity;
+	for (const u of structures) {
+		if (u.side !== side || u.kind !== 'turret' || !u.hp || u.lane !== lane ||
+				fromHome(u.position) > homeDistance + 100) continue;
+		if (u.hp < u.maxHp * 0.15 && visibleEnemies.filter(e => e.hp > 0 && dist(e.position,u.position) <= 900).length >= 2) continue;
+		const d = gapTo(u);
+		if (d < retreatDistance) { order.retreat = u.position; retreatDistance = d; }
+	}
+	order.criticalBase = false;
+	if (tick >= 9600 && !(order.structure?.kind === 'nexus' && dist(here,order.anchor) < 1050)) {
+		const invaders = visibleEnemies.filter(e => e.hp > 0 && fromHome(e.position) <= 2600);
+		const baseMinions = minions.filter(m => m.side === foe && m.hp > 0 &&
+			(m.kind === 'super' && fromHome(m.position) <= 3000 ||
+				m.targetId?.startsWith(side+'-') &&
+					(m.targetId.endsWith('-crystal') || m.targetId.endsWith('-inhibitor') || m.targetId.includes('-gate-') || m.targetId.endsWith('-nexus')) ||
+				fromHome(m.position) <= 2200));
+		const criticalBase = (baseMinions.some(m => m.targetId?.endsWith('-nexus')) || invaders.some(e => fromHome(e.position) <= 1800) || baseMinions.length >= 4);
+		const engaged = baseMinions.find(m => m.targetId===h.id);
+		const hitsBase = m => m.targetId?.startsWith(side+'-') && (m.targetId.endsWith('-crystal') || m.targetId.endsWith('-inhibitor') || m.targetId.includes('-gate-') || m.targetId.endsWith('-nexus'));
+		const sieger = baseMinions.filter(m => (m.kind === 'super' || m.kind === 'siege') && hitsBase(m))
+			.sort((a,b) => Number(b.targetId.endsWith('-nexus'))-Number(a.targetId.endsWith('-nexus')) || gapTo(a)-gapTo(b))[0];
+		order.criticalBase = criticalBase;
+		const threat = sieger || invaders[0] || baseMinions.find(m => m.targetId===side+'-nexus') || engaged || baseMinions[0];
+		if (threat) {
+			const closer = teammates.filter(a => a.hp > 0 && (fromHome(a.position) < homeDistance ||
+				fromHome(a.position) === homeDistance && a.seatId < h.seatId));
+			const needed = criticalBase ? 5 : Math.max(2,invaders.length+1,baseMinions.length >= 2 ? 3 : 2);
+			const baseUrgent = criticalBase || baseMinions.some(m => /-(nexus|inhibitor)$|-gate-/.test(m.targetId||'')) || invaders.some(e => fromHome(e.position) <= 1800);
+			if (baseUrgent || closer.length < needed || engaged) order.defense = threat;
+			if (h.seatId[1] === '1' && baseUrgent && h.hp > h.maxHp * 0.35) { order.defense = threat; order.baseDefenseUrgent = true; }
+			if (order.defense && invaders.length>1 && h.hp>h.maxHp*.5 && !invaders.some(e=>gapTo(e)<900)) {
+				const mobile=living.filter(a=>a.stats.moveSpeed>=h.stats.moveSpeed && a.stats.attackRange>=350)
+					.sort((a,b)=>b.stats.moveSpeed-a.stats.moveSpeed || a.seatId.localeCompare(b.seatId))[0];
+				const reinforcement=minions.filter(m=>m.hp && m.side===foe && fromHome(m.position)>2300 &&
+					fromHome(m.position)<4600 && !invaders.some(e=>dist(e.position,m.position)<1100)).sort((a,b)=>gapTo(a)-gapTo(b))[0];
+				if (mobile?.seatId===h.seatId && reinforcement && gapTo(reinforcement)<1850) order.defense=order.cutWave=reinforcement;
+			}
+		}
+	}
+	const weak = book.weakSide === lane || directive.laningPosture === 'safe_farm' || directive.laningPosture === 'freeze_near_tower';
+	const fog = weak && Object.values(sense.lastSeenEnemies).some(r => r.elapsedTicks < 100);
+	const depth = tick < 600 || fog ? 0.352 : 0.5;
+	order.staging = road[Math.round((road.length-1) * (side === 'blue' ? depth : 1-depth))];
+	const ownWave = [];
+	order.minionAggro = 0;
+	let frontDistance = Infinity;
+	order.wave = [];
+	for (const m of minions) {
+		if (!m.hp) continue;
+		if (m.side === side) {
+			if (m.lane !== lane) continue;
+			if (role !== 'jungle') ownWave.push(m);
+			const d = dist(m.position,order.anchor);
+			if (d < frontDistance) { order.front = m; frontDistance = d; }
+		} else {
+			if (m.targetId === h.id) order.minionAggro++;
+			if (m.lane === lane) order.wave.push(m);
+		}
+	}
+	const marks=lengths[lane], total=marks[marks.length-1], speed=17.5;
+	order.nextWaveEta = tick<16800 ? 600-tick%600 : tick<35800 ? 500-(tick-16800)%500 : 400-(tick-35800)%400;
+	if (tick<24000 && carry) {
+		const period=tick<16800?600:500, first=(tick<16800?600:16800)+Math.ceil(total/(2*speed));
+		order.nextClash=tick<first ? first-tick : (first%period-tick%period+period)%period;
+	}
+	order.waveState='EVEN';
+	order.reinforcementEta=order.nextWaveEta+Math.ceil(total/(2*speed));
+	order.levelRace=h.level<3 && tick<=1200+Math.ceil(total/(2*speed))+160;
+	const contact=order.structure?.kind==='turret' && ownWave.some(m=>m.targetId===siteId ||
+			order.structure.aggroTargetId===m.id || dist(m.position,order.anchor)<=800);
+	order.waveCrashed=lastCrashLane===lane && tick<crashUntil;
+	if (role !== 'jungle' && (order.front || order.wave.length)) {
+		const front = order.front?.position || here;
+		let opposing, nearest = Infinity;
+		for (const m of order.wave) {
+			const d = dist(front,m.position);
+			if (d < nearest) { opposing = m.position; nearest = d; }
+		}
+		const clash = !order.front ? opposing : opposing && nearest <= 950 ?
+			{x:Math.round((front.x+opposing.x)/2),y:Math.round((front.y+opposing.y)/2)} : front;
+		order.clash = clash;
+		order.ownWaveCount = ownWave.filter(m => dist(m.position,clash) <= 800).length;
+		order.enemyWaveCount = order.wave.filter(m => dist(m.position,clash) <= 800).length;
+		const weight = units => units.reduce((v,m) => v + (dist(m.position,clash)>800 ? 0 :
+			(m.kind==='siege' || m.kind==='super' ? 3 : m.kind==='ranged' ? 1.5 : 1)*m.hp/m.maxHp),0);
+		order.waveAdvantage = weight(ownWave)-weight(order.wave);
+		const at=laneProgress(road,marks,clash), progress=side==='blue' ? at : total-at;
+		let reinforcement=order.nextWaveEta+progress/speed;
+		for (const m of ownWave) {
+			if (dist(m.position,clash)<=800 || fromHome(m.position)>=fromHome(clash)) continue;
+			const gap=laneProgress(road,marks,m.position)-at;
+			reinforcement=Math.min(reinforcement,Math.abs(gap)/speed);
+		}
+		order.reinforcementEta=Math.ceil(reinforcement);
+		const homeHalf = fromHome(clash)<dist(clash,enemyBase);
+		if (contact && crashing!==siteId) {
+			lastCrashLane=lane; crashUntil=tick+Math.min(600,order.reinforcementEta);
+		}
+		if (order.wave.some(m=>fromHome(m.position)<=dist(m.position,enemyBase) ||
+				dist(m.position,here)<=h.stats.attackRange+180 && dist(m.position,order.anchor)>1100)) crashUntil=tick;
+		order.waveCrashed=lastCrashLane===lane && tick<crashUntil;
+		const canClear=order.ownWaveCount>0 && order.waveAdvantage>=-1 && nearest<=950;
+		const resetWindow=h.hp<h.maxHp*0.62 && h.hp>=h.maxHp*0.30 || h.gold>=1300;
+		order.waveState = order.levelRace ? 'EVEN' : order.waveAdvantage < -1 && (homeHalf || order.waveCrashed) ? 'BOUNCE_IN' :
+			canClear && (dist(clash,order.anchor)<1800 || resetWindow || order.waveAdvantage>=1 && order.reinforcementEta<=160) ? 'FAST_CRASH' :
+			order.waveAdvantage>0 ? 'SLOW_PUSH' : 'EVEN';
+		if (dist(here,clash)<=1250) {
+			order.strongSide = order.ownWaveCount > 0 && book.strongSide === lane;
+		}
+	}
+	crashing=contact ? siteId : undefined;
+	if (order.collectLane || order.laneDuty) {
+		const enemy=order.wave.reduce((best,m)=>!best || gapTo(m)<gapTo(best) ? m : best,undefined);
+		order.collectAt=enemy?.position || order.front?.position || road[Math.floor(road.length/2)];
+	}
+	const c = ctx.comms.activeContract;
+	const board = ctx.comms.board || [];
+	const activeCount = ctx.comms.activeContracts?.length || (c ? 1 : 0);
+	order.boardDanger = activeCount >= 0 && board.some(m => m.operation.kind === 'PING' && (m.operation.pingKind === 'DANGER' || m.operation.pingKind === 'RETREAT') &&
+		ctx.tick - m.tick <= 80 && (!m.operation.pos || dist(here, m.operation.pos) <= 1800));
+	if (c?.request.kind === 'PROPOSE') {
+		const reply = c.responses.find(r => r.seatId === h.seatId);
+		const pitCall = c.request.intent === 'CONTEST_DRAGON' || c.request.intent === 'START_BARON';
+		if ((c.status === 'LOCKED_CONTRACT' && (c.initiator === h.seatId || reply?.kind === 'ACK')) ||
+				(pitCall && (c.status === 'LOCKED_CONTRACT' || c.status === 'PENDING') &&
+					c.request.invitedSeats.includes(h.seatId) && reply?.kind !== 'REJECT')) order.request = c.request;
+	}
+	const callGap=order.request && dist(here,order.request.rallyPos);
+	if (!order.defense && callGap>1800 && (order.farmFirst || order.laneDuty && order.wave.length>=2 && callGap>4500) &&
+			!monsters.some(m=>m.id===order.request.targetId && ['baron','elder_dragon'].includes(m.kind))) order.request=undefined;
+	if (order.request?.intent==='PUSH_TOWER' && order.request.targetId) {
+		const target=turrets.find(t => t.id===order.request.targetId);
+		const cover=target && order.siegeCover(target);
+		if (target && gapTo(target)<=1800 && target.aggroTargetId!==h.id && (cover || gapTo(target)>980 && order.safeCover(target))) {
+			order.pushContractTarget=target;
+			order.structure=target; order.structureCover=cover; order.siege=true; order.anchor=target.position;
+		}
+	}
+	for (const e of visibleEnemies) {
+		if (!e.hp || gapTo(e)>1550 || e.hp>e.maxHp*.75) continue;
+		const turret=turrets.find(t=>dist(t.position,e.position)<=850);
+		if (!turret) continue;
+		const wave=minions.filter(m=>m.hp && m.side===side && dist(m.position,turret.position)<=850);
+		if (wave.length<3 && !wave.some(m=>m.kind==='siege'||m.kind==='super')) continue;
+		const team=living.filter(a=>a.hp>a.maxHp*.45 && dist(a.position,e.position)<=1550);
+		if (team.length<2 || e.hp>e.maxHp*(team.length>=3?.75:.52) ||
+			visibleEnemies.filter(x=>x.hp && dist(x.position,e.position)<=1000).length>=team.length) continue;
+		const burst=team.reduce((v,a)=>v+a.stats.attackDamage*2.8+(a.stats.abilityPower||0)*.8+45,0);
+		if (e.hp+(e.shield||0)>burst) continue;
+		const toughness=a=>a.hp+a.stats.armor*3+(a.stats.attackRange<350?180:0);
+		team.sort((a,b)=>toughness(b)-toughness(a) || a.seatId.localeCompare(b.seatId));
+		order.diveCandidate={target:e,anchorSeat:team[0].seatId,invitedSeats:team.filter(a=>a.seatId!==h.seatId).map(a=>a.seatId)};
+		if (order.request?.intent==='DIVE_TOWER' && order.request.targetId===e.id) {
+			order.dive=true; order.diveAnchorSeat=order.request.anchorSeat; order.focus=e;
+		}
+		break;
+	}
+	const dragon=monsters.find(m=>m.kind==='elemental_dragon' && m.hp>0 && m.hp<m.maxHp);
+	const invitation=c?.request.kind==='PROPOSE' && (c.initiator===h.seatId || c.request.invitedSeats.includes(h.seatId)) && c.request;
+	const remoteCall=invitation && ['CONTEST_DRAGON','GANK','CROSS_MAP_SYNC'].includes(invitation.intent) && invitation;
+	const tpSlot=h.summoners.findIndex(s=>s.spell==='teleport' && !s.cooldownTicks);
+	const anchorsAt=(p,mode)=>tpSlot<0?[]:safety.macroTactics(ctx).scoreTeleportAnchors(p,mode) || [];
+	const remote=remoteCall?.rallyPos || dragon?.position;
+	let window=remoteCall?Math.max(40,(c.executeTick??c.openedTick+remoteCall.etaTicks)-tick+60):120;
+	if (dragon) {
+		if (dragonSample && dragonSample.hp>dragon.hp && tick>dragonSample.tick)
+			window=Math.min(600,dragon.hp*(tick-dragonSample.tick)/(dragonSample.hp-dragon.hp));
+		if (!dragonSample || tick-dragonSample.tick>=16 || dragon.hp>dragonSample.hp) dragonSample={hp:dragon.hp,tick};
+	} else dragonSample=undefined;
+	if (remote && dist(here,remote)>3200 && !order.defense) {
+		const atFight=a=>a.hp && dist(a.position,remote)<1700;
+		const enemies=visibleEnemies.filter(atFight).length, friends=teammates.filter(atFight);
+		const walk=p=>dist(p,remote)*10/h.stats.moveSpeed;
+		let eta=walk(here);
+		for (const a of anchorsAt(remote,'front')) if (a.ticksRemaining==null || a.ticksRemaining>65)
+			eta=Math.min(eta,60+walk(a.position));
+		const ult=h.skills.R, skill=ctx.myHeroSpec.R;
+		const arrival=skill.primitives.find(r=>r.id==='P16' && r.effect.kind==='ally_arrival');
+		if (arrival && ult.rank && !ult.cooldownTicks && h.mana>=(skill.manaCostByRank[ult.rank-1] || 0)) {
+			const ally=friends.find(a=>gapTo(a)<=arrival.range);
+			const time=ally && (arrival.castDelayTicks||1)+walk(ally.position);
+			if (ally && time<eta) { eta=time; order.globalArrival=ally; }
+		}
+		if (eta>window || enemies>friends.length+1) {
+			const target=[...turrets.filter(t=>t.tier==='outer' && minions.some(m=>m.hp && m.side===side && dist(m.position,t.position)<1000)),
+				...monsters.filter(m=>m.hp>0 && (['herald','voidgrubs'].includes(m.kind)||m.homeSide===foe))]
+				.filter(t=>gapTo(t)<=2400 && dist(t.position,remote)>3200 && !visibleEnemies.some(e=>e.hp && dist(e.position,t.position)<1000))
+				.sort((a,b)=>gapTo(a)-gapTo(b))[0];
+			if (target) { order.crossMapTrade=target; order.request=undefined; }
+		}
+	}
+	if (role==='jungle' && c?.request.intent==='GANK' && c.request.targetId) {
+		const deaths=sense.enemyScoreboard?.find(e => e.seatId===c.request.targetId)?.deaths;
+		if (gankProposal!==c.proposalId) { gankProposal=c.proposalId; gankDeaths=deaths; }
+		if (deaths>gankDeaths) order.request=undefined;
+	}
+	safety.lane(ctx,order,sites[side+'-'+lane+'-outer']);
+	if (!order.crossMapTrade && invitation && tpSlot>=0) {
+		const legal=anchorsAt(invitation.rallyPos,'flank').filter(a=>dist(a.position,invitation.rallyPos)<1500 && (tick>=12000 || a.kind==='turret'));
+		if (legal.length) {
+			order.longGank=false; order.tpCall=true;
+			if (c.status==='LOCKED_CONTRACT') {
+				order.request=invitation; order.tpSlot=tpSlot;
+				const lasting=legal.filter(a=>a.ticksRemaining==null || a.ticksRemaining>80);
+				order.tpAnchor=lasting.find(a=>a.kind==='ward' && a.behindEnemy) || lasting[0];
+			}
+		}
+	}
+	order.laneAction = () => safety.laneAction(ctx,order);
+	order.atPit = pits.some(p => dist(here,p) <= 1800);
+	order.alliesNear = 1 + teammates.filter(a => a.hp > 0 && gapTo(a) <= 1350).length;
+	order.enemiesNear = visibleEnemies.filter(e => e.hp > 0 && gapTo(e) <= 1350).length;
+	order.enemies = [];
+	if (visibleEnemies.length) {
+		let best = Infinity;
+		for (const e of visibleEnemies) {
+			const previous = health.get(e.id);
+			if (previous && e.hp - previous > 0.12 * e.maxHp) scoutedCounter = 'anti_heal';
+			else if (!scoutedCounter && e.maxHp > h.maxHp * 1.15) scoutedCounter = 'penetration';
+			health.set(e.id,e.hp);
+			const d = gapTo(e);
+			if (d > 1500 || !e.hp) continue;
+			order.enemies.push(e);
+			if (d <= 1050) order.threatened = true;
+			if (d > (e.id === previousFocus ? 1420 : 1280)) continue;
+			if (dist(e.position,enemyBase) <= (h.lolRules ? fountains[foe].radius / 4 : fountains[foe].radius) && e.hp > Math.max(260,h.maxHp*0.22)) continue;
+			const underTower = (order.knownTurrets || turrets).some(t => dist(t.position,e.position) <= 850);
+			const dive = order.dive && order.request?.targetId===e.id;
+			if (underTower && !dive) continue;
+			const score = e.hp + e.shield + d*0.16 - (order.alliesNear >= order.enemiesNear ? (e.bountyGold || 0)*0.4 : 0) - (order.request?.targetId === e.id ? 1000 : 0) - (e.id === previousFocus ? 140 : 0) - (sense.intel?.enemyCasts?.[e.seatId]?.some(c => c.spell === "flash" && tick - c.tick < 5400) ? 120 : 0);
+			if (score < best) { order.focus = e; order.dive = dive; best = score; }
+		}
+	}
+	if (!order.focus && previousFocusSeat && !visibleEnemies.some(e => e.seatId === previousFocusSeat)) {
+		const seen = sense.lastSeenEnemies[previousFocusSeat];
+		if (seen && seen.elapsedTicks <= 14 && gapTo(seen) <= 1150 &&
+				!order.knownTurrets.some(t => dist(t.position,seen.position) <= 850)) order.bushChase = seen.position;
+	}
+	if (order.focus) previousFocusSeat = order.focus.seatId;
+	else if (!order.bushChase) previousFocusSeat = undefined;
+	previousFocus = order.focus?.id;
+	const rival = order.focus;
+	order.spikeLead = rival && (h.level === 2 || h.level === 3 || h.level === 6) && h.level > rival.level;
+	order.scoutedCounter = scoutedCounter;
+	if (h.lolRules && role === 'jungle' && order.request?.intent === 'GANK')
+		order.guardedGankRally = towerShelter(foe,order.request.rallyPos);
+	if (h.lolRules && role === 'jungle' && !order.defense && !(order.focus && order.enemiesNear >= 2 && (order.request?.intent !== 'GANK' || gapTo(order.focus) <= Math.max(h.stats.attackRange,order.focus.attackRange || 550)+110)) && h.hp >= h.maxHp*0.45) {
+		let best = Infinity;
+		for (const e of visibleEnemies) {
+			if (!e.hp) continue;
+			const d = gapTo(e);
+			const invited = order.request?.intent === 'GANK' && order.request.targetId === e.id;
+			if (d > (invited ? 4200 : 3600) || towerShelter(foe,e.position)) continue;
+			const allies = teammates.filter(a => a.hp > a.maxHp*0.25 && dist(a.position,e.position) <= 1100);
+			const fighting = allies.some(a => dist(a.position,e.position) <= a.stats.attackRange+300 &&
+				(a.attackWindupTicks || a.attackCooldownTicks || a.hp < a.maxHp*0.80));
+			const localFight = d <= 1600 && (e.hp < e.maxHp*0.45 || fighting);
+			if (order.siege && !localFight && !invited) continue;
+			const pushed = fromHome(e.position) < dist(e.position,enemyBase);
+			if (!invited && !localFight && !(h.level >= 4 && allies.length && (e.hp < e.maxHp*0.80 || pushed && (d<=1900 || fighting)))) continue;
+			const defenders = visibleEnemies.filter(other => other.hp > 0 && dist(other.position,e.position) <= 950).length;
+			if (defenders > allies.length+1 || e.level > h.level+1 && defenders >= allies.length+1 && e.hp > e.maxHp*0.45) continue;
+			const score = d + 500*e.hp/e.maxHp - (invited ? 4200 : 0);
+			if (score < best) { best = score; order.reinforce = e; }
+		}
+	} else if (!(h.lolRules && role === 'jungle') && !order.focus && !order.defense && !order.siege && tick >= 3000 && h.hp >= h.maxHp*0.5 &&
+			(role === 'jungle' || role === 'support' || order.request?.intent === 'GANK')) {
+		order.reinforce = visibleEnemies.find(e => e.hp > 0 && gapTo(e) <= 2800 &&
+			(order.request?.targetId === e.id || e.hp < e.maxHp*0.7) &&
+			teammates.some(a => a.hp > 0 && dist(a.position,e.position) <= 850) &&
+			!turrets.some(t => dist(t.position,e.position) <= 850));
+	}
+	return order;
+};
+module.exports.reset = () => { previousFocus = previousFocusSeat = gankProposal = gankDeaths = collectedLane = lastCrashLane = crashUntil = crashing = undefined; scoreboard.clear(); dragonSample=baronPair=dragonSide=undefined; safety.reset(); destroyedUntil.clear(); health.clear(); scoutedCounter = undefined; };

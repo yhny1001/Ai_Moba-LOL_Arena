@@ -1,0 +1,267 @@
+{
+  "matchId": "worlds-s16-s1-gen42-showcase-bo1-g12-game-1",
+  "tickRateHz": 20,
+  "inventory": {
+    "B1": [
+      "trinity_force",
+      "plated_steelcaps",
+      "black_cleaver",
+      "sterak_gage",
+      "bf_sword",
+      "chain_vest"
+    ],
+    "B2": [
+      "force_of_nature",
+      "sunfire_aegis",
+      "plated_steelcaps",
+      "thornmail",
+      "randuin_omen",
+      "chain_vest"
+    ],
+    "B3": [
+      "luden_echo",
+      "sorcerer_shoes",
+      "void_staff",
+      "zhonya_hourglass",
+      null,
+      null
+    ],
+    "B4": [
+      "ruined_blade",
+      "berserker_greaves",
+      "lord_dominiks_regards",
+      "cloak_of_agility",
+      "pickaxe",
+      "bf_sword"
+    ],
+    "B5": [
+      "bounty_of_worlds",
+      "mercury_treads",
+      "locket",
+      "randuin_omen",
+      "kindlegem",
+      "sapphire_crystal"
+    ],
+    "R1": [
+      "riftmaker",
+      "zhonya_hourglass",
+      "needlessly_large_rod",
+      "boots",
+      "lich_bane",
+      "amp_tome"
+    ],
+    "R2": [
+      "kaenic_rookern",
+      "sunfire_aegis",
+      "plated_steelcaps",
+      "thornmail",
+      "negatron_cloak",
+      null
+    ],
+    "R3": [
+      "luden_echo",
+      "zhonya_hourglass",
+      "sorcerer_shoes",
+      "blasting_wand",
+      "deathcap",
+      "blighting_jewel"
+    ],
+    "R4": [
+      "ruined_blade",
+      "mercury_treads",
+      "infinity_edge",
+      "lord_dominiks_regards",
+      "vampiric_scepter",
+      "long_sword"
+    ],
+    "R5": [
+      "bounty_of_worlds",
+      "mercury_treads",
+      "locket",
+      "randuin_omen",
+      "redemption",
+      "cloth_armor"
+    ]
+  },
+  "items": {
+    "amp_tome": {
+      "name": "增幅典籍",
+      "icon": "items/amp_tome"
+    },
+    "berserker_greaves": {
+      "name": "狂战士胫甲",
+      "icon": "items/berserker_greaves"
+    },
+    "bf_sword": {
+      "name": "暴风大剑",
+      "icon": "items/bf_sword"
+    },
+    "black_cleaver": {
+      "name": "黑色切割者",
+      "icon": "items/black_cleaver"
+    },
+    "blasting_wand": {
+      "name": "爆裂魔杖",
+      "icon": "items/blasting_wand"
+    },
+    "blighting_jewel": {
+      "name": "枯萎珠宝",
+      "icon": "items/blighting_jewel"
+    },
+    "boots": {
+      "name": "速度之靴",
+      "icon": "items/boots"
+    },
+    "bounty_of_worlds": {
+      "name": "世界之赐",
+      "icon": "items/bounty_of_worlds"
+    },
+    "chain_vest": {
+      "name": "锁子甲",
+      "icon": "items/chain_vest"
+    },
+    "cloak_of_agility": {
+      "name": "灵巧披风",
+      "icon": "items/cloak_of_agility"
+    },
+    "cloth_armor": {
+      "name": "布甲",
+      "icon": "items/cloth_armor"
+    },
+    "deathcap": {
+      "name": "灭世者的死亡之帽",
+      "icon": "items/deathcap"
+    },
+    "force_of_nature": {
+      "name": "自然之力",
+      "icon": "items/force_of_nature"
+    },
+    "infinity_edge": {
+      "name": "无尽之刃",
+      "icon": "items/infinity_edge"
+    },
+    "kaenic_rookern": {
+      "name": "败魔",
+      "icon": "items/kaenic_rookern"
+    },
+    "kindlegem": {
+      "name": "燃烧宝石",
+      "icon": "items/kindlegem"
+    },
+    "lich_bane": {
+      "name": "巫妖之祸",
+      "icon": "items/lich_bane"
+    },
+    "locket": {
+      "name": "钢铁烈阳之匣",
+      "icon": "items/locket"
+    },
+    "long_sword": {
+      "name": "长剑",
+      "icon": "items/long_sword"
+    },
+    "lord_dominiks_regards": {
+      "name": "多米尼克领主的致意",
+      "icon": "items/lord_dominiks_regards"
+    },
+    "luden_echo": {
+      "name": "卢登的回声",
+      "icon": "items/luden_echo"
+    },
+    "mercury_treads": {
+      "name": "水银之靴",
+      "icon": "items/mercury_treads"
+    },
+    "needlessly_large_rod": {
+      "name": "无用大棒",
+      "icon": "items/needlessly_large_rod"
+    },
+    "negatron_cloak": {
+      "name": "负极斗篷",
+      "icon": "items/negatron_cloak"
+    },
+    "pickaxe": {
+      "name": "十字镐",
+      "icon": "items/pickaxe"
+    },
+    "plated_steelcaps": {
+      "name": "铁板靴",
+      "icon": "items/plated_steelcaps"
+    },
+    "randuin_omen": {
+      "name": "兰顿之兆",
+      "icon": "items/randuin_omen"
+    },
+    "redemption": {
+      "name": "救赎",
+      "icon": "items/redemption"
+    },
+    "riftmaker": {
+      "name": "峡谷制造者",
+      "icon": "items/riftmaker"
+    },
+    "ruined_blade": {
+      "name": "破败王者之刃",
+      "icon": "items/ruined_blade"
+    },
+    "sapphire_crystal": {
+      "name": "蓝水晶",
+      "icon": "items/sapphire_crystal"
+    },
+    "sorcerer_shoes": {
+      "name": "法师之靴",
+      "icon": "items/sorcerer_shoes"
+    },
+    "sterak_gage": {
+      "name": "斯特拉克的挑战护手",
+      "icon": "items/sterak_gage"
+    },
+    "sunfire_aegis": {
+      "name": "日炎圣盾",
+      "icon": "items/sunfire_aegis"
+    },
+    "thornmail": {
+      "name": "荆棘之甲",
+      "icon": "items/thornmail"
+    },
+    "trinity_force": {
+      "name": "三相之力",
+      "icon": "items/trinity_force"
+    },
+    "vampiric_scepter": {
+      "name": "吸血鬼节杖",
+      "icon": "items/vampiric_scepter"
+    },
+    "void_staff": {
+      "name": "虚空之杖",
+      "icon": "items/void_staff"
+    },
+    "zhonya_hourglass": {
+      "name": "中娅沙漏",
+      "icon": "items/zhonya_hourglass"
+    }
+  },
+  "banNames": {
+    "aatrox": "亚托克斯",
+    "skarner": "斯卡纳",
+    "sejuani": "瑟庄妮",
+    "tristana": "崔丝塔娜",
+    "anivia": "艾尼维亚",
+    "renekton": "雷克顿",
+    "zac": "扎克",
+    "mel": "梅尔",
+    "zeri": "泽丽",
+    "ezreal": "伊泽瑞尔"
+  },
+  "soulTicks": [
+    6628,
+    13186,
+    35226,
+    42082
+  ],
+  "clutchTicks": [
+    19700,
+    31180,
+    42080
+  ]
+}

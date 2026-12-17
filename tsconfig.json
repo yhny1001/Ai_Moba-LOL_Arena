@@ -1,0 +1,29 @@
+{
+  "files": [],
+  "references": [
+    {
+      "path": "packages/protocol"
+    },
+    {
+      "path": "packages/rift-sim"
+    },
+    {
+      "path": "packages/hero-catalog"
+    },
+    {
+      "path": "packages/sandbox"
+    },
+    {
+      "path": "packages/scrim-runner"
+    },
+    {
+      "path": "packages/voxkit"
+    },
+    {
+      "path": "apps/arena-server"
+    },
+    {
+      "path": "apps/arena-web"
+    }
+  ]
+}

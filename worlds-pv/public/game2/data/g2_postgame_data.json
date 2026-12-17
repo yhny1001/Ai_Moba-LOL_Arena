@@ -1,0 +1,667 @@
+{
+  "durationStr": "34:30",
+  "blue": {
+    "code": "CNL",
+    "kills": 45,
+    "gold": 64441,
+    "dmg": 135008,
+    "cs": 445,
+    "vision": 55,
+    "turrets": 7,
+    "inhibs": 3,
+    "dragons": 4,
+    "herald": 1,
+    "baron": 1,
+    "plates": 6,
+    "bans": [
+      "silk_crossbow",
+      "furnace_duke",
+      "sonnet_weaver",
+      "astra_ranger",
+      "coil_breaker"
+    ]
+  },
+  "red": {
+    "code": "AML",
+    "kills": 33,
+    "gold": 54570,
+    "dmg": 90112,
+    "cs": 502,
+    "vision": 44,
+    "turrets": 4,
+    "inhibs": 2,
+    "dragons": 2,
+    "herald": 0,
+    "baron": 1,
+    "plates": 6,
+    "bans": [
+      "o4_prism",
+      "rivet_sniper",
+      "astral_oracle",
+      "comet_ballista",
+      "crane_archer"
+    ]
+  },
+  "seats": {
+    "B1": {
+      "family": "glm",
+      "championId": "citadel_prime",
+      "k": 7,
+      "d": 9,
+      "a": 7,
+      "earned": 10797,
+      "dmg": 16226,
+      "cs": 104,
+      "jgCs": 0,
+      "vision": 8
+    },
+    "B2": {
+      "family": "qwen",
+      "championId": "cipher_moth",
+      "k": 14,
+      "d": 3,
+      "a": 3,
+      "earned": 18294,
+      "dmg": 22643,
+      "cs": 85,
+      "jgCs": 68,
+      "vision": 8
+    },
+    "B3": {
+      "family": "dpsk",
+      "championId": "ember_astrolabe",
+      "k": 9,
+      "d": 6,
+      "a": 4,
+      "earned": 11682,
+      "dmg": 29945,
+      "cs": 92,
+      "jgCs": 1,
+      "vision": 15
+    },
+    "B4": {
+      "family": "kimi",
+      "championId": "cinder_slinger",
+      "k": 12,
+      "d": 9,
+      "a": 17,
+      "earned": 14032,
+      "dmg": 55421,
+      "cs": 117,
+      "jgCs": 0,
+      "vision": 3
+    },
+    "B5": {
+      "family": "seed",
+      "championId": "qwen_bastion",
+      "k": 3,
+      "d": 9,
+      "a": 14,
+      "earned": 9636,
+      "dmg": 10773,
+      "cs": 47,
+      "jgCs": 0,
+      "vision": 21
+    },
+    "R1": {
+      "family": "gemini",
+      "championId": "bronze_ram",
+      "k": 10,
+      "d": 8,
+      "a": 4,
+      "earned": 12983,
+      "dmg": 18573,
+      "cs": 183,
+      "jgCs": 0,
+      "vision": 11
+    },
+    "R2": {
+      "family": "grok",
+      "championId": "snow_courier",
+      "k": 6,
+      "d": 12,
+      "a": 7,
+      "earned": 13061,
+      "dmg": 19587,
+      "cs": 61,
+      "jgCs": 57,
+      "vision": 0
+    },
+    "R3": {
+      "family": "claude",
+      "championId": "rune_cartographer",
+      "k": 5,
+      "d": 8,
+      "a": 6,
+      "earned": 8542,
+      "dmg": 8683,
+      "cs": 65,
+      "jgCs": 0,
+      "vision": 2
+    },
+    "R4": {
+      "family": "gpt",
+      "championId": "echo_harrier",
+      "k": 6,
+      "d": 11,
+      "a": 3,
+      "earned": 11295,
+      "dmg": 28522,
+      "cs": 155,
+      "jgCs": 0,
+      "vision": 14
+    },
+    "R5": {
+      "family": "muse",
+      "championId": "bell_abbot",
+      "k": 6,
+      "d": 11,
+      "a": 6,
+      "earned": 8689,
+      "dmg": 14747,
+      "cs": 38,
+      "jgCs": 0,
+      "vision": 17
+    }
+  },
+  "ecoMin": -3393,
+  "ecoMax": 9471,
+  "ecoFinal": 9471,
+  "ecoCount": 105,
+  "economyTimeline": [
+    {
+      "min": 0.0,
+      "diff": 0
+    },
+    {
+      "min": 0.33,
+      "diff": 0
+    },
+    {
+      "min": 0.67,
+      "diff": -85
+    },
+    {
+      "min": 1.0,
+      "diff": -64
+    },
+    {
+      "min": 1.33,
+      "diff": 531
+    },
+    {
+      "min": 1.67,
+      "diff": 303
+    },
+    {
+      "min": 2.0,
+      "diff": 296
+    },
+    {
+      "min": 2.33,
+      "diff": -201
+    },
+    {
+      "min": 2.67,
+      "diff": -194
+    },
+    {
+      "min": 3.0,
+      "diff": -466
+    },
+    {
+      "min": 3.33,
+      "diff": -833
+    },
+    {
+      "min": 3.67,
+      "diff": -1239
+    },
+    {
+      "min": 4.0,
+      "diff": -1295
+    },
+    {
+      "min": 4.33,
+      "diff": -1333
+    },
+    {
+      "min": 4.67,
+      "diff": -991
+    },
+    {
+      "min": 5.0,
+      "diff": -1074
+    },
+    {
+      "min": 5.33,
+      "diff": -1143
+    },
+    {
+      "min": 5.67,
+      "diff": -2619
+    },
+    {
+      "min": 6.0,
+      "diff": -2929
+    },
+    {
+      "min": 6.33,
+      "diff": -3082
+    },
+    {
+      "min": 6.67,
+      "diff": -2926
+    },
+    {
+      "min": 6.83,
+      "diff": -3393
+    },
+    {
+      "min": 7.0,
+      "diff": -2884
+    },
+    {
+      "min": 7.33,
+      "diff": -2093
+    },
+    {
+      "min": 7.67,
+      "diff": -2116
+    },
+    {
+      "min": 8.0,
+      "diff": -2271
+    },
+    {
+      "min": 8.33,
+      "diff": -1299
+    },
+    {
+      "min": 8.67,
+      "diff": -1615
+    },
+    {
+      "min": 9.0,
+      "diff": -1486
+    },
+    {
+      "min": 9.33,
+      "diff": -2166
+    },
+    {
+      "min": 9.67,
+      "diff": -2463
+    },
+    {
+      "min": 10.0,
+      "diff": -2407
+    },
+    {
+      "min": 10.33,
+      "diff": -2386
+    },
+    {
+      "min": 10.67,
+      "diff": -1876
+    },
+    {
+      "min": 11.0,
+      "diff": -2784
+    },
+    {
+      "min": 11.33,
+      "diff": -2789
+    },
+    {
+      "min": 11.67,
+      "diff": -2774
+    },
+    {
+      "min": 12.0,
+      "diff": -2710
+    },
+    {
+      "min": 12.33,
+      "diff": -2771
+    },
+    {
+      "min": 12.67,
+      "diff": -2856
+    },
+    {
+      "min": 13.0,
+      "diff": -3125
+    },
+    {
+      "min": 13.33,
+      "diff": -2769
+    },
+    {
+      "min": 13.67,
+      "diff": -2109
+    },
+    {
+      "min": 14.0,
+      "diff": -2278
+    },
+    {
+      "min": 14.33,
+      "diff": -2965
+    },
+    {
+      "min": 14.67,
+      "diff": -3155
+    },
+    {
+      "min": 15.0,
+      "diff": -2728
+    },
+    {
+      "min": 15.33,
+      "diff": -2992
+    },
+    {
+      "min": 15.67,
+      "diff": -2444
+    },
+    {
+      "min": 16.0,
+      "diff": -1088
+    },
+    {
+      "min": 16.33,
+      "diff": -1235
+    },
+    {
+      "min": 16.67,
+      "diff": -1541
+    },
+    {
+      "min": 17.0,
+      "diff": -1615
+    },
+    {
+      "min": 17.33,
+      "diff": -1803
+    },
+    {
+      "min": 17.67,
+      "diff": -2402
+    },
+    {
+      "min": 18.0,
+      "diff": -1791
+    },
+    {
+      "min": 18.33,
+      "diff": -1094
+    },
+    {
+      "min": 18.67,
+      "diff": -1098
+    },
+    {
+      "min": 19.0,
+      "diff": 382
+    },
+    {
+      "min": 19.33,
+      "diff": 885
+    },
+    {
+      "min": 19.67,
+      "diff": -247
+    },
+    {
+      "min": 20.0,
+      "diff": -188
+    },
+    {
+      "min": 20.33,
+      "diff": -1338
+    },
+    {
+      "min": 20.67,
+      "diff": -1697
+    },
+    {
+      "min": 21.0,
+      "diff": -889
+    },
+    {
+      "min": 21.33,
+      "diff": -1283
+    },
+    {
+      "min": 21.67,
+      "diff": -398
+    },
+    {
+      "min": 22.0,
+      "diff": 656
+    },
+    {
+      "min": 22.33,
+      "diff": 1134
+    },
+    {
+      "min": 22.67,
+      "diff": 1904
+    },
+    {
+      "min": 23.0,
+      "diff": 2483
+    },
+    {
+      "min": 23.33,
+      "diff": 2836
+    },
+    {
+      "min": 23.67,
+      "diff": 911
+    },
+    {
+      "min": 24.0,
+      "diff": 143
+    },
+    {
+      "min": 24.33,
+      "diff": -59
+    },
+    {
+      "min": 24.67,
+      "diff": -618
+    },
+    {
+      "min": 25.0,
+      "diff": -1021
+    },
+    {
+      "min": 25.33,
+      "diff": -1378
+    },
+    {
+      "min": 25.67,
+      "diff": -184
+    },
+    {
+      "min": 26.0,
+      "diff": 698
+    },
+    {
+      "min": 26.33,
+      "diff": 1465
+    },
+    {
+      "min": 26.67,
+      "diff": 3358
+    },
+    {
+      "min": 27.0,
+      "diff": 2843
+    },
+    {
+      "min": 27.33,
+      "diff": 2638
+    },
+    {
+      "min": 27.67,
+      "diff": 3601
+    },
+    {
+      "min": 28.0,
+      "diff": 3883
+    },
+    {
+      "min": 28.33,
+      "diff": 3970
+    },
+    {
+      "min": 28.67,
+      "diff": 4019
+    },
+    {
+      "min": 29.0,
+      "diff": 4160
+    },
+    {
+      "min": 29.33,
+      "diff": 4278
+    },
+    {
+      "min": 29.67,
+      "diff": 4409
+    },
+    {
+      "min": 30.0,
+      "diff": 4436
+    },
+    {
+      "min": 30.33,
+      "diff": 5404
+    },
+    {
+      "min": 30.67,
+      "diff": 4746
+    },
+    {
+      "min": 31.0,
+      "diff": 4939
+    },
+    {
+      "min": 31.33,
+      "diff": 5244
+    },
+    {
+      "min": 31.67,
+      "diff": 5748
+    },
+    {
+      "min": 32.0,
+      "diff": 7734
+    },
+    {
+      "min": 32.33,
+      "diff": 7775
+    },
+    {
+      "min": 32.67,
+      "diff": 7829
+    },
+    {
+      "min": 33.0,
+      "diff": 7761
+    },
+    {
+      "min": 33.33,
+      "diff": 7646
+    },
+    {
+      "min": 33.67,
+      "diff": 7881
+    },
+    {
+      "min": 34.0,
+      "diff": 7983
+    },
+    {
+      "min": 34.33,
+      "diff": 8639
+    },
+    {
+      "min": 34.5,
+      "diff": 9471
+    }
+  ],
+  "structIds": [
+    [
+      "blue",
+      "red-mid-outer"
+    ],
+    [
+      "red",
+      "blue-bot-outer"
+    ],
+    [
+      "blue",
+      "red-mid-inner"
+    ],
+    [
+      "red",
+      "blue-bot-inner"
+    ],
+    [
+      "blue",
+      "red-mid-inhibitor"
+    ],
+    [
+      "blue",
+      "red-mid-crystal"
+    ],
+    [
+      "blue",
+      "red-top-outer"
+    ],
+    [
+      "red",
+      "blue-bot-inhibitor"
+    ],
+    [
+      "red",
+      "blue-mid-outer"
+    ],
+    [
+      "blue",
+      "red-top-inner"
+    ],
+    [
+      "red",
+      "blue-bot-crystal"
+    ],
+    [
+      "blue",
+      "red-mid-crystal"
+    ],
+    [
+      "blue",
+      "red-mid-crystal"
+    ],
+    [
+      "blue",
+      "red-gate-1"
+    ],
+    [
+      "blue",
+      "red-gate-2"
+    ],
+    [
+      "red",
+      "blue-bot-crystal"
+    ],
+    [
+      "blue",
+      "red-nexus"
+    ]
+  ]
+}

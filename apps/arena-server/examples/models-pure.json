@@ -1,0 +1,16 @@
+{
+  "teams": {
+    "blue": {
+      "model": "blue-model-id",
+      "protocol": "openai_chat",
+      "baseUrl": "https://blue.example.invalid/v1",
+      "apiKeyEnv": "ARENA_BLUE_API_KEY"
+    },
+    "red": {
+      "model": "red-model-id",
+      "protocol": "anthropic_messages",
+      "baseUrl": "https://red.example.invalid",
+      "apiKeyEnv": "ARENA_RED_API_KEY"
+    }
+  }
+}

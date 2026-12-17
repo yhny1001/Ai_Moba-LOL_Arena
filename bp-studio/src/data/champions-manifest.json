@@ -1,0 +1,3665 @@
+{
+  "version": "16.24.1",
+  "champions": [
+    {
+      "slug": "aatrox",
+      "id": "Aatrox",
+      "key": 266,
+      "name": "亚托克斯",
+      "title": "暗裔剑魔",
+      "lanes": [
+        "TOP"
+      ],
+      "search": [
+        "aatrox",
+        "亚托克斯",
+        "yatuokesi",
+        "ytks",
+        "暗裔剑魔",
+        "anyijianmo",
+        "ayjm"
+      ]
+    },
+    {
+      "slug": "ahri",
+      "id": "Ahri",
+      "key": 103,
+      "name": "阿狸",
+      "title": "九尾妖狐",
+      "lanes": [
+        "MID"
+      ],
+      "search": [
+        "ahri",
+        "阿狸",
+        "ali",
+        "al",
+        "九尾妖狐",
+        "jiuweiyaohu",
+        "jwyh"
+      ]
+    },
+    {
+      "slug": "akali",
+      "id": "Akali",
+      "key": 84,
+      "name": "阿卡丽",
+      "title": "离群之刺",
+      "lanes": [
+        "MID"
+      ],
+      "search": [
+        "akali",
+        "阿卡丽",
+        "akl",
+        "离群之刺",
+        "liqunzhici",
+        "lqzc"
+      ]
+    },
+    {
+      "slug": "akshan",
+      "id": "Akshan",
+      "key": 166,
+      "name": "阿克尚",
+      "title": "影哨",
+      "lanes": [
+        "MID"
+      ],
+      "search": [
+        "akshan",
+        "阿克尚",
+        "akeshang",
+        "aks",
+        "影哨",
+        "yingshao",
+        "ys"
+      ]
+    },
+    {
+      "slug": "alistar",
+      "id": "Alistar",
+      "key": 12,
+      "name": "阿利斯塔",
+      "title": "牛头酋长",
+      "lanes": [
+        "SUP"
+      ],
+      "search": [
+        "alistar",
+        "阿利斯塔",
+        "alisita",
+        "alst",
+        "牛头酋长",
+        "niutouqiuzhang",
+        "ntqz"
+      ]
+    },
+    {
+      "slug": "ambessa",
+      "id": "Ambessa",
+      "key": 799,
+      "name": "安蓓萨",
+      "title": "铁血狼母",
+      "lanes": [
+        "TOP"
+      ],
+      "search": [
+        "ambessa",
+        "安蓓萨",
+        "anbeisa",
+        "abs",
+        "铁血狼母",
+        "tiexuelangmu",
+        "txlm"
+      ]
+    },
+    {
+      "slug": "amumu",
+      "id": "Amumu",
+      "key": 32,
+      "name": "阿木木",
+      "title": "殇之木乃伊",
+      "lanes": [
+        "JUG"
+      ],
+      "search": [
+        "amumu",
+        "阿木木",
+        "amm",
+        "殇之木乃伊",
+        "shangzhimunaiyi",
+        "szmny"
+      ]
+    },
+    {
+      "slug": "anivia",
+      "id": "Anivia",
+      "key": 34,
+      "name": "艾尼维亚",
+      "title": "冰晶凤凰",
+      "lanes": [
+        "MID"
+      ],
+      "search": [
+        "anivia",
+        "艾尼维亚",
+        "ainiweiya",
+        "anwy",
+        "冰晶凤凰",
+        "bingjingfenghuang",
+        "bjfh"
+      ]
+    },
+    {
+      "slug": "annie",
+      "id": "Annie",
+      "key": 1,
+      "name": "安妮",
+      "title": "黑暗之女",
+      "lanes": [
+        "MID"
+      ],
+      "search": [
+        "annie",
+        "安妮",
+        "anni",
+        "an",
+        "黑暗之女",
+        "heianzhin",
+        "hazn"
+      ]
+    },
+    {
+      "slug": "aphelios",
+      "id": "Aphelios",
+      "key": 523,
+      "name": "厄斐琉斯",
+      "title": "残月之肃",
+      "lanes": [
+        "ADC"
+      ],
+      "search": [
+        "aphelios",
+        "厄斐琉斯",
+        "efeiliusi",
+        "efls",
+        "残月之肃",
+        "canyuezhisu",
+        "cyzs"
+      ]
+    },
+    {
+      "slug": "ashe",
+      "id": "Ashe",
+      "key": 22,
+      "name": "艾希",
+      "title": "寒冰射手",
+      "lanes": [
+        "ADC"
+      ],
+      "search": [
+        "ashe",
+        "艾希",
+        "aixi",
+        "ax",
+        "寒冰射手",
+        "hanbingsheshou",
+        "hbss"
+      ]
+    },
+    {
+      "slug": "aurelion_sol",
+      "id": "AurelionSol",
+      "key": 136,
+      "name": "奥瑞利安·索尔",
+      "title": "铸星龙王",
+      "lanes": [
+        "MID"
+      ],
+      "search": [
+        "aurelionsol",
+        "奥瑞利安索尔",
+        "aoruiliansuoer",
+        "arlase",
+        "铸星龙王",
+        "zhuxinglongwang",
+        "zxlw"
+      ]
+    },
+    {
+      "slug": "aurora",
+      "id": "Aurora",
+      "key": 893,
+      "name": "阿萝拉",
+      "title": "双界灵兔",
+      "lanes": [
+        "MID",
+        "TOP"
+      ],
+      "search": [
+        "aurora",
+        "阿萝拉",
+        "aluola",
+        "all",
+        "双界灵兔",
+        "shuangjielingtu",
+        "sjlt"
+      ]
+    },
+    {
+      "slug": "azir",
+      "id": "Azir",
+      "key": 268,
+      "name": "阿兹尔",
+      "title": "沙漠皇帝",
+      "lanes": [
+        "MID"
+      ],
+      "search": [
+        "azir",
+        "阿兹尔",
+        "azier",
+        "aze",
+        "沙漠皇帝",
+        "shamohuangdi",
+        "smhd"
+      ]
+    },
+    {
+      "slug": "bard",
+      "id": "Bard",
+      "key": 432,
+      "name": "巴德",
+      "title": "星界游神",
+      "lanes": [
+        "SUP"
+      ],
+      "search": [
+        "bard",
+        "巴德",
+        "bade",
+        "bd",
+        "星界游神",
+        "xingjieyoushen",
+        "xjys"
+      ]
+    },
+    {
+      "slug": "belveth",
+      "id": "Belveth",
+      "key": 200,
+      "name": "卑尔维斯",
+      "title": "虚空女皇",
+      "lanes": [
+        "JUG"
+      ],
+      "search": [
+        "belveth",
+        "卑尔维斯",
+        "beierweisi",
+        "bews",
+        "虚空女皇",
+        "xukongnhuang",
+        "xknh"
+      ]
+    },
+    {
+      "slug": "blitzcrank",
+      "id": "Blitzcrank",
+      "key": 53,
+      "name": "布里茨",
+      "title": "蒸汽机器人",
+      "lanes": [
+        "SUP"
+      ],
+      "search": [
+        "blitzcrank",
+        "布里茨",
+        "bulici",
+        "blc",
+        "蒸汽机器人",
+        "zhengqijiqiren",
+        "zqjqr"
+      ]
+    },
+    {
+      "slug": "brand",
+      "id": "Brand",
+      "key": 63,
+      "name": "布兰德",
+      "title": "复仇焰魂",
+      "lanes": [
+        "SUP",
+        "JUG"
+      ],
+      "search": [
+        "brand",
+        "布兰德",
+        "bulande",
+        "bld",
+        "复仇焰魂",
+        "fuchouyanhun",
+        "fcyh"
+      ]
+    },
+    {
+      "slug": "braum",
+      "id": "Braum",
+      "key": 201,
+      "name": "布隆",
+      "title": "弗雷尔卓德之心",
+      "lanes": [
+        "SUP"
+      ],
+      "search": [
+        "braum",
+        "布隆",
+        "bulong",
+        "bl",
+        "弗雷尔卓德之心",
+        "fuleierzhuodezhixin",
+        "flezdzx"
+      ]
+    },
+    {
+      "slug": "briar",
+      "id": "Briar",
+      "key": 233,
+      "name": "贝蕾亚",
+      "title": "狂厄蔷薇",
+      "lanes": [
+        "JUG"
+      ],
+      "search": [
+        "briar",
+        "贝蕾亚",
+        "beileiya",
+        "bly",
+        "狂厄蔷薇",
+        "kuangeqiangwei",
+        "keqw"
+      ]
+    },
+    {
+      "slug": "caitlyn",
+      "id": "Caitlyn",
+      "key": 51,
+      "name": "凯特琳",
+      "title": "皮城女警",
+      "lanes": [
+        "ADC"
+      ],
+      "search": [
+        "caitlyn",
+        "凯特琳",
+        "kaitelin",
+        "ktl",
+        "皮城女警",
+        "pichengnjing",
+        "pcnj"
+      ]
+    },
+    {
+      "slug": "camille",
+      "id": "Camille",
+      "key": 164,
+      "name": "卡蜜尔",
+      "title": "青钢影",
+      "lanes": [
+        "TOP"
+      ],
+      "search": [
+        "camille",
+        "卡蜜尔",
+        "kamier",
+        "kme",
+        "青钢影",
+        "qinggangying",
+        "qgy"
+      ]
+    },
+    {
+      "slug": "cassiopeia",
+      "id": "Cassiopeia",
+      "key": 69,
+      "name": "卡西奥佩娅",
+      "title": "魔蛇之拥",
+      "lanes": [
+        "MID"
+      ],
+      "search": [
+        "cassiopeia",
+        "卡西奥佩娅",
+        "kaxiaopeiya",
+        "kxapy",
+        "魔蛇之拥",
+        "moshezhiyong",
+        "mszy"
+      ]
+    },
+    {
+      "slug": "cho_gath",
+      "id": "Chogath",
+      "key": 31,
+      "name": "科加斯",
+      "title": "虚空恐惧",
+      "lanes": [
+        "TOP",
+        "MID"
+      ],
+      "search": [
+        "chogath",
+        "科加斯",
+        "kejiasi",
+        "kjs",
+        "虚空恐惧",
+        "xukongkongju",
+        "xkkj"
+      ]
+    },
+    {
+      "slug": "corki",
+      "id": "Corki",
+      "key": 42,
+      "name": "库奇",
+      "title": "英勇投弹手",
+      "lanes": [
+        "ADC"
+      ],
+      "search": [
+        "corki",
+        "库奇",
+        "kuqi",
+        "kq",
+        "英勇投弹手",
+        "yingyongtoudanshou",
+        "yytds"
+      ]
+    },
+    {
+      "slug": "darius",
+      "id": "Darius",
+      "key": 122,
+      "name": "德莱厄斯",
+      "title": "诺克萨斯之手",
+      "lanes": [
+        "TOP"
+      ],
+      "search": [
+        "darius",
+        "德莱厄斯",
+        "delaiesi",
+        "dles",
+        "诺克萨斯之手",
+        "nuokesasizhishou",
+        "nksszs"
+      ]
+    },
+    {
+      "slug": "diana",
+      "id": "Diana",
+      "key": 131,
+      "name": "黛安娜",
+      "title": "皎月女神",
+      "lanes": [
+        "JUG"
+      ],
+      "search": [
+        "diana",
+        "黛安娜",
+        "daianna",
+        "dan",
+        "皎月女神",
+        "jiaoyuenshen",
+        "jyns"
+      ]
+    },
+    {
+      "slug": "draven",
+      "id": "Draven",
+      "key": 119,
+      "name": "德莱文",
+      "title": "荣耀行刑官",
+      "lanes": [
+        "ADC"
+      ],
+      "search": [
+        "draven",
+        "德莱文",
+        "delaiwen",
+        "dlw",
+        "荣耀行刑官",
+        "rongyaoxingxingguan",
+        "ryxxg"
+      ]
+    },
+    {
+      "slug": "dr_mundo",
+      "id": "DrMundo",
+      "key": 36,
+      "name": "蒙多医生",
+      "title": "祖安狂人",
+      "lanes": [
+        "TOP"
+      ],
+      "search": [
+        "drmundo",
+        "蒙多医生",
+        "mengduoyisheng",
+        "mdys",
+        "祖安狂人",
+        "zuankuangren",
+        "zakr"
+      ]
+    },
+    {
+      "slug": "ekko",
+      "id": "Ekko",
+      "key": 245,
+      "name": "艾克",
+      "title": "时间刺客",
+      "lanes": [
+        "JUG"
+      ],
+      "search": [
+        "ekko",
+        "艾克",
+        "aike",
+        "ak",
+        "时间刺客",
+        "shijiancike",
+        "sjck"
+      ]
+    },
+    {
+      "slug": "elise",
+      "id": "Elise",
+      "key": 60,
+      "name": "伊莉丝",
+      "title": "蜘蛛女皇",
+      "lanes": [
+        "JUG"
+      ],
+      "search": [
+        "elise",
+        "伊莉丝",
+        "yilisi",
+        "yls",
+        "蜘蛛女皇",
+        "zhizhunhuang",
+        "zznh"
+      ]
+    },
+    {
+      "slug": "evelynn",
+      "id": "Evelynn",
+      "key": 28,
+      "name": "伊芙琳",
+      "title": "痛苦之拥",
+      "lanes": [
+        "JUG"
+      ],
+      "search": [
+        "evelynn",
+        "伊芙琳",
+        "yifulin",
+        "yfl",
+        "痛苦之拥",
+        "tongkuzhiyong",
+        "tkzy"
+      ]
+    },
+    {
+      "slug": "ezreal",
+      "id": "Ezreal",
+      "key": 81,
+      "name": "伊泽瑞尔",
+      "title": "探险家",
+      "lanes": [
+        "ADC"
+      ],
+      "search": [
+        "ezreal",
+        "伊泽瑞尔",
+        "yizeruier",
+        "yzre",
+        "探险家",
+        "tanxianjia",
+        "txj"
+      ]
+    },
+    {
+      "slug": "fiddlesticks",
+      "id": "Fiddlesticks",
+      "key": 9,
+      "name": "费德提克",
+      "title": "远古恐惧",
+      "lanes": [
+        "JUG"
+      ],
+      "search": [
+        "fiddlesticks",
+        "费德提克",
+        "feidetike",
+        "fdtk",
+        "远古恐惧",
+        "yuangukongju",
+        "ygkj"
+      ]
+    },
+    {
+      "slug": "fiora",
+      "id": "Fiora",
+      "key": 114,
+      "name": "菲奥娜",
+      "title": "无双剑姬",
+      "lanes": [
+        "TOP"
+      ],
+      "search": [
+        "fiora",
+        "菲奥娜",
+        "feiaona",
+        "fan",
+        "无双剑姬",
+        "wushuangjianji",
+        "wsjj"
+      ]
+    },
+    {
+      "slug": "fizz",
+      "id": "Fizz",
+      "key": 105,
+      "name": "菲兹",
+      "title": "潮汐海灵",
+      "lanes": [
+        "MID"
+      ],
+      "search": [
+        "fizz",
+        "菲兹",
+        "feizi",
+        "fz",
+        "潮汐海灵",
+        "chaoxihailing",
+        "cxhl"
+      ]
+    },
+    {
+      "slug": "galio",
+      "id": "Galio",
+      "key": 3,
+      "name": "加里奥",
+      "title": "正义巨像",
+      "lanes": [
+        "MID"
+      ],
+      "search": [
+        "galio",
+        "加里奥",
+        "jialiao",
+        "jla",
+        "正义巨像",
+        "zhengyijuxiang",
+        "zyjx"
+      ]
+    },
+    {
+      "slug": "gangplank",
+      "id": "Gangplank",
+      "key": 41,
+      "name": "普朗克",
+      "title": "海洋之灾",
+      "lanes": [
+        "TOP"
+      ],
+      "search": [
+        "gangplank",
+        "普朗克",
+        "pulangke",
+        "plk",
+        "海洋之灾",
+        "haiyangzhizai",
+        "hyzz"
+      ]
+    },
+    {
+      "slug": "garen",
+      "id": "Garen",
+      "key": 86,
+      "name": "盖伦",
+      "title": "德玛西亚之力",
+      "lanes": [
+        "TOP"
+      ],
+      "search": [
+        "garen",
+        "盖伦",
+        "gailun",
+        "gl",
+        "德玛西亚之力",
+        "demaxiyazhili",
+        "dmxyzl"
+      ]
+    },
+    {
+      "slug": "gnar",
+      "id": "Gnar",
+      "key": 150,
+      "name": "纳尔",
+      "title": "迷失之牙",
+      "lanes": [
+        "TOP"
+      ],
+      "search": [
+        "gnar",
+        "纳尔",
+        "naer",
+        "ne",
+        "迷失之牙",
+        "mishizhiya",
+        "mszy"
+      ]
+    },
+    {
+      "slug": "gragas",
+      "id": "Gragas",
+      "key": 79,
+      "name": "古拉加斯",
+      "title": "酒桶",
+      "lanes": [
+        "JUG"
+      ],
+      "search": [
+        "gragas",
+        "古拉加斯",
+        "gulajiasi",
+        "gljs",
+        "酒桶",
+        "jiutong",
+        "jt"
+      ]
+    },
+    {
+      "slug": "graves",
+      "id": "Graves",
+      "key": 104,
+      "name": "格雷福斯",
+      "title": "法外狂徒",
+      "lanes": [
+        "JUG"
+      ],
+      "search": [
+        "graves",
+        "格雷福斯",
+        "geleifusi",
+        "glfs",
+        "法外狂徒",
+        "fawaikuangtu",
+        "fwkt"
+      ]
+    },
+    {
+      "slug": "gwen",
+      "id": "Gwen",
+      "key": 887,
+      "name": "格温",
+      "title": "灵罗娃娃",
+      "lanes": [
+        "TOP"
+      ],
+      "search": [
+        "gwen",
+        "格温",
+        "gewen",
+        "gw",
+        "灵罗娃娃",
+        "lingluowawa",
+        "llww"
+      ]
+    },
+    {
+      "slug": "hecarim",
+      "id": "Hecarim",
+      "key": 120,
+      "name": "赫卡里姆",
+      "title": "战争之影",
+      "lanes": [
+        "JUG"
+      ],
+      "search": [
+        "hecarim",
+        "赫卡里姆",
+        "hekalimu",
+        "hklm",
+        "战争之影",
+        "zhanzhengzhiying",
+        "zzzy"
+      ]
+    },
+    {
+      "slug": "heimerdinger",
+      "id": "Heimerdinger",
+      "key": 74,
+      "name": "黑默丁格",
+      "title": "大发明家",
+      "lanes": [
+        "MID",
+        "TOP"
+      ],
+      "search": [
+        "heimerdinger",
+        "黑默丁格",
+        "heimodingge",
+        "hmdg",
+        "大发明家",
+        "dafamingjia",
+        "dfmj"
+      ]
+    },
+    {
+      "slug": "hwei",
+      "id": "Hwei",
+      "key": 910,
+      "name": "彗",
+      "title": "异画师",
+      "lanes": [
+        "MID",
+        "ADC",
+        "SUP"
+      ],
+      "search": [
+        "hwei",
+        "彗",
+        "hui",
+        "h",
+        "异画师",
+        "yihuashi",
+        "yhs"
+      ]
+    },
+    {
+      "slug": "illaoi",
+      "id": "Illaoi",
+      "key": 420,
+      "name": "俄洛伊",
+      "title": "海兽祭司",
+      "lanes": [
+        "TOP"
+      ],
+      "search": [
+        "illaoi",
+        "俄洛伊",
+        "eluoyi",
+        "ely",
+        "海兽祭司",
+        "haishoujisi",
+        "hsjs"
+      ]
+    },
+    {
+      "slug": "irelia",
+      "id": "Irelia",
+      "key": 39,
+      "name": "艾瑞莉娅",
+      "title": "刀锋舞者",
+      "lanes": [
+        "TOP",
+        "MID"
+      ],
+      "search": [
+        "irelia",
+        "艾瑞莉娅",
+        "airuiliya",
+        "arly",
+        "刀锋舞者",
+        "daofengwuzhe",
+        "dfwz"
+      ]
+    },
+    {
+      "slug": "ivern",
+      "id": "Ivern",
+      "key": 427,
+      "name": "艾翁",
+      "title": "翠神",
+      "lanes": [
+        "JUG"
+      ],
+      "search": [
+        "ivern",
+        "艾翁",
+        "aiweng",
+        "aw",
+        "翠神",
+        "cuishen",
+        "cs"
+      ]
+    },
+    {
+      "slug": "janna",
+      "id": "Janna",
+      "key": 40,
+      "name": "迦娜",
+      "title": "风暴之怒",
+      "lanes": [
+        "SUP"
+      ],
+      "search": [
+        "janna",
+        "迦娜",
+        "jiana",
+        "jn",
+        "风暴之怒",
+        "fengbaozhinu",
+        "fbzn"
+      ]
+    },
+    {
+      "slug": "jarvan_iv",
+      "id": "JarvanIV",
+      "key": 59,
+      "name": "嘉文四世",
+      "title": "德玛西亚皇子",
+      "lanes": [
+        "JUG"
+      ],
+      "search": [
+        "jarvaniv",
+        "嘉文四世",
+        "jiawensishi",
+        "jwss",
+        "德玛西亚皇子",
+        "demaxiyahuangzi",
+        "dmxyhz"
+      ]
+    },
+    {
+      "slug": "jax",
+      "id": "Jax",
+      "key": 24,
+      "name": "贾克斯",
+      "title": "武器大师",
+      "lanes": [
+        "TOP"
+      ],
+      "search": [
+        "jax",
+        "贾克斯",
+        "jiakesi",
+        "jks",
+        "武器大师",
+        "wuqidashi",
+        "wqds"
+      ]
+    },
+    {
+      "slug": "jayce",
+      "id": "Jayce",
+      "key": 126,
+      "name": "杰斯",
+      "title": "未来守护者",
+      "lanes": [
+        "TOP"
+      ],
+      "search": [
+        "jayce",
+        "杰斯",
+        "jiesi",
+        "js",
+        "未来守护者",
+        "weilaishouhuzhe",
+        "wlshz"
+      ]
+    },
+    {
+      "slug": "jhin",
+      "id": "Jhin",
+      "key": 202,
+      "name": "烬",
+      "title": "戏命师",
+      "lanes": [
+        "ADC"
+      ],
+      "search": [
+        "jhin",
+        "烬",
+        "jin",
+        "j",
+        "戏命师",
+        "ximingshi",
+        "xms"
+      ]
+    },
+    {
+      "slug": "jinx",
+      "id": "Jinx",
+      "key": 222,
+      "name": "金克丝",
+      "title": "暴走萝莉",
+      "lanes": [
+        "ADC"
+      ],
+      "search": [
+        "jinx",
+        "金克丝",
+        "jinkesi",
+        "jks",
+        "暴走萝莉",
+        "baozouluoli",
+        "bzll"
+      ]
+    },
+    {
+      "slug": "kai_sa",
+      "id": "Kaisa",
+      "key": 145,
+      "name": "卡莎",
+      "title": "虚空之女",
+      "lanes": [
+        "ADC"
+      ],
+      "search": [
+        "kaisa",
+        "卡莎",
+        "kasha",
+        "ks",
+        "虚空之女",
+        "xukongzhin",
+        "xkzn"
+      ]
+    },
+    {
+      "slug": "kalista",
+      "id": "Kalista",
+      "key": 429,
+      "name": "卡莉丝塔",
+      "title": "复仇之矛",
+      "lanes": [
+        "ADC"
+      ],
+      "search": [
+        "kalista",
+        "卡莉丝塔",
+        "kalisita",
+        "klst",
+        "复仇之矛",
+        "fuchouzhimao",
+        "fczm"
+      ]
+    },
+    {
+      "slug": "karma",
+      "id": "Karma",
+      "key": 43,
+      "name": "卡尔玛",
+      "title": "天启者",
+      "lanes": [
+        "SUP"
+      ],
+      "search": [
+        "karma",
+        "卡尔玛",
+        "kaerma",
+        "kem",
+        "天启者",
+        "tianqizhe",
+        "tqz"
+      ]
+    },
+    {
+      "slug": "karthus",
+      "id": "Karthus",
+      "key": 30,
+      "name": "卡尔萨斯",
+      "title": "死亡颂唱者",
+      "lanes": [
+        "JUG",
+        "ADC"
+      ],
+      "search": [
+        "karthus",
+        "卡尔萨斯",
+        "kaersasi",
+        "kess",
+        "死亡颂唱者",
+        "siwangsongchangzhe",
+        "swscz"
+      ]
+    },
+    {
+      "slug": "kassadin",
+      "id": "Kassadin",
+      "key": 38,
+      "name": "卡萨丁",
+      "title": "虚空行者",
+      "lanes": [
+        "MID"
+      ],
+      "search": [
+        "kassadin",
+        "卡萨丁",
+        "kasading",
+        "ksd",
+        "虚空行者",
+        "xukongxingzhe",
+        "xkxz"
+      ]
+    },
+    {
+      "slug": "katarina",
+      "id": "Katarina",
+      "key": 55,
+      "name": "卡特琳娜",
+      "title": "不祥之刃",
+      "lanes": [
+        "MID"
+      ],
+      "search": [
+        "katarina",
+        "卡特琳娜",
+        "katelinna",
+        "ktln",
+        "不祥之刃",
+        "buxiangzhiren",
+        "bxzr"
+      ]
+    },
+    {
+      "slug": "kayle",
+      "id": "Kayle",
+      "key": 10,
+      "name": "凯尔",
+      "title": "正义天使",
+      "lanes": [
+        "TOP"
+      ],
+      "search": [
+        "kayle",
+        "凯尔",
+        "kaier",
+        "ke",
+        "正义天使",
+        "zhengyitianshi",
+        "zyts"
+      ]
+    },
+    {
+      "slug": "kayn",
+      "id": "Kayn",
+      "key": 141,
+      "name": "凯隐",
+      "title": "影流之镰",
+      "lanes": [
+        "JUG"
+      ],
+      "search": [
+        "kayn",
+        "凯隐",
+        "kaiyin",
+        "ky",
+        "影流之镰",
+        "yingliuzhilian",
+        "ylzl"
+      ]
+    },
+    {
+      "slug": "kennen",
+      "id": "Kennen",
+      "key": 85,
+      "name": "凯南",
+      "title": "狂暴之心",
+      "lanes": [
+        "TOP"
+      ],
+      "search": [
+        "kennen",
+        "凯南",
+        "kainan",
+        "kn",
+        "狂暴之心",
+        "kuangbaozhixin",
+        "kbzx"
+      ]
+    },
+    {
+      "slug": "kha_zix",
+      "id": "Khazix",
+      "key": 121,
+      "name": "卡兹克",
+      "title": "虚空掠夺者",
+      "lanes": [
+        "JUG"
+      ],
+      "search": [
+        "khazix",
+        "卡兹克",
+        "kazike",
+        "kzk",
+        "虚空掠夺者",
+        "xukongleduozhe",
+        "xkldz"
+      ]
+    },
+    {
+      "slug": "kindred",
+      "id": "Kindred",
+      "key": 203,
+      "name": "千珏",
+      "title": "永猎双子",
+      "lanes": [
+        "JUG"
+      ],
+      "search": [
+        "kindred",
+        "千珏",
+        "qianjue",
+        "qj",
+        "永猎双子",
+        "yonglieshuangzi",
+        "ylsz"
+      ]
+    },
+    {
+      "slug": "kled",
+      "id": "Kled",
+      "key": 240,
+      "name": "克烈",
+      "title": "暴怒骑士",
+      "lanes": [
+        "TOP"
+      ],
+      "search": [
+        "kled",
+        "克烈",
+        "kelie",
+        "kl",
+        "暴怒骑士",
+        "baonuqishi",
+        "bnqs"
+      ]
+    },
+    {
+      "slug": "kog_maw",
+      "id": "KogMaw",
+      "key": 96,
+      "name": "克格莫",
+      "title": "深渊巨口",
+      "lanes": [
+        "ADC"
+      ],
+      "search": [
+        "kogmaw",
+        "克格莫",
+        "kegemo",
+        "kgm",
+        "深渊巨口",
+        "shenyuanjukou",
+        "syjk"
+      ]
+    },
+    {
+      "slug": "ksante",
+      "id": "KSante",
+      "key": 897,
+      "name": "奎桑提",
+      "title": "纳祖芒荣耀",
+      "lanes": [
+        "TOP"
+      ],
+      "search": [
+        "ksante",
+        "奎桑提",
+        "kuisangti",
+        "kst",
+        "纳祖芒荣耀",
+        "nazumangrongyao",
+        "nzmry"
+      ]
+    },
+    {
+      "slug": "leblanc",
+      "id": "Leblanc",
+      "key": 7,
+      "name": "乐芙兰",
+      "title": "诡术妖姬",
+      "lanes": [
+        "MID"
+      ],
+      "search": [
+        "leblanc",
+        "乐芙兰",
+        "lefulan",
+        "lfl",
+        "诡术妖姬",
+        "guishuyaoji",
+        "gsyj"
+      ]
+    },
+    {
+      "slug": "lee_sin",
+      "id": "LeeSin",
+      "key": 64,
+      "name": "李青",
+      "title": "盲僧",
+      "lanes": [
+        "JUG"
+      ],
+      "search": [
+        "leesin",
+        "李青",
+        "liqing",
+        "lq",
+        "盲僧",
+        "mangseng",
+        "ms"
+      ]
+    },
+    {
+      "slug": "leona",
+      "id": "Leona",
+      "key": 89,
+      "name": "蕾欧娜",
+      "title": "曙光女神",
+      "lanes": [
+        "SUP"
+      ],
+      "search": [
+        "leona",
+        "蕾欧娜",
+        "leiouna",
+        "lon",
+        "曙光女神",
+        "shuguangnshen",
+        "sgns"
+      ]
+    },
+    {
+      "slug": "lillia",
+      "id": "Lillia",
+      "key": 876,
+      "name": "莉莉娅",
+      "title": "含羞蓓蕾",
+      "lanes": [
+        "JUG"
+      ],
+      "search": [
+        "lillia",
+        "莉莉娅",
+        "liliya",
+        "lly",
+        "含羞蓓蕾",
+        "hanxiubeilei",
+        "hxbl"
+      ]
+    },
+    {
+      "slug": "lissandra",
+      "id": "Lissandra",
+      "key": 127,
+      "name": "丽桑卓",
+      "title": "冰霜女巫",
+      "lanes": [
+        "MID"
+      ],
+      "search": [
+        "lissandra",
+        "丽桑卓",
+        "lisangzhuo",
+        "lsz",
+        "冰霜女巫",
+        "bingshuangnwu",
+        "bsnw"
+      ]
+    },
+    {
+      "slug": "locke",
+      "id": "Locke",
+      "key": 805,
+      "name": "洛克",
+      "title": "灰烬驱魔人",
+      "lanes": [
+        "ADC"
+      ],
+      "search": [
+        "locke",
+        "洛克",
+        "luoke",
+        "lk",
+        "灰烬驱魔人",
+        "huijinqumoren",
+        "hjqmr"
+      ]
+    },
+    {
+      "slug": "lucian",
+      "id": "Lucian",
+      "key": 236,
+      "name": "卢锡安",
+      "title": "圣枪游侠",
+      "lanes": [
+        "ADC"
+      ],
+      "search": [
+        "lucian",
+        "卢锡安",
+        "luxian",
+        "lxa",
+        "圣枪游侠",
+        "shengqiangyouxia",
+        "sqyx"
+      ]
+    },
+    {
+      "slug": "lulu",
+      "id": "Lulu",
+      "key": 117,
+      "name": "璐璐",
+      "title": "仙灵女巫",
+      "lanes": [
+        "SUP"
+      ],
+      "search": [
+        "lulu",
+        "璐璐",
+        "ll",
+        "仙灵女巫",
+        "xianlingnwu",
+        "xlnw"
+      ]
+    },
+    {
+      "slug": "lux",
+      "id": "Lux",
+      "key": 99,
+      "name": "拉克丝",
+      "title": "光辉女郎",
+      "lanes": [
+        "SUP",
+        "MID"
+      ],
+      "search": [
+        "lux",
+        "拉克丝",
+        "lakesi",
+        "lks",
+        "光辉女郎",
+        "guanghuinlang",
+        "ghnl"
+      ]
+    },
+    {
+      "slug": "malphite",
+      "id": "Malphite",
+      "key": 54,
+      "name": "墨菲特",
+      "title": "熔岩巨兽",
+      "lanes": [
+        "TOP"
+      ],
+      "search": [
+        "malphite",
+        "墨菲特",
+        "mofeite",
+        "mft",
+        "熔岩巨兽",
+        "rongyanjushou",
+        "ryjs"
+      ]
+    },
+    {
+      "slug": "malzahar",
+      "id": "Malzahar",
+      "key": 90,
+      "name": "玛尔扎哈",
+      "title": "虚空先知",
+      "lanes": [
+        "MID"
+      ],
+      "search": [
+        "malzahar",
+        "玛尔扎哈",
+        "maerzhaha",
+        "mezh",
+        "虚空先知",
+        "xukongxianzhi",
+        "xkxz"
+      ]
+    },
+    {
+      "slug": "maokai",
+      "id": "Maokai",
+      "key": 57,
+      "name": "茂凯",
+      "title": "扭曲树精",
+      "lanes": [
+        "SUP",
+        "JUG"
+      ],
+      "search": [
+        "maokai",
+        "茂凯",
+        "mk",
+        "扭曲树精",
+        "niuqushujing",
+        "nqsj"
+      ]
+    },
+    {
+      "slug": "master_yi",
+      "id": "MasterYi",
+      "key": 11,
+      "name": "易",
+      "title": "无极剑圣",
+      "lanes": [
+        "JUG"
+      ],
+      "search": [
+        "masteryi",
+        "易",
+        "yi",
+        "y",
+        "无极剑圣",
+        "wujijiansheng",
+        "wjjs"
+      ]
+    },
+    {
+      "slug": "mel",
+      "id": "Mel",
+      "key": 800,
+      "name": "梅尔",
+      "title": "流光镜影",
+      "lanes": [
+        "MID",
+        "SUP"
+      ],
+      "search": [
+        "mel",
+        "梅尔",
+        "meier",
+        "me",
+        "流光镜影",
+        "liuguangjingying",
+        "lgjy"
+      ]
+    },
+    {
+      "slug": "milio",
+      "id": "Milio",
+      "key": 902,
+      "name": "米利欧",
+      "title": "明烛",
+      "lanes": [
+        "SUP"
+      ],
+      "search": [
+        "milio",
+        "米利欧",
+        "miliou",
+        "mlo",
+        "明烛",
+        "mingzhu",
+        "mz"
+      ]
+    },
+    {
+      "slug": "miss_fortune",
+      "id": "MissFortune",
+      "key": 21,
+      "name": "厄运小姐",
+      "title": "赏金猎人",
+      "lanes": [
+        "ADC"
+      ],
+      "search": [
+        "missfortune",
+        "厄运小姐",
+        "eyunxiaojie",
+        "eyxj",
+        "赏金猎人",
+        "shangjinlieren",
+        "sjlr"
+      ]
+    },
+    {
+      "slug": "wukong",
+      "id": "MonkeyKing",
+      "key": 62,
+      "name": "孙悟空",
+      "title": "齐天大圣",
+      "lanes": [
+        "JUG"
+      ],
+      "search": [
+        "monkeyking",
+        "wukong",
+        "孙悟空",
+        "sunwukong",
+        "swk",
+        "齐天大圣",
+        "qitiandasheng",
+        "qtds"
+      ]
+    },
+    {
+      "slug": "mordekaiser",
+      "id": "Mordekaiser",
+      "key": 82,
+      "name": "莫德凯撒",
+      "title": "铁铠冥魂",
+      "lanes": [
+        "TOP"
+      ],
+      "search": [
+        "mordekaiser",
+        "莫德凯撒",
+        "modekaisa",
+        "mdks",
+        "铁铠冥魂",
+        "tiekaiminghun",
+        "tkmh"
+      ]
+    },
+    {
+      "slug": "morgana",
+      "id": "Morgana",
+      "key": 25,
+      "name": "莫甘娜",
+      "title": "堕落天使",
+      "lanes": [
+        "SUP"
+      ],
+      "search": [
+        "morgana",
+        "莫甘娜",
+        "moganna",
+        "mgn",
+        "堕落天使",
+        "duoluotianshi",
+        "dlts"
+      ]
+    },
+    {
+      "slug": "naafiri",
+      "id": "Naafiri",
+      "key": 950,
+      "name": "纳亚菲利",
+      "title": "百裂冥犬",
+      "lanes": [
+        "JUG",
+        "MID"
+      ],
+      "search": [
+        "naafiri",
+        "纳亚菲利",
+        "nayafeili",
+        "nyfl",
+        "百裂冥犬",
+        "bailiemingquan",
+        "blmq"
+      ]
+    },
+    {
+      "slug": "nami",
+      "id": "Nami",
+      "key": 267,
+      "name": "娜美",
+      "title": "唤潮鲛姬",
+      "lanes": [
+        "SUP"
+      ],
+      "search": [
+        "nami",
+        "娜美",
+        "namei",
+        "nm",
+        "唤潮鲛姬",
+        "huanchaojiaoji",
+        "hcjj"
+      ]
+    },
+    {
+      "slug": "nasus",
+      "id": "Nasus",
+      "key": 75,
+      "name": "内瑟斯",
+      "title": "沙漠死神",
+      "lanes": [
+        "TOP"
+      ],
+      "search": [
+        "nasus",
+        "内瑟斯",
+        "neisesi",
+        "nss",
+        "沙漠死神",
+        "shamosishen",
+        "smss"
+      ]
+    },
+    {
+      "slug": "nautilus",
+      "id": "Nautilus",
+      "key": 111,
+      "name": "诺提勒斯",
+      "title": "深海泰坦",
+      "lanes": [
+        "SUP"
+      ],
+      "search": [
+        "nautilus",
+        "诺提勒斯",
+        "nuotilesi",
+        "ntls",
+        "深海泰坦",
+        "shenhaitaitan",
+        "shtt"
+      ]
+    },
+    {
+      "slug": "neeko",
+      "id": "Neeko",
+      "key": 518,
+      "name": "妮蔻",
+      "title": "万花通灵",
+      "lanes": [
+        "SUP",
+        "MID"
+      ],
+      "search": [
+        "neeko",
+        "妮蔻",
+        "nikou",
+        "nk",
+        "万花通灵",
+        "wanhuatongling",
+        "whtl"
+      ]
+    },
+    {
+      "slug": "nidalee",
+      "id": "Nidalee",
+      "key": 76,
+      "name": "奈德丽",
+      "title": "狂野女猎手",
+      "lanes": [
+        "JUG"
+      ],
+      "search": [
+        "nidalee",
+        "奈德丽",
+        "naideli",
+        "ndl",
+        "狂野女猎手",
+        "kuangyenlieshou",
+        "kynls"
+      ]
+    },
+    {
+      "slug": "nilah",
+      "id": "Nilah",
+      "key": 895,
+      "name": "尼菈",
+      "title": "不羁之悦",
+      "lanes": [
+        "ADC"
+      ],
+      "search": [
+        "nilah",
+        "尼菈",
+        "nila",
+        "nl",
+        "不羁之悦",
+        "bujizhiyue",
+        "bjzy"
+      ]
+    },
+    {
+      "slug": "nocturne",
+      "id": "Nocturne",
+      "key": 56,
+      "name": "魔腾",
+      "title": "永恒梦魇",
+      "lanes": [
+        "JUG"
+      ],
+      "search": [
+        "nocturne",
+        "魔腾",
+        "moteng",
+        "mt",
+        "永恒梦魇",
+        "yonghengmengyan",
+        "yhmy"
+      ]
+    },
+    {
+      "slug": "nunu",
+      "id": "Nunu",
+      "key": 20,
+      "name": "努努和威朗普",
+      "title": "雪原双子",
+      "lanes": [
+        "JUG"
+      ],
+      "search": [
+        "nunu",
+        "努努和威朗普",
+        "nunuheweilangpu",
+        "nnhwlp",
+        "雪原双子",
+        "xueyuanshuangzi",
+        "xysz"
+      ]
+    },
+    {
+      "slug": "olaf",
+      "id": "Olaf",
+      "key": 2,
+      "name": "奥拉夫",
+      "title": "狂战士",
+      "lanes": [
+        "TOP",
+        "JUG"
+      ],
+      "search": [
+        "olaf",
+        "奥拉夫",
+        "aolafu",
+        "alf",
+        "狂战士",
+        "kuangzhanshi",
+        "kzs"
+      ]
+    },
+    {
+      "slug": "orianna",
+      "id": "Orianna",
+      "key": 61,
+      "name": "奥莉安娜",
+      "title": "发条魔灵",
+      "lanes": [
+        "MID"
+      ],
+      "search": [
+        "orianna",
+        "奥莉安娜",
+        "aolianna",
+        "alan",
+        "发条魔灵",
+        "fatiaomoling",
+        "ftml"
+      ]
+    },
+    {
+      "slug": "ornn",
+      "id": "Ornn",
+      "key": 516,
+      "name": "奥恩",
+      "title": "山隐之焰",
+      "lanes": [
+        "TOP"
+      ],
+      "search": [
+        "ornn",
+        "奥恩",
+        "aoen",
+        "ae",
+        "山隐之焰",
+        "shanyinzhiyan",
+        "syzy"
+      ]
+    },
+    {
+      "slug": "pantheon",
+      "id": "Pantheon",
+      "key": 80,
+      "name": "潘森",
+      "title": "不屈之枪",
+      "lanes": [
+        "TOP"
+      ],
+      "search": [
+        "pantheon",
+        "潘森",
+        "pansen",
+        "ps",
+        "不屈之枪",
+        "buquzhiqiang",
+        "bqzq"
+      ]
+    },
+    {
+      "slug": "poppy",
+      "id": "Poppy",
+      "key": 78,
+      "name": "波比",
+      "title": "圣锤之毅",
+      "lanes": [
+        "TOP"
+      ],
+      "search": [
+        "poppy",
+        "波比",
+        "bobi",
+        "bb",
+        "圣锤之毅",
+        "shengchuizhiyi",
+        "sczy"
+      ]
+    },
+    {
+      "slug": "pyke",
+      "id": "Pyke",
+      "key": 555,
+      "name": "派克",
+      "title": "血港鬼影",
+      "lanes": [
+        "JUG",
+        "SUP"
+      ],
+      "search": [
+        "pyke",
+        "派克",
+        "paike",
+        "pk",
+        "血港鬼影",
+        "xuegangguiying",
+        "xggy"
+      ]
+    },
+    {
+      "slug": "qiyana",
+      "id": "Qiyana",
+      "key": 246,
+      "name": "奇亚娜",
+      "title": "元素女皇",
+      "lanes": [
+        "MID",
+        "JUG"
+      ],
+      "search": [
+        "qiyana",
+        "奇亚娜",
+        "qyn",
+        "元素女皇",
+        "yuansunhuang",
+        "ysnh"
+      ]
+    },
+    {
+      "slug": "quinn",
+      "id": "Quinn",
+      "key": 133,
+      "name": "奎因",
+      "title": "德玛西亚之翼",
+      "lanes": [
+        "TOP",
+        "MID"
+      ],
+      "search": [
+        "quinn",
+        "奎因",
+        "kuiyin",
+        "ky",
+        "德玛西亚之翼",
+        "demaxiyazhiyi",
+        "dmxyzy"
+      ]
+    },
+    {
+      "slug": "rakan",
+      "id": "Rakan",
+      "key": 497,
+      "name": "洛",
+      "title": "幻翎",
+      "lanes": [
+        "SUP"
+      ],
+      "search": [
+        "rakan",
+        "洛",
+        "luo",
+        "l",
+        "幻翎",
+        "huanling",
+        "hl"
+      ]
+    },
+    {
+      "slug": "rammus",
+      "id": "Rammus",
+      "key": 33,
+      "name": "拉莫斯",
+      "title": "披甲龙龟",
+      "lanes": [
+        "JUG"
+      ],
+      "search": [
+        "rammus",
+        "拉莫斯",
+        "lamosi",
+        "lms",
+        "披甲龙龟",
+        "pijialonggui",
+        "pjlg"
+      ]
+    },
+    {
+      "slug": "rek_sai",
+      "id": "RekSai",
+      "key": 421,
+      "name": "雷克塞",
+      "title": "虚空遁地兽",
+      "lanes": [
+        "JUG"
+      ],
+      "search": [
+        "reksai",
+        "雷克塞",
+        "leikesai",
+        "lks",
+        "虚空遁地兽",
+        "xukongdundishou",
+        "xkdds"
+      ]
+    },
+    {
+      "slug": "rell",
+      "id": "Rell",
+      "key": 526,
+      "name": "芮尔",
+      "title": "镕铁少女",
+      "lanes": [
+        "SUP"
+      ],
+      "search": [
+        "rell",
+        "芮尔",
+        "ruier",
+        "re",
+        "镕铁少女",
+        "rongtieshaon",
+        "rtsn"
+      ]
+    },
+    {
+      "slug": "renata_glasc",
+      "id": "Renata",
+      "key": 888,
+      "name": "烈娜塔 · 戈拉斯克",
+      "title": "炼金男爵",
+      "lanes": [
+        "SUP"
+      ],
+      "search": [
+        "renata",
+        "renataglasc",
+        "烈娜塔戈拉斯克",
+        "lienatagelasike",
+        "lntglsk",
+        "炼金男爵",
+        "lianjinnanjue",
+        "ljnj"
+      ]
+    },
+    {
+      "slug": "renekton",
+      "id": "Renekton",
+      "key": 58,
+      "name": "雷克顿",
+      "title": "荒漠屠夫",
+      "lanes": [
+        "TOP"
+      ],
+      "search": [
+        "renekton",
+        "雷克顿",
+        "leikedun",
+        "lkd",
+        "荒漠屠夫",
+        "huangmotufu",
+        "hmtf"
+      ]
+    },
+    {
+      "slug": "rengar",
+      "id": "Rengar",
+      "key": 107,
+      "name": "雷恩加尔",
+      "title": "傲之追猎者",
+      "lanes": [
+        "JUG"
+      ],
+      "search": [
+        "rengar",
+        "雷恩加尔",
+        "leienjiaer",
+        "leje",
+        "傲之追猎者",
+        "aozhizhuiliezhe",
+        "azzlz"
+      ]
+    },
+    {
+      "slug": "riven",
+      "id": "Riven",
+      "key": 92,
+      "name": "锐雯",
+      "title": "放逐之刃",
+      "lanes": [
+        "TOP"
+      ],
+      "search": [
+        "riven",
+        "锐雯",
+        "ruiwen",
+        "rw",
+        "放逐之刃",
+        "fangzhuzhiren",
+        "fzzr"
+      ]
+    },
+    {
+      "slug": "rumble",
+      "id": "Rumble",
+      "key": 68,
+      "name": "兰博",
+      "title": "机械公敌",
+      "lanes": [
+        "TOP"
+      ],
+      "search": [
+        "rumble",
+        "兰博",
+        "lanbo",
+        "lb",
+        "机械公敌",
+        "jixiegongdi",
+        "jxgd"
+      ]
+    },
+    {
+      "slug": "ryze",
+      "id": "Ryze",
+      "key": 13,
+      "name": "瑞兹",
+      "title": "符文法师",
+      "lanes": [
+        "MID"
+      ],
+      "search": [
+        "ryze",
+        "瑞兹",
+        "ruizi",
+        "rz",
+        "符文法师",
+        "fuwenfashi",
+        "fwfs"
+      ]
+    },
+    {
+      "slug": "samira",
+      "id": "Samira",
+      "key": 360,
+      "name": "莎弥拉",
+      "title": "沙漠玫瑰",
+      "lanes": [
+        "ADC"
+      ],
+      "search": [
+        "samira",
+        "莎弥拉",
+        "shamila",
+        "sml",
+        "沙漠玫瑰",
+        "shamomeigui",
+        "smmg"
+      ]
+    },
+    {
+      "slug": "sejuani",
+      "id": "Sejuani",
+      "key": 113,
+      "name": "瑟庄妮",
+      "title": "北地之怒",
+      "lanes": [
+        "JUG"
+      ],
+      "search": [
+        "sejuani",
+        "瑟庄妮",
+        "sezhuangni",
+        "szn",
+        "北地之怒",
+        "beidizhinu",
+        "bdzn"
+      ]
+    },
+    {
+      "slug": "senna",
+      "id": "Senna",
+      "key": 235,
+      "name": "赛娜",
+      "title": "涤魂圣枪",
+      "lanes": [
+        "ADC"
+      ],
+      "search": [
+        "senna",
+        "赛娜",
+        "saina",
+        "sn",
+        "涤魂圣枪",
+        "dihunshengqiang",
+        "dhsq"
+      ]
+    },
+    {
+      "slug": "seraphine",
+      "id": "Seraphine",
+      "key": 147,
+      "name": "萨勒芬妮",
+      "title": "星籁歌姬",
+      "lanes": [
+        "SUP"
+      ],
+      "search": [
+        "seraphine",
+        "萨勒芬妮",
+        "salefenni",
+        "slfn",
+        "星籁歌姬",
+        "xinglaigeji",
+        "xlgj"
+      ]
+    },
+    {
+      "slug": "sett",
+      "id": "Sett",
+      "key": 875,
+      "name": "瑟提",
+      "title": "腕豪",
+      "lanes": [
+        "TOP"
+      ],
+      "search": [
+        "sett",
+        "瑟提",
+        "seti",
+        "st",
+        "腕豪",
+        "wanhao",
+        "wh"
+      ]
+    },
+    {
+      "slug": "shaco",
+      "id": "Shaco",
+      "key": 35,
+      "name": "萨科",
+      "title": "恶魔小丑",
+      "lanes": [
+        "JUG",
+        "SUP"
+      ],
+      "search": [
+        "shaco",
+        "萨科",
+        "sake",
+        "sk",
+        "恶魔小丑",
+        "emoxiaochou",
+        "emxc"
+      ]
+    },
+    {
+      "slug": "shen",
+      "id": "Shen",
+      "key": 98,
+      "name": "慎",
+      "title": "暮光之眼",
+      "lanes": [
+        "TOP"
+      ],
+      "search": [
+        "shen",
+        "慎",
+        "s",
+        "暮光之眼",
+        "muguangzhiyan",
+        "mgzy"
+      ]
+    },
+    {
+      "slug": "shyvana",
+      "id": "Shyvana",
+      "key": 102,
+      "name": "希瓦娜",
+      "title": "龙血武姬",
+      "lanes": [
+        "JUG"
+      ],
+      "search": [
+        "shyvana",
+        "希瓦娜",
+        "xiwana",
+        "xwn",
+        "龙血武姬",
+        "longxuewuji",
+        "lxwj"
+      ]
+    },
+    {
+      "slug": "singed",
+      "id": "Singed",
+      "key": 27,
+      "name": "辛吉德",
+      "title": "炼金术士",
+      "lanes": [
+        "TOP"
+      ],
+      "search": [
+        "singed",
+        "辛吉德",
+        "xinjide",
+        "xjd",
+        "炼金术士",
+        "lianjinshushi",
+        "ljss"
+      ]
+    },
+    {
+      "slug": "sion",
+      "id": "Sion",
+      "key": 14,
+      "name": "赛恩",
+      "title": "亡灵战神",
+      "lanes": [
+        "TOP"
+      ],
+      "search": [
+        "sion",
+        "赛恩",
+        "saien",
+        "se",
+        "亡灵战神",
+        "wanglingzhanshen",
+        "wlzs"
+      ]
+    },
+    {
+      "slug": "sivir",
+      "id": "Sivir",
+      "key": 15,
+      "name": "希维尔",
+      "title": "战争女神",
+      "lanes": [
+        "ADC"
+      ],
+      "search": [
+        "sivir",
+        "希维尔",
+        "xiweier",
+        "xwe",
+        "战争女神",
+        "zhanzhengnshen",
+        "zzns"
+      ]
+    },
+    {
+      "slug": "skarner",
+      "id": "Skarner",
+      "key": 72,
+      "name": "斯卡纳",
+      "title": "上古领主",
+      "lanes": [
+        "JUG"
+      ],
+      "search": [
+        "skarner",
+        "斯卡纳",
+        "sikana",
+        "skn",
+        "上古领主",
+        "shanggulingzhu",
+        "sglz"
+      ]
+    },
+    {
+      "slug": "smolder",
+      "id": "Smolder",
+      "key": 901,
+      "name": "斯莫德",
+      "title": "炽炎雏龙",
+      "lanes": [
+        "ADC"
+      ],
+      "search": [
+        "smolder",
+        "斯莫德",
+        "simode",
+        "smd",
+        "炽炎雏龙",
+        "chiyanchulong",
+        "cycl"
+      ]
+    },
+    {
+      "slug": "sona",
+      "id": "Sona",
+      "key": 37,
+      "name": "娑娜",
+      "title": "琴瑟仙女",
+      "lanes": [
+        "SUP"
+      ],
+      "search": [
+        "sona",
+        "娑娜",
+        "suona",
+        "sn",
+        "琴瑟仙女",
+        "qinsexiann",
+        "qsxn"
+      ]
+    },
+    {
+      "slug": "soraka",
+      "id": "Soraka",
+      "key": 16,
+      "name": "索拉卡",
+      "title": "众星之子",
+      "lanes": [
+        "SUP"
+      ],
+      "search": [
+        "soraka",
+        "索拉卡",
+        "suolaka",
+        "slk",
+        "众星之子",
+        "zhongxingzhizi",
+        "zxzz"
+      ]
+    },
+    {
+      "slug": "swain",
+      "id": "Swain",
+      "key": 50,
+      "name": "斯维因",
+      "title": "诺克萨斯统领",
+      "lanes": [
+        "MID"
+      ],
+      "search": [
+        "swain",
+        "斯维因",
+        "siweiyin",
+        "swy",
+        "诺克萨斯统领",
+        "nuokesasitongling",
+        "nksstl"
+      ]
+    },
+    {
+      "slug": "sylas",
+      "id": "Sylas",
+      "key": 517,
+      "name": "塞拉斯",
+      "title": "解脱者",
+      "lanes": [
+        "MID",
+        "JUG"
+      ],
+      "search": [
+        "sylas",
+        "塞拉斯",
+        "sailasi",
+        "sls",
+        "解脱者",
+        "jietuozhe",
+        "jtz"
+      ]
+    },
+    {
+      "slug": "syndra",
+      "id": "Syndra",
+      "key": 134,
+      "name": "辛德拉",
+      "title": "暗黑元首",
+      "lanes": [
+        "MID"
+      ],
+      "search": [
+        "syndra",
+        "辛德拉",
+        "xindela",
+        "xdl",
+        "暗黑元首",
+        "anheiyuanshou",
+        "ahys"
+      ]
+    },
+    {
+      "slug": "tahm_kench",
+      "id": "TahmKench",
+      "key": 223,
+      "name": "塔姆",
+      "title": "河流之王",
+      "lanes": [
+        "SUP",
+        "TOP"
+      ],
+      "search": [
+        "tahmkench",
+        "塔姆",
+        "tamu",
+        "tm",
+        "河流之王",
+        "heliuzhiwang",
+        "hlzw"
+      ]
+    },
+    {
+      "slug": "taliyah",
+      "id": "Taliyah",
+      "key": 163,
+      "name": "塔莉垭",
+      "title": "岩雀",
+      "lanes": [
+        "MID",
+        "JUG"
+      ],
+      "search": [
+        "taliyah",
+        "塔莉垭",
+        "taliya",
+        "tly",
+        "岩雀",
+        "yanque",
+        "yq"
+      ]
+    },
+    {
+      "slug": "talon",
+      "id": "Talon",
+      "key": 91,
+      "name": "泰隆",
+      "title": "刀锋之影",
+      "lanes": [
+        "MID"
+      ],
+      "search": [
+        "talon",
+        "泰隆",
+        "tailong",
+        "tl",
+        "刀锋之影",
+        "daofengzhiying",
+        "dfzy"
+      ]
+    },
+    {
+      "slug": "taric",
+      "id": "Taric",
+      "key": 44,
+      "name": "塔里克",
+      "title": "瓦洛兰之盾",
+      "lanes": [
+        "SUP"
+      ],
+      "search": [
+        "taric",
+        "塔里克",
+        "talike",
+        "tlk",
+        "瓦洛兰之盾",
+        "waluolanzhidun",
+        "wllzd"
+      ]
+    },
+    {
+      "slug": "teemo",
+      "id": "Teemo",
+      "key": 17,
+      "name": "提莫",
+      "title": "迅捷斥候",
+      "lanes": [
+        "TOP"
+      ],
+      "search": [
+        "teemo",
+        "提莫",
+        "timo",
+        "tm",
+        "迅捷斥候",
+        "xunjiechihou",
+        "xjch"
+      ]
+    },
+    {
+      "slug": "thresh",
+      "id": "Thresh",
+      "key": 412,
+      "name": "锤石",
+      "title": "魂锁典狱长",
+      "lanes": [
+        "SUP"
+      ],
+      "search": [
+        "thresh",
+        "锤石",
+        "chuishi",
+        "cs",
+        "魂锁典狱长",
+        "hunsuodianyuchang",
+        "hsdyc"
+      ]
+    },
+    {
+      "slug": "tristana",
+      "id": "Tristana",
+      "key": 18,
+      "name": "崔丝塔娜",
+      "title": "麦林炮手",
+      "lanes": [
+        "ADC"
+      ],
+      "search": [
+        "tristana",
+        "崔丝塔娜",
+        "cuisitana",
+        "cstn",
+        "麦林炮手",
+        "mailinpaoshou",
+        "mlps"
+      ]
+    },
+    {
+      "slug": "trundle",
+      "id": "Trundle",
+      "key": 48,
+      "name": "特朗德尔",
+      "title": "巨魔之王",
+      "lanes": [
+        "JUG",
+        "TOP"
+      ],
+      "search": [
+        "trundle",
+        "特朗德尔",
+        "telangdeer",
+        "tlde",
+        "巨魔之王",
+        "jumozhiwang",
+        "jmzw"
+      ]
+    },
+    {
+      "slug": "tryndamere",
+      "id": "Tryndamere",
+      "key": 23,
+      "name": "泰达米尔",
+      "title": "蛮族之王",
+      "lanes": [
+        "TOP"
+      ],
+      "search": [
+        "tryndamere",
+        "泰达米尔",
+        "taidamier",
+        "tdme",
+        "蛮族之王",
+        "manzuzhiwang",
+        "mzzw"
+      ]
+    },
+    {
+      "slug": "twisted_fate",
+      "id": "TwistedFate",
+      "key": 4,
+      "name": "崔斯特",
+      "title": "卡牌大师",
+      "lanes": [
+        "MID"
+      ],
+      "search": [
+        "twistedfate",
+        "崔斯特",
+        "cuisite",
+        "cst",
+        "卡牌大师",
+        "kapaidashi",
+        "kpds"
+      ]
+    },
+    {
+      "slug": "twitch",
+      "id": "Twitch",
+      "key": 29,
+      "name": "图奇",
+      "title": "瘟疫之源",
+      "lanes": [
+        "ADC"
+      ],
+      "search": [
+        "twitch",
+        "图奇",
+        "tuqi",
+        "tq",
+        "瘟疫之源",
+        "wenyizhiyuan",
+        "wyzy"
+      ]
+    },
+    {
+      "slug": "udyr",
+      "id": "Udyr",
+      "key": 77,
+      "name": "乌迪尔",
+      "title": "兽灵行者",
+      "lanes": [
+        "JUG",
+        "TOP"
+      ],
+      "search": [
+        "udyr",
+        "乌迪尔",
+        "wudier",
+        "wde",
+        "兽灵行者",
+        "shoulingxingzhe",
+        "slxz"
+      ]
+    },
+    {
+      "slug": "urgot",
+      "id": "Urgot",
+      "key": 6,
+      "name": "厄加特",
+      "title": "无畏战车",
+      "lanes": [
+        "TOP"
+      ],
+      "search": [
+        "urgot",
+        "厄加特",
+        "ejiate",
+        "ejt",
+        "无畏战车",
+        "wuweizhanche",
+        "wwzc"
+      ]
+    },
+    {
+      "slug": "varus",
+      "id": "Varus",
+      "key": 110,
+      "name": "韦鲁斯",
+      "title": "惩戒之箭",
+      "lanes": [
+        "ADC"
+      ],
+      "search": [
+        "varus",
+        "韦鲁斯",
+        "weilusi",
+        "wls",
+        "惩戒之箭",
+        "chengjiezhijian",
+        "cjzj"
+      ]
+    },
+    {
+      "slug": "vayne",
+      "id": "Vayne",
+      "key": 67,
+      "name": "薇恩",
+      "title": "暗夜猎手",
+      "lanes": [
+        "ADC"
+      ],
+      "search": [
+        "vayne",
+        "薇恩",
+        "weien",
+        "we",
+        "暗夜猎手",
+        "anyelieshou",
+        "ayls"
+      ]
+    },
+    {
+      "slug": "veigar",
+      "id": "Veigar",
+      "key": 45,
+      "name": "维迦",
+      "title": "邪恶小法师",
+      "lanes": [
+        "MID"
+      ],
+      "search": [
+        "veigar",
+        "维迦",
+        "weijia",
+        "wj",
+        "邪恶小法师",
+        "xieexiaofashi",
+        "xexfs"
+      ]
+    },
+    {
+      "slug": "vel_koz",
+      "id": "Velkoz",
+      "key": 161,
+      "name": "维克兹",
+      "title": "虚空之眼",
+      "lanes": [
+        "MID"
+      ],
+      "search": [
+        "velkoz",
+        "维克兹",
+        "weikezi",
+        "wkz",
+        "虚空之眼",
+        "xukongzhiyan",
+        "xkzy"
+      ]
+    },
+    {
+      "slug": "vex",
+      "id": "Vex",
+      "key": 711,
+      "name": "薇古丝",
+      "title": "愁云使者",
+      "lanes": [
+        "MID"
+      ],
+      "search": [
+        "vex",
+        "薇古丝",
+        "weigusi",
+        "wgs",
+        "愁云使者",
+        "chouyunshizhe",
+        "cysz"
+      ]
+    },
+    {
+      "slug": "vi",
+      "id": "Vi",
+      "key": 254,
+      "name": "蔚",
+      "title": "皮城执法官",
+      "lanes": [
+        "JUG"
+      ],
+      "search": [
+        "vi",
+        "蔚",
+        "wei",
+        "w",
+        "皮城执法官",
+        "pichengzhifaguan",
+        "pczfg"
+      ]
+    },
+    {
+      "slug": "viego",
+      "id": "Viego",
+      "key": 234,
+      "name": "佛耶戈",
+      "title": "破败之王",
+      "lanes": [
+        "JUG"
+      ],
+      "search": [
+        "viego",
+        "佛耶戈",
+        "foyege",
+        "fyg",
+        "破败之王",
+        "pobaizhiwang",
+        "pbzw"
+      ]
+    },
+    {
+      "slug": "viktor",
+      "id": "Viktor",
+      "key": 112,
+      "name": "维克托",
+      "title": "奥术先驱",
+      "lanes": [
+        "MID"
+      ],
+      "search": [
+        "viktor",
+        "维克托",
+        "weiketuo",
+        "wkt",
+        "奥术先驱",
+        "aoshuxianqu",
+        "asxq"
+      ]
+    },
+    {
+      "slug": "vladimir",
+      "id": "Vladimir",
+      "key": 8,
+      "name": "弗拉基米尔",
+      "title": "猩红收割者",
+      "lanes": [
+        "MID",
+        "TOP"
+      ],
+      "search": [
+        "vladimir",
+        "弗拉基米尔",
+        "fulajimier",
+        "fljme",
+        "猩红收割者",
+        "xinghongshougezhe",
+        "xhsgz"
+      ]
+    },
+    {
+      "slug": "volibear",
+      "id": "Volibear",
+      "key": 106,
+      "name": "沃利贝尔",
+      "title": "不灭狂雷",
+      "lanes": [
+        "JUG"
+      ],
+      "search": [
+        "volibear",
+        "沃利贝尔",
+        "wolibeier",
+        "wlbe",
+        "不灭狂雷",
+        "bumiekuanglei",
+        "bmkl"
+      ]
+    },
+    {
+      "slug": "warwick",
+      "id": "Warwick",
+      "key": 19,
+      "name": "沃里克",
+      "title": "祖安怒兽",
+      "lanes": [
+        "JUG",
+        "TOP"
+      ],
+      "search": [
+        "warwick",
+        "沃里克",
+        "wolike",
+        "wlk",
+        "祖安怒兽",
+        "zuannushou",
+        "zans"
+      ]
+    },
+    {
+      "slug": "xayah",
+      "id": "Xayah",
+      "key": 498,
+      "name": "霞",
+      "title": "逆羽",
+      "lanes": [
+        "ADC"
+      ],
+      "search": [
+        "xayah",
+        "霞",
+        "xia",
+        "x",
+        "逆羽",
+        "niyu",
+        "ny"
+      ]
+    },
+    {
+      "slug": "xerath",
+      "id": "Xerath",
+      "key": 101,
+      "name": "泽拉斯",
+      "title": "远古巫灵",
+      "lanes": [
+        "MID"
+      ],
+      "search": [
+        "xerath",
+        "泽拉斯",
+        "zelasi",
+        "zls",
+        "远古巫灵",
+        "yuanguwuling",
+        "ygwl"
+      ]
+    },
+    {
+      "slug": "xin_zhao",
+      "id": "XinZhao",
+      "key": 5,
+      "name": "赵信",
+      "title": "德邦总管",
+      "lanes": [
+        "JUG"
+      ],
+      "search": [
+        "xinzhao",
+        "赵信",
+        "zhaoxin",
+        "zx",
+        "德邦总管",
+        "debangzongguan",
+        "dbzg"
+      ]
+    },
+    {
+      "slug": "yasuo",
+      "id": "Yasuo",
+      "key": 157,
+      "name": "亚索",
+      "title": "疾风剑豪",
+      "lanes": [
+        "MID"
+      ],
+      "search": [
+        "yasuo",
+        "亚索",
+        "ys",
+        "疾风剑豪",
+        "jifengjianhao",
+        "jfjh"
+      ]
+    },
+    {
+      "slug": "yone",
+      "id": "Yone",
+      "key": 777,
+      "name": "永恩",
+      "title": "封魔剑魂",
+      "lanes": [
+        "MID"
+      ],
+      "search": [
+        "yone",
+        "永恩",
+        "yongen",
+        "ye",
+        "封魔剑魂",
+        "fengmojianhun",
+        "fmjh"
+      ]
+    },
+    {
+      "slug": "yorick",
+      "id": "Yorick",
+      "key": 83,
+      "name": "约里克",
+      "title": "牧魂人",
+      "lanes": [
+        "TOP"
+      ],
+      "search": [
+        "yorick",
+        "约里克",
+        "yuelike",
+        "ylk",
+        "牧魂人",
+        "muhunren",
+        "mhr"
+      ]
+    },
+    {
+      "slug": "yunara",
+      "id": "Yunara",
+      "key": 804,
+      "name": "芸阿娜",
+      "title": "不破之誓",
+      "lanes": [
+        "ADC"
+      ],
+      "search": [
+        "yunara",
+        "芸阿娜",
+        "yunana",
+        "yan",
+        "不破之誓",
+        "bupozhishi",
+        "bpzs"
+      ]
+    },
+    {
+      "slug": "yuumi",
+      "id": "Yuumi",
+      "key": 350,
+      "name": "悠米",
+      "title": "魔法猫咪",
+      "lanes": [
+        "SUP"
+      ],
+      "search": [
+        "yuumi",
+        "悠米",
+        "youmi",
+        "ym",
+        "魔法猫咪",
+        "mofamaomi",
+        "mfmm"
+      ]
+    },
+    {
+      "slug": "zaahen",
+      "id": "Zaahen",
+      "key": 904,
+      "name": "亚恒",
+      "title": "不落魔锋",
+      "lanes": [
+        "TOP",
+        "JUG"
+      ],
+      "search": [
+        "zaahen",
+        "亚恒",
+        "yaheng",
+        "yh",
+        "不落魔锋",
+        "buluomofeng",
+        "blmf"
+      ]
+    },
+    {
+      "slug": "zac",
+      "id": "Zac",
+      "key": 154,
+      "name": "扎克",
+      "title": "生化魔人",
+      "lanes": [
+        "JUG"
+      ],
+      "search": [
+        "zac",
+        "扎克",
+        "zhake",
+        "zk",
+        "生化魔人",
+        "shenghuamoren",
+        "shmr"
+      ]
+    },
+    {
+      "slug": "zed",
+      "id": "Zed",
+      "key": 238,
+      "name": "劫",
+      "title": "影流之主",
+      "lanes": [
+        "MID"
+      ],
+      "search": [
+        "zed",
+        "劫",
+        "jie",
+        "j",
+        "影流之主",
+        "yingliuzhizhu",
+        "ylzz"
+      ]
+    },
+    {
+      "slug": "zeri",
+      "id": "Zeri",
+      "key": 221,
+      "name": "泽丽",
+      "title": "祖安花火",
+      "lanes": [
+        "ADC"
+      ],
+      "search": [
+        "zeri",
+        "泽丽",
+        "zeli",
+        "zl",
+        "祖安花火",
+        "zuanhuahuo",
+        "zahh"
+      ]
+    },
+    {
+      "slug": "ziggs",
+      "id": "Ziggs",
+      "key": 115,
+      "name": "吉格斯",
+      "title": "爆破鬼才",
+      "lanes": [
+        "ADC",
+        "MID"
+      ],
+      "search": [
+        "ziggs",
+        "吉格斯",
+        "jigesi",
+        "jgs",
+        "爆破鬼才",
+        "baopoguicai",
+        "bpgc"
+      ]
+    },
+    {
+      "slug": "zilean",
+      "id": "Zilean",
+      "key": 26,
+      "name": "基兰",
+      "title": "时光守护者",
+      "lanes": [
+        "SUP",
+        "MID"
+      ],
+      "search": [
+        "zilean",
+        "基兰",
+        "jilan",
+        "jl",
+        "时光守护者",
+        "shiguangshouhuzhe",
+        "sgshz"
+      ]
+    },
+    {
+      "slug": "zoe",
+      "id": "Zoe",
+      "key": 142,
+      "name": "佐伊",
+      "title": "暮光星灵",
+      "lanes": [
+        "MID"
+      ],
+      "search": [
+        "zoe",
+        "佐伊",
+        "zuoyi",
+        "zy",
+        "暮光星灵",
+        "muguangxingling",
+        "mgxl"
+      ]
+    },
+    {
+      "slug": "zyra",
+      "id": "Zyra",
+      "key": 143,
+      "name": "婕拉",
+      "title": "荆棘之兴",
+      "lanes": [
+        "SUP"
+      ],
+      "search": [
+        "zyra",
+        "婕拉",
+        "jiela",
+        "jl",
+        "荆棘之兴",
+        "jingjizhixing",
+        "jjzx"
+      ]
+    }
+  ],
+  "idToSlug": {
+    "Aatrox": "aatrox",
+    "Ahri": "ahri",
+    "Akali": "akali",
+    "Akshan": "akshan",
+    "Alistar": "alistar",
+    "Ambessa": "ambessa",
+    "Amumu": "amumu",
+    "Anivia": "anivia",
+    "Annie": "annie",
+    "Aphelios": "aphelios",
+    "Ashe": "ashe",
+    "AurelionSol": "aurelion_sol",
+    "Aurora": "aurora",
+    "Azir": "azir",
+    "Bard": "bard",
+    "Belveth": "belveth",
+    "Blitzcrank": "blitzcrank",
+    "Brand": "brand",
+    "Braum": "braum",
+    "Briar": "briar",
+    "Caitlyn": "caitlyn",
+    "Camille": "camille",
+    "Cassiopeia": "cassiopeia",
+    "Chogath": "cho_gath",
+    "Corki": "corki",
+    "Darius": "darius",
+    "Diana": "diana",
+    "Draven": "draven",
+    "DrMundo": "dr_mundo",
+    "Ekko": "ekko",
+    "Elise": "elise",
+    "Evelynn": "evelynn",
+    "Ezreal": "ezreal",
+    "Fiddlesticks": "fiddlesticks",
+    "Fiora": "fiora",
+    "Fizz": "fizz",
+    "Galio": "galio",
+    "Gangplank": "gangplank",
+    "Garen": "garen",
+    "Gnar": "gnar",
+    "Gragas": "gragas",
+    "Graves": "graves",
+    "Gwen": "gwen",
+    "Hecarim": "hecarim",
+    "Heimerdinger": "heimerdinger",
+    "Hwei": "hwei",
+    "Illaoi": "illaoi",
+    "Irelia": "irelia",
+    "Ivern": "ivern",
+    "Janna": "janna",
+    "JarvanIV": "jarvan_iv",
+    "Jax": "jax",
+    "Jayce": "jayce",
+    "Jhin": "jhin",
+    "Jinx": "jinx",
+    "Kaisa": "kai_sa",
+    "Kalista": "kalista",
+    "Karma": "karma",
+    "Karthus": "karthus",
+    "Kassadin": "kassadin",
+    "Katarina": "katarina",
+    "Kayle": "kayle",
+    "Kayn": "kayn",
+    "Kennen": "kennen",
+    "Khazix": "kha_zix",
+    "Kindred": "kindred",
+    "Kled": "kled",
+    "KogMaw": "kog_maw",
+    "KSante": "ksante",
+    "Leblanc": "leblanc",
+    "LeeSin": "lee_sin",
+    "Leona": "leona",
+    "Lillia": "lillia",
+    "Lissandra": "lissandra",
+    "Locke": "locke",
+    "Lucian": "lucian",
+    "Lulu": "lulu",
+    "Lux": "lux",
+    "Malphite": "malphite",
+    "Malzahar": "malzahar",
+    "Maokai": "maokai",
+    "MasterYi": "master_yi",
+    "Mel": "mel",
+    "Milio": "milio",
+    "MissFortune": "miss_fortune",
+    "MonkeyKing": "wukong",
+    "Mordekaiser": "mordekaiser",
+    "Morgana": "morgana",
+    "Naafiri": "naafiri",
+    "Nami": "nami",
+    "Nasus": "nasus",
+    "Nautilus": "nautilus",
+    "Neeko": "neeko",
+    "Nidalee": "nidalee",
+    "Nilah": "nilah",
+    "Nocturne": "nocturne",
+    "Nunu": "nunu",
+    "Olaf": "olaf",
+    "Orianna": "orianna",
+    "Ornn": "ornn",
+    "Pantheon": "pantheon",
+    "Poppy": "poppy",
+    "Pyke": "pyke",
+    "Qiyana": "qiyana",
+    "Quinn": "quinn",
+    "Rakan": "rakan",
+    "Rammus": "rammus",
+    "RekSai": "rek_sai",
+    "Rell": "rell",
+    "Renata": "renata_glasc",
+    "Renekton": "renekton",
+    "Rengar": "rengar",
+    "Riven": "riven",
+    "Rumble": "rumble",
+    "Ryze": "ryze",
+    "Samira": "samira",
+    "Sejuani": "sejuani",
+    "Senna": "senna",
+    "Seraphine": "seraphine",
+    "Sett": "sett",
+    "Shaco": "shaco",
+    "Shen": "shen",
+    "Shyvana": "shyvana",
+    "Singed": "singed",
+    "Sion": "sion",
+    "Sivir": "sivir",
+    "Skarner": "skarner",
+    "Smolder": "smolder",
+    "Sona": "sona",
+    "Soraka": "soraka",
+    "Swain": "swain",
+    "Sylas": "sylas",
+    "Syndra": "syndra",
+    "TahmKench": "tahm_kench",
+    "Taliyah": "taliyah",
+    "Talon": "talon",
+    "Taric": "taric",
+    "Teemo": "teemo",
+    "Thresh": "thresh",
+    "Tristana": "tristana",
+    "Trundle": "trundle",
+    "Tryndamere": "tryndamere",
+    "TwistedFate": "twisted_fate",
+    "Twitch": "twitch",
+    "Udyr": "udyr",
+    "Urgot": "urgot",
+    "Varus": "varus",
+    "Vayne": "vayne",
+    "Veigar": "veigar",
+    "Velkoz": "vel_koz",
+    "Vex": "vex",
+    "Vi": "vi",
+    "Viego": "viego",
+    "Viktor": "viktor",
+    "Vladimir": "vladimir",
+    "Volibear": "volibear",
+    "Warwick": "warwick",
+    "Xayah": "xayah",
+    "Xerath": "xerath",
+    "XinZhao": "xin_zhao",
+    "Yasuo": "yasuo",
+    "Yone": "yone",
+    "Yorick": "yorick",
+    "Yunara": "yunara",
+    "Yuumi": "yuumi",
+    "Zaahen": "zaahen",
+    "Zac": "zac",
+    "Zed": "zed",
+    "Zeri": "zeri",
+    "Ziggs": "ziggs",
+    "Zilean": "zilean",
+    "Zoe": "zoe",
+    "Zyra": "zyra"
+  },
+  "slugToId": {
+    "aatrox": "Aatrox",
+    "ahri": "Ahri",
+    "akali": "Akali",
+    "akshan": "Akshan",
+    "alistar": "Alistar",
+    "ambessa": "Ambessa",
+    "amumu": "Amumu",
+    "anivia": "Anivia",
+    "annie": "Annie",
+    "aphelios": "Aphelios",
+    "ashe": "Ashe",
+    "aurelion_sol": "AurelionSol",
+    "aurora": "Aurora",
+    "azir": "Azir",
+    "bard": "Bard",
+    "belveth": "Belveth",
+    "blitzcrank": "Blitzcrank",
+    "brand": "Brand",
+    "braum": "Braum",
+    "briar": "Briar",
+    "caitlyn": "Caitlyn",
+    "camille": "Camille",
+    "cassiopeia": "Cassiopeia",
+    "cho_gath": "Chogath",
+    "corki": "Corki",
+    "darius": "Darius",
+    "diana": "Diana",
+    "draven": "Draven",
+    "dr_mundo": "DrMundo",
+    "ekko": "Ekko",
+    "elise": "Elise",
+    "evelynn": "Evelynn",
+    "ezreal": "Ezreal",
+    "fiddlesticks": "Fiddlesticks",
+    "fiora": "Fiora",
+    "fizz": "Fizz",
+    "galio": "Galio",
+    "gangplank": "Gangplank",
+    "garen": "Garen",
+    "gnar": "Gnar",
+    "gragas": "Gragas",
+    "graves": "Graves",
+    "gwen": "Gwen",
+    "hecarim": "Hecarim",
+    "heimerdinger": "Heimerdinger",
+    "hwei": "Hwei",
+    "illaoi": "Illaoi",
+    "irelia": "Irelia",
+    "ivern": "Ivern",
+    "janna": "Janna",
+    "jarvan_iv": "JarvanIV",
+    "jax": "Jax",
+    "jayce": "Jayce",
+    "jhin": "Jhin",
+    "jinx": "Jinx",
+    "kai_sa": "Kaisa",
+    "kalista": "Kalista",
+    "karma": "Karma",
+    "karthus": "Karthus",
+    "kassadin": "Kassadin",
+    "katarina": "Katarina",
+    "kayle": "Kayle",
+    "kayn": "Kayn",
+    "kennen": "Kennen",
+    "kha_zix": "Khazix",
+    "kindred": "Kindred",
+    "kled": "Kled",
+    "kog_maw": "KogMaw",
+    "ksante": "KSante",
+    "leblanc": "Leblanc",
+    "lee_sin": "LeeSin",
+    "leona": "Leona",
+    "lillia": "Lillia",
+    "lissandra": "Lissandra",
+    "locke": "Locke",
+    "lucian": "Lucian",
+    "lulu": "Lulu",
+    "lux": "Lux",
+    "malphite": "Malphite",
+    "malzahar": "Malzahar",
+    "maokai": "Maokai",
+    "master_yi": "MasterYi",
+    "mel": "Mel",
+    "milio": "Milio",
+    "miss_fortune": "MissFortune",
+    "wukong": "MonkeyKing",
+    "mordekaiser": "Mordekaiser",
+    "morgana": "Morgana",
+    "naafiri": "Naafiri",
+    "nami": "Nami",
+    "nasus": "Nasus",
+    "nautilus": "Nautilus",
+    "neeko": "Neeko",
+    "nidalee": "Nidalee",
+    "nilah": "Nilah",
+    "nocturne": "Nocturne",
+    "nunu": "Nunu",
+    "olaf": "Olaf",
+    "orianna": "Orianna",
+    "ornn": "Ornn",
+    "pantheon": "Pantheon",
+    "poppy": "Poppy",
+    "pyke": "Pyke",
+    "qiyana": "Qiyana",
+    "quinn": "Quinn",
+    "rakan": "Rakan",
+    "rammus": "Rammus",
+    "rek_sai": "RekSai",
+    "rell": "Rell",
+    "renata_glasc": "Renata",
+    "renekton": "Renekton",
+    "rengar": "Rengar",
+    "riven": "Riven",
+    "rumble": "Rumble",
+    "ryze": "Ryze",
+    "samira": "Samira",
+    "sejuani": "Sejuani",
+    "senna": "Senna",
+    "seraphine": "Seraphine",
+    "sett": "Sett",
+    "shaco": "Shaco",
+    "shen": "Shen",
+    "shyvana": "Shyvana",
+    "singed": "Singed",
+    "sion": "Sion",
+    "sivir": "Sivir",
+    "skarner": "Skarner",
+    "smolder": "Smolder",
+    "sona": "Sona",
+    "soraka": "Soraka",
+    "swain": "Swain",
+    "sylas": "Sylas",
+    "syndra": "Syndra",
+    "tahm_kench": "TahmKench",
+    "taliyah": "Taliyah",
+    "talon": "Talon",
+    "taric": "Taric",
+    "teemo": "Teemo",
+    "thresh": "Thresh",
+    "tristana": "Tristana",
+    "trundle": "Trundle",
+    "tryndamere": "Tryndamere",
+    "twisted_fate": "TwistedFate",
+    "twitch": "Twitch",
+    "udyr": "Udyr",
+    "urgot": "Urgot",
+    "varus": "Varus",
+    "vayne": "Vayne",
+    "veigar": "Veigar",
+    "vel_koz": "Velkoz",
+    "vex": "Vex",
+    "vi": "Vi",
+    "viego": "Viego",
+    "viktor": "Viktor",
+    "vladimir": "Vladimir",
+    "volibear": "Volibear",
+    "warwick": "Warwick",
+    "xayah": "Xayah",
+    "xerath": "Xerath",
+    "xin_zhao": "XinZhao",
+    "yasuo": "Yasuo",
+    "yone": "Yone",
+    "yorick": "Yorick",
+    "yunara": "Yunara",
+    "yuumi": "Yuumi",
+    "zaahen": "Zaahen",
+    "zac": "Zac",
+    "zed": "Zed",
+    "zeri": "Zeri",
+    "ziggs": "Ziggs",
+    "zilean": "Zilean",
+    "zoe": "Zoe",
+    "zyra": "Zyra"
+  }
+}

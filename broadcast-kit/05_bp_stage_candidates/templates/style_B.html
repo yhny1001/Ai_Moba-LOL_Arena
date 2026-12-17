@@ -1,0 +1,53 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body, .canvas { width: 1920px; height: 1080px; overflow: hidden; position: relative; background: #183670; }
+  .bg { position: absolute; inset: 0; width: 1920px; height: 1080px; object-fit: cover; }
+  .group-aura {
+    position: absolute; top: 260px; width: 820px; height: 660px; z-index: 2; pointer-events: none;
+    background: radial-gradient(ellipse 390px 290px at 50% 50%, rgba(168,208,255,0.20) 0%, rgba(16,44,102,0.14) 60%, transparent 84%);
+  }
+  .group-aura.left { left: 10px; }
+  .group-aura.right { right: 10px; }
+
+  .char { position: absolute; height: auto; pointer-events: none; }
+  .char.back {
+    z-index: 4;
+    filter: brightness(0.96) drop-shadow(0 10px 24px rgba(10,26,62,0.50));
+  }
+  .char.front-wing {
+    z-index: 5;
+    filter: drop-shadow(0 14px 28px rgba(8,22,54,0.58));
+  }
+  .char.front-c {
+    z-index: 6;
+    filter: drop-shadow(0 16px 34px rgba(8,22,54,0.65));
+  }
+  .studio-air-veil {
+    position: absolute; inset: 0; z-index: 7; pointer-events: none;
+    background: linear-gradient(180deg, transparent 0%, rgba(110,162,240,0.05) 65%, rgba(22,52,112,0.12) 100%);
+    mix-blend-mode: screen;
+  }
+</style></head><body>
+  <div class="canvas">
+    <img class="bg" src="../../05_bp_stage_candidates/raw_v5_blue_silk/blue_silk_style_a_high_1080p.png" alt="" />
+    <div class="group-aura left"></div>
+    <div class="group-aura right"></div>
+
+    <!-- Left 5 CNL (x = -20..775, leaving x = 775..1145 completely open for the native wide beveled icy VS!) -->
+    <!-- Back 2 tucked slightly lower & outer/inner so CNL dragon head crowns right above! -->
+    <img class="char back" src="../../05_bp_stage_candidates/layers_v5_cobalt_lut/halfbody_glm.png" style="width: 356px; left: 54px; top: 232px;" alt="GLM" />
+    <img class="char back" src="../../05_bp_stage_candidates/layers_v5_cobalt_lut/halfbody_seed.png" style="width: 356px; left: 368px; top: 256px;" alt="Seed" />
+    <img class="char front-wing" src="../../05_bp_stage_candidates/layers_v5_cobalt_lut/halfbody_qwen.png" style="width: 382px; left: -22px; top: 342px;" alt="Qwen" />
+    <img class="char front-wing" src="../../05_bp_stage_candidates/layers_v5_cobalt_lut/halfbody_kimi.png" style="width: 382px; left: 412px; top: 342px;" alt="Kimi" />
+    <img class="char front-c" src="../../05_bp_stage_candidates/layers_v5_cobalt_lut/halfbody_deepseek.png" style="width: 404px; left: 192px; top: 304px;" alt="DeepSeek" />
+
+    <!-- Right 5 AML (x = 1145..1940, leaving center VS 100% clear and AML eagle head crowning right above!) -->
+    <img class="char back" src="../../05_bp_stage_candidates/layers_v5_cobalt_lut/halfbody_muse.png" style="width: 356px; left: 1196px; top: 262px;" alt="Muse" />
+    <img class="char back" src="../../05_bp_stage_candidates/layers_v5_cobalt_lut/halfbody_gemini.png" style="width: 356px; left: 1510px; top: 248px;" alt="Gemini" />
+    <img class="char front-wing" src="../../05_bp_stage_candidates/layers_v5_cobalt_lut/halfbody_gpt.png" style="width: 382px; left: 1126px; top: 342px;" alt="GPT" />
+    <img class="char front-wing" src="../../05_bp_stage_candidates/layers_v5_cobalt_lut/halfbody_grok.png" style="width: 382px; left: 1560px; top: 342px;" alt="Grok" />
+    <img class="char front-c" src="../../05_bp_stage_candidates/layers_v5_cobalt_lut/halfbody_claude.png" style="width: 408px; left: 1326px; top: 294px;" alt="Claude" />
+
+    <div class="studio-air-veil"></div>
+  </div>
+</body></html>

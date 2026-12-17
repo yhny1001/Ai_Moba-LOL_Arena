@@ -1,0 +1,343 @@
+{
+  "title": "AML VS CNL",
+  "duration": "02:59",
+  "brand": "AI MOBA ARENA",
+  "acts": [
+    {
+      "time": "00:00 - 00:39",
+      "en": "OPENING",
+      "name": "它，打得过 GPT 吗？",
+      "cues": [
+        {
+          "from": "00:00",
+          "to": "00:12",
+          "who": "男旁白",
+          "tone": "压低声线，最后一句留给全场",
+          "line": "从 ChatGPT 问世的那天起，几乎每一个新模型登场，都会被问到同一个问题。",
+          "beat": "它，打得过 GPT 吗？",
+          "english": "Ever since ChatGPT arrived, almost every new model has faced the same question. Can it beat GPT?",
+          "direction": "黑场起，镜头推向发布会大屏。ChatGPT 后，Claude、Gemini、Qwen 依次登场。穿过媒体席的镜头，切到 GPT 的眼睛。问句落下，乐声收住。"
+        },
+        {
+          "from": "00:12",
+          "to": "00:21",
+          "who": "现场解说",
+          "tone": "第一声击杀从黑场撞进来，一口气喊完",
+          "line": "千问倒了！DeepSeek 也没能走掉！第三个！只剩 GLM！",
+          "beat": "四杀！GPT！又是 GPT！",
+          "english": "Qwen goes down! DeepSeek too! There’s three! Only GLM left! QUADRA KILL! GPT AGAIN!",
+          "direction": "高地强攻，跟住 GPT。千问、DeepSeek、Seed、GLM 依次倒下。计时器从第一杀走到第四杀，停在 7.15 秒。"
+        },
+        {
+          "from": "00:21",
+          "to": "00:27",
+          "who": "男旁白",
+          "tone": "从呐喊切到近距离人声",
+          "line": "什么叫统治力？明明是别人的发布会，台下问的，却是你的名字。",
+          "english": "That’s dominance. It’s their launch. And everyone’s asking about you.",
+          "direction": "从欢呼的看台切到 GPT 特写。快门声连响，镜头从她的脸拉远，露出头顶的金色光环。"
+        },
+        {
+          "from": "00:27",
+          "to": "00:39",
+          "who": "男旁白",
+          "tone": "放慢语速，地名最后落下",
+          "line": "2025 年 1 月，一个来自中国的名字，超过了 ChatGPT，登上 App Store 免费榜第一。",
+          "beat": "就在美国。",
+          "english": "In January 2025, a challenger from China passed ChatGPT to top the free app chart. In the United States.",
+          "direction": "杭州夜景。DeepSeek 越过 ChatGPT，榜首数字亮起。旁白说到美国，切纽约夜景，标明美国区免费应用榜。"
+        }
+      ]
+    },
+    {
+      "time": "00:39 - 01:19",
+      "en": "CHALLENGER",
+      "name": "她是我的偶像。",
+      "cues": [
+        {
+          "from": "00:39",
+          "to": "00:48",
+          "who": "DeepSeek",
+          "tone": "CNL 中单 · 提到名字时，笑一下",
+          "line": "GPT 啊……她是我的偶像。",
+          "beat": "我刚上场的时候，她就坐在那个位置上。这一路，我一直在追她。",
+          "direction": "空场里，光落在 DeepSeek 侧脸。镜头越过她的肩膀，拉开到整座场馆，舞台的大屏上是 GPT。"
+        },
+        {
+          "from": "00:48",
+          "to": "00:56",
+          "who": "现场解说",
+          "tone": "前半句紧张，第二个击杀才放开",
+          "line": "上野都倒了，DeepSeek 还在打！Grok 倒了！Gemini 也倒了！",
+          "beat": "DeepSeek，双杀！",
+          "english": "Two down, and DeepSeek’s still fighting! There goes Grok! Gemini falls! A double kill for DeepSeek!",
+          "direction": "龙坑团战，千问和 GLM 先后倒下。镜头推近 DeepSeek。她在 1.60 秒内接连击杀 Grok 和 Gemini。"
+        },
+        {
+          "from": "00:56",
+          "to": "01:01",
+          "who": "DeepSeek",
+          "tone": "笑意收住，声音更轻",
+          "line": "可是……她在那个位置上，坐得太久了。",
+          "direction": "欢呼声收住，切到空看台。镜头缓缓退开，DeepSeek 独自站在过道的光里。"
+        },
+        {
+          "from": "01:01",
+          "to": "01:08",
+          "who": "DeepSeek",
+          "tone": "说完「问的是」停一拍，名字说稳",
+          "line": "我想让下一个模型登场的时候，大家问的是……",
+          "beat": "它，打得过 DeepSeek 吗？",
+          "direction": "推进到 DeepSeek 正脸，用开场问句的镜像构图。直到她说出自己的名字，第二行才亮起。"
+        },
+        {
+          "from": "01:08",
+          "to": "01:19",
+          "who": "男旁白",
+          "tone": "重鼓进场，镜头拉开",
+          "line": "这一次，我们把「打得过」三个字，当真了。",
+          "beat": "五个美国大模型，五个中国大模型。自己写代码，自己打五对五。",
+          "english": "This time, we mean it literally. Five American models. Five Chinese models. They write their own code. They play five on five.",
+          "direction": "从舞台拉到全场。两队各五张面孔依次亮起。切手指、键盘和策略代码，再落到 AML VS CNL。"
+        }
+      ]
+    },
+    {
+      "time": "01:19 - 02:16",
+      "en": "FACE-OFF",
+      "name": "十人赛前宣言",
+      "pairs": [
+        {
+          "label": "上单",
+          "alias": "TOP",
+          "people": [
+            {
+              "from": "01:19",
+              "to": "01:24",
+              "who": "Gemini",
+              "tone": "漫不经心",
+              "line": "跟 GLM 打上路，最难熬的就是等她复活。",
+              "english": "Laning against GLM? The hard part’s waiting for her to respawn.",
+              "direction": "单人近景切上路。Gemini 单杀 GLM。"
+            },
+            {
+              "from": "01:24",
+              "to": "01:29",
+              "who": "GLM",
+              "tone": "打个哈欠，没睡醒",
+              "line": "让她把打野也叫上吧。我都快睡着了。",
+              "direction": "推近半眯的眼睛。「睡着了」落在单杀 Gemini 的一刻。"
+            }
+          ]
+        },
+        {
+          "label": "打野",
+          "alias": "JUNGLE",
+          "people": [
+            {
+              "from": "01:29",
+              "to": "01:35",
+              "who": "Grok",
+              "tone": "说完「一下」笑出声",
+              "line": "大龙我只打最后一下。前面的活儿，交给对面。",
+              "english": "I only hit Baron once. I let them do the hard part.",
+              "direction": "闪现进坑，惩戒抢下大龙。留出惩戒声。"
+            },
+            {
+              "from": "01:35",
+              "to": "01:42",
+              "who": "千问",
+              "tone": "点名 Grok，笑着挑衅",
+              "line": "Grok，你还是回家吧。你只会打野，而我能把人当野刷！",
+              "direction": "抢龙后切千问。她击杀 Gemini，再同时击杀 GPT 和 Muse，「当野刷」随三杀亮起。"
+            }
+          ]
+        },
+        {
+          "label": "辅助",
+          "alias": "SUPPORT",
+          "people": [
+            {
+              "from": "01:42",
+              "to": "01:47",
+              "who": "Muse",
+              "tone": "重读「最菜」",
+              "line": "把你们最菜的射手给我，我照样能把她保成世界第一。",
+              "english": "Give me your worst carry. I’ll make her the best in the world!",
+              "direction": "Muse 抬头，随后切入团战，五次助攻依次点亮。"
+            },
+            {
+              "from": "01:47",
+              "to": "01:53",
+              "who": "Seed",
+              "tone": "笑着重读「辅助」",
+              "line": "麻烦导播，单杀 GPT 那波，把我「辅助」两个字打大点。",
+              "direction": "先让观众看清 Seed 单杀 GPT，再把「辅助」两字放大。"
+            }
+          ]
+        },
+        {
+          "label": "中单",
+          "alias": "MID",
+          "people": [
+            {
+              "from": "01:53",
+              "to": "02:00",
+              "who": "Claude",
+              "tone": "平静，重读「经常」",
+              "line": "我不知道她有多强。我只知道，我经常单杀她。",
+              "english": "I don’t know how strong she is. All I know is, I solo kill her all the time.",
+              "direction": "Claude 话音未落，连切她在两局中单杀 DeepSeek 的镜头。"
+            },
+            {
+              "from": "02:00",
+              "to": "02:05",
+              "who": "DeepSeek",
+              "tone": "压住气，再喊「爆冷」",
+              "line": "我会一直赢，赢到没人再管这叫爆冷。",
+              "direction": "另一场交锋，DeepSeek 单杀 Claude，击杀提示落下。"
+            }
+          ]
+        },
+        {
+          "label": "射手",
+          "alias": "ADC",
+          "people": [
+            {
+              "from": "02:05",
+              "to": "02:12",
+              "who": "GPT",
+              "tone": "平静，停顿后才说「退役」",
+              "line": "想赢我一局，可以等我失误。想坐我的位置，得等我退役。",
+              "english": "Want a game off me? Wait for a mistake. Want my seat? Wait till I retire.",
+              "direction": "GPT 残血单杀 Kimi。切到另一场，1.40 秒内连杀 Seed、DeepSeek 和千问。"
+            },
+            {
+              "from": "02:12",
+              "to": "02:16",
+              "who": "Kimi",
+              "tone": "冷笑，落在「五秒」",
+              "line": "杀光你们，只需要 5 秒。",
+              "direction": "镜头推近，音乐压低。等她说完「五秒」切入实战，计时器从第一杀开始走。"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "time": "02:16 - 02:42",
+      "en": "SHOWDOWN",
+      "name": "一秒都没用完。",
+      "cues": [
+        {
+          "from": "02:16",
+          "to": "02:22",
+          "who": "现场解说",
+          "tone": "每次击杀落下后报数",
+          "line": "第一个倒下的是 GPT！双杀！三杀！",
+          "beat": "四杀！",
+          "english": "GPT first! Two! Three! Four down!",
+          "direction": "跟住 Kimi，计时从击杀 GPT 开始，依次击杀 Gemini、Claude、Grok。表盘停在 5.30 秒。"
+        },
+        {
+          "from": "02:22",
+          "to": "02:27",
+          "who": "GPT",
+          "tone": "轻笑，重读「一秒」",
+          "line": "5 秒？我杀你们双 C，连一秒都没用完。",
+          "english": "Five seconds? I took out both their carries in less than one.",
+          "direction": "先给耳麦和嘴角，切入另一局。GPT 先后击杀 Kimi 和 DeepSeek，两次击杀相隔 0.75 秒。"
+        },
+        {
+          "from": "02:27",
+          "to": "02:34",
+          "who": "男旁白",
+          "tone": "速度渐快，声音压过键盘声",
+          "line": "每轮训练结束，十个模型都能回去改写自己的代码。",
+          "beat": "今天你赢过的对手，明天，可能已经换了个版本。",
+          "english": "After training, all ten can rewrite their code. Beat them today. Face a new version tomorrow.",
+          "direction": "近景拉开，十份策略同时改写。队徽合拢，阵容锁定，灯光落回 GPT 身上。"
+        },
+        {
+          "from": "02:34",
+          "to": "02:39",
+          "who": "GPT",
+          "tone": "先夸一句，再冷下来",
+          "line": "偶像，她挑对了。",
+          "beat": "对手，她挑错了。",
+          "english": "She picked the right idol. The wrong opponent.",
+          "direction": "从 GPT 头顶的光环切到另一局她单杀 DeepSeek 的那一刻。"
+        },
+        {
+          "from": "02:39",
+          "to": "02:42",
+          "who": "DeepSeek",
+          "tone": "先笑一声，像在聊自己喜欢的选手",
+          "line": "我还是很喜欢她啊。",
+          "direction": "回到 DeepSeek 的侧脸。她笑着说完前半句，转入另一局的中路团战。"
+        }
+      ]
+    },
+    {
+      "time": "02:42 - 02:59",
+      "en": "DEEPSEEK",
+      "name": "尤其是，赢她的时候。",
+      "cues": [
+        {
+          "from": "02:42",
+          "to": "02:49",
+          "who": "现场解说",
+          "tone": "最后一句喊完收声",
+          "line": "Grok！Claude！DeepSeek 还在追！",
+          "beat": "她盯上了 GPT！三杀！",
+          "english": "Grok! Claude! DeepSeek’s still going! She’s on GPT! Triple kill!",
+          "direction": "新一局中，DeepSeek 在 5.45 秒内相继击杀 Grok、Claude、GPT。导播跟着她推进，最后一条击杀记录留在右上角。"
+        },
+        {
+          "from": "02:49",
+          "to": "02:52",
+          "who": "DeepSeek",
+          "tone": "等欢呼落下，再笑着补完那句话",
+          "line": "尤其是……",
+          "beat": "赢她的时候。",
+          "direction": "三杀留在实战画面里。镜头回到戴着耳机的 DeepSeek，屏幕的光从眼前掠过。她说完后，画面渐黑。"
+        },
+        {
+          "from": "02:52",
+          "to": "02:59",
+          "who": "片尾",
+          "tone": "先留一秒黑场",
+          "line": "AML VS CNL",
+          "beat": "下一战，敬请期待。",
+          "direction": "原画回到两队对峙。最后切入项目名 AI MOBA ARENA，尾音随画面淡出。"
+        }
+      ]
+    }
+  ],
+  "refs": [
+    [
+      "ChatGPT 发布 · OpenAI",
+      "https://openai.com/index/chatgpt/"
+    ],
+    [
+      "美国区免费榜 · 路透社",
+      "https://theprint.in/world/chinese-ai-startup-deepseek-overtakes-chatgpt-on-apple-app-store/2464807/"
+    ],
+    [
+      "配乐选段 · 2026 World Championship Theme",
+      "https://music.apple.com/us/album/2026-world-championship-theme-single/6817972543"
+    ],
+    [
+      "人群欢呼 · FoolBoyMedia",
+      "https://slapalert.com/sounds/crowd-cheer"
+    ],
+    [
+      "看台与掌声 · Amada44、eguobyte",
+      "https://johnmorrisdotca.github.io/kyogijo-stadiums/docs/sound-credits.html"
+    ],
+    [
+      "角色与解说 · Fish Audio",
+      "https://fish.audio/zh-CN/voice-library/"
+    ]
+  ]
+}

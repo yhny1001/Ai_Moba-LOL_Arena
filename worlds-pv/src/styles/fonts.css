@@ -1,0 +1,34 @@
+/* WorldsFrame registers the three local faces with staticFile() before paint. */
+.worlds-frame {
+  --display: 'Anton', Impact, sans-serif;
+  --latin: 'Rajdhani', Arial, sans-serif;
+  --han: 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --klein: #001aff;
+  --cyan: #00e5ff;
+  --ink: #06080f;
+  color: #fff;
+  background: #020824;
+  font: 600 24px/1 var(--latin), var(--han);
+  overflow: hidden;
+  isolation: isolate;
+  -webkit-font-smoothing: antialiased;
+}
+.worlds-frame, .worlds-frame * {
+  box-sizing: border-box;
+  border-radius: 0;
+}
+.worlds-frame svg, .worlds-frame img { display: block; }
+.worlds-frame .display {
+  font-family: var(--display);
+  font-weight: 400;
+  line-height: 1;
+  white-space: nowrap;
+}
+.worlds-frame .han {
+  font-family: var(--han);
+  font-weight: 900;
+}
+.worlds-frame .trim {
+  font: 600 17px/.94 var(--latin);
+  letter-spacing: .2px;
+}

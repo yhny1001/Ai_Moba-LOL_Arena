@@ -1,0 +1,736 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { InstancedMesh, Matrix4, Vector3 } from 'three';
+import {
+  encodeReplayChunk,
+  RIFT_MAP_SPEC as map,
+  SkillPrimitiveSpecSchema,
+  type ReplayEvent,
+  type ReplayFrameChange,
+  type ReplayFrameState,
+  type SeatId,
+  type SkillPrimitiveSpecV2,
+  type Vec2,
+} from '@arena/protocol';
+import { bySeat, CATALOG, resolveChampion } from '../src/data/catalog.js';
+import type { ChampionProfile } from '../src/data/champion-profile.js';
+import { createDemoReplay, type Entity } from '../src/data/demo-replay.js';
+import { ReplayIndex } from '../src/services/replayIndex.js';
+import { CombatCues } from '../src/stage/combatCues.js';
+import { TacticalCommsFx } from '../src/stage/effects.js';
+import { walkingSurfaceAt, world } from '../src/stage/island.js';
+import { StagePresentation } from '../src/stage/stagePresentation.js';
+import { frameEngagement, PoseTimeline } from '../src/stage/timeline.js';
+
+const demo = createDemoReplay();
+const center = map.center;
+const target = { x: center.x + 520, y: center.y - 180 };
+const heroEntity = (seat: SeatId): Entity => ({ kind: 'hero', id: seat, seatId: seat });
+const stateAt = (at: Vec2 = center, patch: Partial<ReplayFrameState> = {}): ReplayFrameState => ({
+  ...at,
+  hp: 1200,
+  mana: 200,
+  shield: 0,
+  headingDeg: 90,
+  pose: 'idle',
+  ...patch,
+});
+const spawnAll = (states: ReplayFrameState[]): ReplayFrameChange[] =>
+  states.map((state, entity) => ({ kind: 'spawn', entity, state }));
+
+const baseGeometry = {
+  range: 700,
+  radius: 360,
+  width: 90,
+  angleDeg: 0,
+  projectileSpeed: 0,
+  castDelayTicks: 2,
+  blockedByMinions: false,
+  canPierceTerrain: false,
+} as const;
+
+const physDmg = {
+  type: 'physical' as const,
+  base: 110,
+  perRank: 30,
+  attackDamageBps: 8500,
+  abilityPowerBps: 0,
+};
+const magicDmg = {
+  type: 'magic' as const,
+  base: 120,
+  perRank: 35,
+  attackDamageBps: 0,
+  abilityPowerBps: 8000,
+};
+const trueDmg = {
+  type: 'true' as const,
+  base: 90,
+  perRank: 25,
+  attackDamageBps: 5000,
+  abilityPowerBps: 0,
+};
+
+const p20ToP30Fixtures: readonly SkillPrimitiveSpecV2[] = [
+  SkillPrimitiveSpecSchema.parse({
+    ...baseGeometry,
+    id: 'P20',
+    kind: 'UNSTOPPABLE_CHARGE_KNOCKUP',
+    range: 900,
+    radius: 340,
+    dashTicks: 8,
+    knockupTicks: 20,
+    damage: magicDmg,
+  }),
+  SkillPrimitiveSpecSchema.parse({
+    ...baseGeometry,
+    id: 'P21',
+    kind: 'PULL_TO_CENTER',
+    center: 'point',
+    radius: 420,
+    pullTicks: 6,
+    knockupTicks: 12,
+    damage: magicDmg,
+  }),
+  SkillPrimitiveSpecSchema.parse({
+    ...baseGeometry,
+    id: 'P22',
+    kind: 'STACK_MARK_PROC',
+    markId: 'silver_bolts',
+    maxStacks: 3,
+    durationTicks: 70,
+    trigger: 'max_stacks',
+    effect: { kind: 'damage', damage: trueDmg },
+  }),
+  SkillPrimitiveSpecSchema.parse({
+    ...baseGeometry,
+    id: 'P23',
+    kind: 'RECAST_FOLLOWUP',
+    trigger: 'hit',
+    windowTicks: 60,
+    followup: { kind: 'dash_to_mark', dashTicks: 6, damage: physDmg },
+  }),
+  SkillPrimitiveSpecSchema.parse({
+    ...baseGeometry,
+    id: 'P24',
+    kind: 'MULTI_STAGE_CYCLE',
+    resetTicks: 80,
+    stages: [
+      {
+        anim: 'combo_slash_1',
+        geometry: { shape: 'line', range: 620, width: 180 },
+        damage: physDmg,
+        sweetSpot: { geometry: { shape: 'ring', radius: 620, innerRadius: 460 }, damageMultiplierBps: 16000, knockupTicks: 5 },
+      },
+      {
+        anim: 'combo_slash_2',
+        geometry: { shape: 'cone', range: 520, angleDeg: 95 },
+        damage: physDmg,
+      },
+      {
+        anim: 'combo_slash_3_flip',
+        geometry: { shape: 'circle', radius: 320, forwardOffset: 200 },
+        damage: physDmg,
+        knockupTicks: 10,
+      },
+    ],
+  }),
+  SkillPrimitiveSpecSchema.parse({
+    ...baseGeometry,
+    id: 'P25',
+    kind: 'KNOCKBACK_WALL_SLAM',
+    knockbackDistance: 480,
+    knockbackTicks: 6,
+    wallSlamStunTicks: 24,
+    damage: physDmg,
+  }),
+  SkillPrimitiveSpecSchema.parse({
+    ...baseGeometry,
+    id: 'P26',
+    kind: 'AIRBORNE_BLINK_SUSPEND',
+    range: 1200,
+    suspendTicks: 20,
+    damage: physDmg,
+  }),
+  SkillPrimitiveSpecSchema.parse({
+    ...baseGeometry,
+    id: 'P27',
+    kind: 'COMPANION_SPAWN_CONTROL',
+    companionKind: 'orb',
+    command: { kind: 'move', speedPerTick: 70 },
+  }),
+  SkillPrimitiveSpecSchema.parse({
+    ...baseGeometry,
+    id: 'P28',
+    kind: 'TRANSFORM_BUFF_STATE',
+    formId: 'world_ender',
+    durationTicks: 180,
+    attackDamageBonusBps: 2000,
+  }),
+  SkillPrimitiveSpecSchema.parse({
+    ...baseGeometry,
+    id: 'P29',
+    kind: 'AA_RESET_EMPOWER',
+    attacks: 1,
+    durationTicks: 80,
+    onHitDamage: physDmg,
+  }),
+  SkillPrimitiveSpecSchema.parse({
+    ...baseGeometry,
+    id: 'P30',
+    kind: 'DELAYED_MARK_POP',
+    markId: 'death_mark',
+    durationTicks: 60,
+    recordedDamageBps: 2500,
+    damage: physDmg,
+  }),
+];
+
+const fxPools: TacticalCommsFx[] = [];
+const createFx = () => {
+  const fx = new TacticalCommsFx();
+  fxPools.push(fx);
+  return fx;
+};
+afterEach(() => {
+  for (const fx of fxPools.splice(0)) fx.dispose();
+});
+
+const getMesh = (fx: TacticalCommsFx, name: string) =>
+  fx.root.getObjectByName(name) as InstancedMesh;
+const totalInstances = (fx: TacticalCommsFx) =>
+  fx.root.children.reduce((sum, child) => sum + (child instanceof InstancedMesh ? child.count : 0), 0);
+
+describe('P20-P30 primitive 3D VFX coverage', () => {
+  it('renders non-zero unmistakable 3D geometry for every primitive P20 through P30 and clears on rewind', () => {
+    expect(p20ToP30Fixtures.map((p) => p.id)).toEqual([
+      'P20', 'P21', 'P22', 'P23', 'P24', 'P25', 'P26', 'P27', 'P28', 'P29', 'P30',
+    ]);
+    const fx = createFx();
+    const baseHero: ChampionProfile = { ...CATALOG[0]!, slug: 'generic_fighter', vfxOverride: undefined } as ChampionProfile;
+
+    for (const prim of p20ToP30Fixtures) {
+      const lineup = bySeat(() => ({
+        ...baseHero,
+        kit: {
+          ...baseHero.kit,
+          Q: { ...baseHero.kit.Q, vfxOverride: undefined, primitives: [prim] },
+        },
+      }));
+      for (const aim of [target, center]) {
+        const idx = new ReplayIndex({
+          ...demo,
+          entities: [heroEntity('B1'), heroEntity('R1')],
+          events: [{ kind: 'cast', tick: 10, slot: 'Q', seatId: 'B1', position: center, targetPos: aim }],
+          frames: { ...demo.frames, chunks: [encodeReplayChunk(0, [spawnAll([stateAt(center), stateAt(target)])])] },
+        });
+        fx.update(idx, 18, idx.frame(18), lineup, [], []);
+        const activeBatches = fx.root.children.filter(
+          (o): o is InstancedMesh => o instanceof InstancedMesh && o.count > 0,
+        );
+        expect(activeBatches.length, `${prim.id} active batches`).toBeGreaterThanOrEqual(2);
+        expect(totalInstances(fx), `${prim.id} total instances`).toBeGreaterThanOrEqual(6);
+
+        if (prim.id === 'P26') {
+          const expectedAirY = walkingSurfaceAt(aim) + 0.055 + 0.55;
+          const m = new Matrix4();
+          const arcMesh = getMesh(fx, 'arc');
+          expect(arcMesh.count).toBeGreaterThanOrEqual(2);
+          arcMesh.getMatrixAt(0, m);
+          expect(m.elements[13]).toBeCloseTo(expectedAirY, 2);
+        }
+
+        fx.update(idx, 2, idx.frame(2), lineup, [], []);
+        expect(totalInstances(fx), `${prim.id} rewind clear`).toBe(0);
+      }
+    }
+  });
+
+  it('differentiates P24 stages 0, 1 and 2 and fires P23 recast streak on followup cast', () => {
+    const fx = createFx();
+    const p24 = p20ToP30Fixtures.find((p) => p.id === 'P24')!;
+    const p23 = p20ToP30Fixtures.find((p) => p.id === 'P23')!;
+    const p01 = SkillPrimitiveSpecSchema.parse({
+      ...baseGeometry,
+      id: 'P01',
+      kind: 'LINEAR_BLOCKABLE_SHOT',
+      range: 900,
+      width: 90,
+      projectileSpeed: 95,
+      blockedByMinions: true,
+      damage: physDmg,
+    });
+    const comboHero: ChampionProfile = {
+      ...CATALOG[0]!,
+      slug: 'combo_blade',
+      kit: {
+        ...CATALOG[0]!.kit,
+        Q: { ...CATALOG[0]!.kit.Q, vfxOverride: undefined, primitives: [p24] },
+        E: { ...CATALOG[0]!.kit.E, vfxOverride: undefined, primitives: [p01, p23] },
+      },
+    };
+    const lineup = bySeat(() => comboHero);
+    const idx = new ReplayIndex({
+      ...demo,
+      entities: [heroEntity('B1'), heroEntity('R1')],
+      events: [
+        { kind: 'cast', tick: 10, slot: 'Q', seatId: 'B1', position: center, targetPos: target },
+        { kind: 'cast', tick: 40, slot: 'Q', seatId: 'B1', position: center, targetPos: target },
+        { kind: 'cast', tick: 70, slot: 'Q', seatId: 'B1', position: center, targetPos: target },
+        { kind: 'cast', tick: 110, slot: 'E', seatId: 'B1', position: center, targetPos: target },
+        { kind: 'cast', tick: 122, slot: 'E', seatId: 'B1', position: center, targetPos: target },
+      ],
+      frames: { ...demo.frames, chunks: [encodeReplayChunk(0, [spawnAll([stateAt(center), stateAt(target)])])] },
+    });
+
+    const stageSignatures = [14, 44, 74].map((t) => {
+      fx.update(idx, t, idx.frame(t), lineup, [], []);
+      return fx.root.children
+        .filter((o): o is InstancedMesh => o instanceof InstancedMesh && o.count > 0)
+        .map((m) => `${m.name}:${m.count}`)
+        .join(',');
+    });
+    expect(new Set(stageSignatures).size).toBe(3);
+
+    // Stage 1 (Q2) uses cone + slamArc; Stage 2 (Q3) emits shockwave + upward shards
+    fx.update(idx, 44, idx.frame(44), lineup, [], []);
+    expect(getMesh(fx, 'cone').count).toBeGreaterThan(0);
+    expect(getMesh(fx, 'slamArc').count).toBeGreaterThan(0);
+
+    fx.update(idx, 74, idx.frame(74), lineup, [], []);
+    expect(getMesh(fx, 'shockwave').count).toBeGreaterThan(0);
+    expect(getMesh(fx, 'disc').count).toBeGreaterThan(0);
+
+    // E1 (t=112) does not draw P23's parallel shaft streaks; E2 recast (t=124, after E1 expires at 138 -> test isolated recast at 140)
+    fx.update(idx, 112, idx.frame(112), lineup, [], []);
+    expect(getMesh(fx, 'shaft').count).toBe(0);
+    fx.update(idx, 140, idx.frame(140), lineup, [], []);
+    expect(getMesh(fx, 'shaft').count).toBe(2);
+    expect(getMesh(fx, 'shockwave').count).toBeGreaterThan(0);
+  });
+
+  it('detonates Lux E1 -> E2 (P23 detonate without targetPos) at the E1 placed zone anchor rather than caster heading', () => {
+    const fx = createFx();
+    const lux = resolveChampion('lux', [])!;
+    const zonePos = { x: center.x + 620, y: center.y - 310 };
+    const movedCaster = { x: center.x - 240, y: center.y + 120 };
+    const lineup = bySeat((seat) => (seat === 'B5' ? lux : CATALOG[0]!));
+    const frames: ReplayFrameChange[][] = Array.from({ length: 50 }, () => []);
+    frames[0] = spawnAll([stateAt(center), stateAt(zonePos)]);
+    frames[38] = [{ kind: 'update', entity: 0, state: { ...movedCaster, headingDeg: 270 } }];
+    const idx = new ReplayIndex({
+      ...demo,
+      entities: [heroEntity('B5'), heroEntity('R1')],
+      events: [
+        { kind: 'cast', tick: 10, slot: 'E', seatId: 'B5', position: center, targetPos: zonePos },
+        // E2 detonate has no targetPos and Lux is now facing west (270 deg) at movedCaster
+        { kind: 'cast', tick: 40, slot: 'E', seatId: 'B5', position: movedCaster },
+      ],
+      frames: { ...demo.frames, chunks: [encodeReplayChunk(0, frames)] },
+    });
+
+    // At t=44, E1 (tick 10, age 34 > 26) has expired; only E2 detonate is active
+    fx.update(idx, 44, idx.frame(44), lineup, [], []);
+    expect(getMesh(fx, 'shockwave').count).toBeGreaterThan(0);
+    const m = new Matrix4();
+    getMesh(fx, 'shockwave').getMatrixAt(0, m);
+    expect(m.elements[12]).toBeCloseTo(world(zonePos).x, 3);
+    expect(m.elements[14]).toBeCloseTo(world(zonePos).z, 3);
+  });
+
+  it('renders P22 ground stack rings under marked units and concentric proc bursts on mark_proc', () => {
+    const fx = createFx();
+    const vayne = resolveChampion('vayne', [])!;
+    const darius = resolveChampion('darius', [])!;
+    const lineup = bySeat((seat) => (seat === 'B4' ? vayne : seat === 'B1' ? darius : CATALOG[0]!));
+    const idx = new ReplayIndex({
+      ...demo,
+      entities: [heroEntity('B1'), heroEntity('B4'), heroEntity('R1')],
+      events: [
+        {
+          kind: 'hero_stats',
+          tick: 0,
+          position: target,
+          seatId: 'R1',
+          level: 9,
+          cs: 60,
+          gold: 1200,
+          experience: 800,
+          maxHp: 1400,
+          maxMana: 300,
+          respawnTicksRemaining: 0,
+          skills: {
+            Q: { rank: 3, cooldownTicks: 0 },
+            W: { rank: 2, cooldownTicks: 0 },
+            E: { rank: 1, cooldownTicks: 0 },
+            R: { rank: 1, cooldownTicks: 0 },
+          },
+          summonerCooldownTicks: [0, 0],
+          inventory: [null, null, null, null, null, null],
+          marks: {
+            silver_bolts: { stacks: 2, maxStacks: 3, expiresTick: 40, sourceSeat: 'B4' },
+            hemorrhage: { stacks: 4, maxStacks: 5, expiresTick: 40, sourceSeat: 'B1' },
+          },
+        } as ReplayEvent,
+        {
+          kind: 'mark_proc',
+          tick: 45,
+          position: target,
+          markId: 'hemorrhage',
+          sourceSeat: 'B1',
+          targetId: 'R1',
+          stacks: 5,
+        },
+      ],
+      frames: {
+        ...demo.frames,
+        chunks: [encodeReplayChunk(0, [spawnAll([stateAt(center), stateAt(center), stateAt(target)])])],
+      },
+    });
+
+    fx.update(idx, 12, idx.frame(12), lineup, [], []);
+    expect(getMesh(fx, 'ring').count).toBeGreaterThanOrEqual(2);
+    expect(getMesh(fx, 'crystal').count).toBeGreaterThanOrEqual(2);
+    expect(getMesh(fx, 'arc').count).toBeGreaterThanOrEqual(3);
+
+    fx.update(idx, 47, idx.frame(47), lineup, [], []);
+    expect(getMesh(fx, 'shockwave').count).toBeGreaterThanOrEqual(2);
+    expect(getMesh(fx, 'ring').count).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe('AA & generic skillshot visual silhouettes', () => {
+  it('upgrades ranged bolt spine + arrival spark, dual-layer melee sweep, and travelling line skillshot spearhead', () => {
+    const fx = createFx();
+    const rangedHero = CATALOG.find((c) => c.baseStats.attackRange >= 500)!;
+    const meleeHero = CATALOG.find((c) => c.baseStats.attackRange < 300)!;
+    const lineupRanged = bySeat(() => rangedHero);
+    const lineupMelee = bySeat(() => meleeHero);
+    const baseFrames = [spawnAll([stateAt(center), stateAt(target)])];
+
+    const aaIndex = new ReplayIndex({
+      ...demo,
+      entities: [heroEntity('B1'), heroEntity('R1')],
+      events: [{ kind: 'cast', tick: 10, slot: 'AA', seatId: 'B1', position: center, targetId: 'R1' }],
+      frames: { ...demo.frames, chunks: [encodeReplayChunk(0, baseFrames)] },
+    });
+
+    // Ranged AA in flight & on arrival (f > 0.72)
+    fx.update(aaIndex, 12, aaIndex.frame(12), lineupRanged, [], []);
+    expect(getMesh(fx, 'aaBeam').count).toBe(2);
+    expect(getMesh(fx, 'aaSpark').count).toBe(1);
+    expect(getMesh(fx, 'rimRing').count).toBe(0);
+
+    fx.update(aaIndex, 15.6, aaIndex.frame(15.6), lineupRanged, [], []);
+    expect(getMesh(fx, 'shockwave').count).toBe(1);
+    expect(getMesh(fx, 'aaSpark').count).toBe(4);
+    expect(getMesh(fx, 'rimRing').count).toBe(0);
+
+    // Melee AA dual-layer sweep
+    fx.update(aaIndex, 12.5, aaIndex.frame(12.5), lineupMelee, [], []);
+    expect(getMesh(fx, 'aaArc').count).toBeGreaterThanOrEqual(3);
+    expect(getMesh(fx, 'aaSpark').count).toBe(1);
+    expect(getMesh(fx, 'rimRing').count).toBe(0);
+
+    // Travelling generic line skillshot entity
+    const missile: Entity = {
+      kind: 'skillshot',
+      id: 'generic-q',
+      owner: 'B1',
+      primitiveId: 'P01',
+      geometry: { shape: 'line', origin: center, direction: { x: 1, y: 0 }, width: 90, range: 900 },
+    };
+    const skillIdx = new ReplayIndex({
+      ...demo,
+      entities: [missile],
+      events: [],
+      frames: { ...demo.frames, chunks: [encodeReplayChunk(0, [[{ kind: 'spawn', entity: 0, state: stateAt(target) }]])] },
+    });
+    fx.update(skillIdx, 4, [stateAt(target)], lineupRanged, [], []);
+    expect(getMesh(fx, 'beam').count).toBe(1);
+    expect(getMesh(fx, 'aaBeam').count).toBe(1);
+    expect(getMesh(fx, 'factionRing').count).toBe(1);
+    expect(getMesh(fx, 'crystal').count).toBe(1);
+    const headMatrix = new Matrix4();
+    getMesh(fx, 'crystal').getMatrixAt(0, headMatrix);
+    const scaleY = new Vector3().setFromMatrixScale(headMatrix).y;
+    expect(scaleY).toBeGreaterThanOrEqual(0.13);
+    expect(scaleY).toBeLessThanOrEqual(0.175);
+    expect(headMatrix.elements[12]).toBeCloseTo(world(target).x, 3);
+  });
+
+  it('clamps blocked ranged AA beam at missile_blocked wall position and skips arrival impact ring on unhit target', () => {
+    const fx = createFx();
+    const rangedHero = CATALOG.find((c) => c.baseStats.attackRange >= 500)!;
+    const lineupRanged = bySeat(() => rangedHero);
+    const farTarget = { x: center.x + 600, y: center.y };
+    const wallPoint = { x: center.x + 240, y: center.y };
+    const aaBolt: Entity = {
+      kind: 'skillshot',
+      id: 'aa-bolt-1',
+      owner: 'B1',
+      primitiveId: 'P01',
+      geometry: { shape: 'line', origin: center, direction: { x: 1000, y: 0 }, width: 18, range: 650 },
+    };
+    const blockedIdx = new ReplayIndex({
+      ...demo,
+      entities: [heroEntity('B1'), heroEntity('R1'), aaBolt],
+      events: [
+        { kind: 'cast', tick: 10, slot: 'AA', seatId: 'B1', position: center, targetId: 'R1' },
+        { kind: 'missile_blocked', tick: 12, missileId: 'aa-bolt-1', blockerId: 'wind-wall', position: wallPoint },
+      ],
+      frames: { ...demo.frames, chunks: [encodeReplayChunk(0, [spawnAll([stateAt(center), stateAt(farTarget)])])] },
+    });
+
+    // At t=12.5, AA beam tip must be clamped at wallPoint (never passing world(wallPoint).x)
+    fx.update(blockedIdx, 12.5, blockedIdx.frame(12.5), lineupRanged, [], []);
+    expect(getMesh(fx, 'aaBeam').count).toBe(2);
+    const beamMat = new Matrix4();
+    getMesh(fx, 'aaBeam').getMatrixAt(0, beamMat);
+    const beamTip = new Vector3(0, 0.5, 0).applyMatrix4(beamMat);
+    expect(beamTip.x).toBeLessThanOrEqual(world(wallPoint).x + 1e-4);
+
+    // At t=15.8 (f > 0.72), the blocked AA must NOT spawn an arrival shockwave at farTarget!
+    // (Only the missile_blocked shatter at wallPoint has a shockwave.)
+    fx.update(blockedIdx, 15.8, blockedIdx.frame(15.8), lineupRanged, [], []);
+    const shockwaves = getMesh(fx, 'shockwave');
+    for (let i = 0; i < shockwaves.count; i++) {
+      shockwaves.getMatrixAt(i, beamMat);
+      expect(beamMat.elements[12]).toBeCloseTo(world(wallPoint).x, 3);
+      expect(beamMat.elements[12]).not.toBeCloseTo(world(farTarget).x, 2);
+    }
+  });
+});
+
+describe('PoseTimeline skill animation priority, hit recoil & skirmish framing', () => {
+  it('preserves an active Q/W/E/R animation when an AA occurs 2-4 ticks later and keeps R over Q', () => {
+    const darius = resolveChampion('darius', [])!;
+    const frames: ReplayFrameChange[][] = Array.from({ length: 50 }, () => []);
+    frames[0] = spawnAll([stateAt(center), stateAt(target)]);
+    frames[12] = [{ kind: 'update', entity: 1, state: { hp: 960 } }];
+
+    const idx = new ReplayIndex({
+      ...demo,
+      entities: [heroEntity('B1'), heroEntity('R1')],
+      events: [
+        { kind: 'cast', tick: 10, slot: 'Q', seatId: 'B1', position: center, targetPos: target },
+        { kind: 'cast', tick: 13, slot: 'AA', seatId: 'B1', position: center, targetId: 'R1' },
+        { kind: 'cast', tick: 30, slot: 'R', seatId: 'B1', position: center, targetId: 'R1' },
+        { kind: 'cast', tick: 33, slot: 'Q', seatId: 'B1', position: center, targetPos: target },
+        { kind: 'cast', tick: 34, slot: 'AA', seatId: 'B1', position: center, targetId: 'R1' },
+      ],
+      frames: { ...demo.frames, chunks: [encodeReplayChunk(0, frames)] },
+    });
+
+    const timeline = new PoseTimeline(idx);
+    // Darius Q castDelayTicks=15 -> life=22; at tick 14 (4 ticks after Q, 1 tick after AA), Q ('spin_360') must keep playing!
+    const duringQ = timeline.layered('B1', darius, 14, 1 / 60, idx.frame(14)[0]!, idx.frame(14), 0, undefined)!;
+    expect(duringQ.input.binding?.style).toBe(darius.kit.Q.anim!.style);
+    expect(duringQ.input.binding?.style).not.toBe('aa_slash_combo');
+
+    // Darius R ('leap_slam') at tick 30 must not be overwritten by Q at 33 or AA at 34 while active (< 0.88)
+    const duringR = timeline.layered('B1', darius, 35, 1 / 60, idx.frame(35)[0]!, idx.frame(35), 0, undefined)!;
+    expect(duringR.input.binding?.style).toBe(darius.kit.R.anim!.style);
+    expect(duringR.input.face).toBe('fierce');
+
+    // Victim R1 receives burst/skill hit at tick 12 (240 dmg) -> positive recoil decaying over 4.5 ticks
+    const victimHit = timeline.layered('R1', darius, 12.5, 1 / 60, idx.frame(12.5)[1]!, idx.frame(12.5), 0, undefined)!;
+    const victimLater = timeline.layered('R1', darius, 15, 1 / 60, idx.frame(15)[1]!, idx.frame(15), 0, undefined)!;
+    const victimSettled = timeline.layered('R1', darius, 17, 1 / 60, idx.frame(17)[1]!, idx.frame(17), 0, undefined)!;
+    expect(victimHit.recoil).toBeGreaterThan(0.6);
+    expect(victimLater.recoil).toBeGreaterThan(0);
+    expect(victimLater.recoil).toBeLessThan(victimHit.recoil);
+    expect(victimSettled.recoil).toBe(0);
+
+    // closer skirmish framing defaults
+    expect(frameEngagement(center, [{ ...center, id: 'B1', active: true }], 16 / 9).distance).toBeCloseTo(6.8);
+    const duel = frameEngagement(
+      center,
+      [
+        { ...center, id: 'B1', active: true },
+        { x: center.x + 600, y: center.y, id: 'R1', active: true },
+      ],
+      16 / 9,
+    );
+    expect(duel.distance).toBeCloseTo(6.8);
+  });
+});
+
+describe('CombatCues damageStyle classification & lane poke numbers', () => {
+  it('tags physical, magic, true and crit damageStyle accurately and surfaces Q/W/E pokes without minion spam', () => {
+    const zed = resolveChampion('zed', [])!;
+    const lux = resolveChampion('lux', [])!;
+    const vayne = resolveChampion('vayne', [])!;
+    const caitlyn = resolveChampion('caitlyn', [])!;
+    const lineup: Partial<Record<SeatId, ChampionProfile>> = {
+      B1: zed,
+      B2: lux,
+      B3: vayne,
+      B4: caitlyn,
+      R1: resolveChampion('malphite', [])!,
+    };
+
+    const frames: ReplayFrameChange[][] = Array.from({ length: 20 }, () => []);
+    frames[0] = spawnAll([
+      stateAt(center, { hp: 1500 }),
+      stateAt(center),
+      stateAt(center),
+      stateAt(center),
+      stateAt(target, { hp: 1500 }),
+    ]);
+    // tick 2: Zed Q small physical lane poke (65 dmg on 1500 maxHp = 4.3% < 8%, previously swallowed!)
+    frames[2] = [{ kind: 'update', entity: 4, state: { hp: 1435 } }];
+    // tick 5: Lux E magic hit (95 dmg)
+    frames[5] = [{ kind: 'update', entity: 4, state: { hp: 1340 } }];
+    // tick 8: Vayne silver_bolts 3-stack mark_proc true damage (130 dmg)
+    frames[8] = [{ kind: 'update', entity: 4, state: { hp: 1210 } }];
+    // tick 11: Caitlyn crit AA (165 dmg > 1.55x level-1 base AD)
+    frames[11] = [{ kind: 'update', entity: 4, state: { hp: 1045 } }];
+    // tick 13: Caitlyn ordinary AA trade (62 dmg < 1.55x base AD -> physical)
+    frames[13] = [{ kind: 'update', entity: 4, state: { hp: 983 } }];
+    // tick 15: tiny unattributed minion chip (9 dmg -> suppressed!)
+    frames[15] = [{ kind: 'update', entity: 4, state: { hp: 974 } }];
+
+    const header = {
+      ...demo.header,
+      roster: {
+        ...demo.header.roster,
+        B1: { ...demo.header.roster.B1, championId: 'zed' },
+        B2: { ...demo.header.roster.B2, championId: 'lux' },
+        B3: { ...demo.header.roster.B3, championId: 'vayne' },
+        B4: { ...demo.header.roster.B4, championId: 'caitlyn' },
+        R1: { ...demo.header.roster.R1, championId: 'malphite' },
+      },
+    };
+    const idx = new ReplayIndex({
+      ...demo,
+      header,
+      entities: [heroEntity('B1'), heroEntity('B2'), heroEntity('B3'), heroEntity('B4'), heroEntity('R1')],
+      events: [
+        { kind: 'cast', tick: 1, slot: 'Q', seatId: 'B1', position: center, targetPos: target },
+        { kind: 'cast', tick: 4, slot: 'E', seatId: 'B2', position: center, targetPos: target },
+        { kind: 'cast', tick: 7, slot: 'AA', seatId: 'B3', position: center, targetId: 'R1' },
+        {
+          kind: 'mark_proc',
+          tick: 8,
+          position: target,
+          markId: 'silver_bolts',
+          sourceSeat: 'B3',
+          targetId: 'R1',
+          stacks: 3,
+        },
+        { kind: 'cast', tick: 10, slot: 'AA', seatId: 'B4', position: center, targetId: 'R1' },
+        { kind: 'cast', tick: 13, slot: 'AA', seatId: 'B4', position: center, targetId: 'R1' },
+      ],
+      kills: [],
+      highlights: [],
+      frames: { ...demo.frames, chunks: [encodeReplayChunk(0, frames)] },
+    } as typeof demo);
+
+    const cues = new CombatCues(idx, bySeat(() => 1500), lineup);
+    const nums = cues.numbers(16, cues.recent(16)).filter((n) => n.kind === 'damage');
+    expect(nums.map((n) => [n.tick, n.amount, n.damageStyle])).toEqual([
+      [2, 65, 'physical'],
+      [5, 95, 'magic'],
+      [8, 130, 'true'],
+      [11, 165, 'crit'],
+      [13, 62, 'physical'],
+    ]);
+  });
+
+  it('classifies Ahri/Annie/Lucian ranged P01 AA bolts as physical, caps P29 attacks count, and forwards StagePresentation champions', () => {
+    const ahri = resolveChampion('ahri', [])!;
+    const annie = resolveChampion('annie', [])!;
+    const lucian = resolveChampion('lucian', [])!;
+    const fioraLike: ChampionProfile = {
+      ...resolveChampion('darius', [])!,
+      slug: 'fiora_test',
+      kit: {
+        ...resolveChampion('darius', [])!.kit,
+        E: {
+          ...resolveChampion('darius', [])!.kit.W,
+          primitives: [
+            SkillPrimitiveSpecSchema.parse({
+              ...baseGeometry,
+              id: 'P29',
+              kind: 'AA_RESET_EMPOWER',
+              attacks: 2,
+              durationTicks: 80,
+              guaranteedCrit: true,
+              onHitDamage: physDmg,
+            }),
+          ],
+        },
+      },
+    };
+    const lineup = bySeat((seat) =>
+      seat === 'B1' ? ahri : seat === 'B2' ? annie : seat === 'B3' ? lucian : seat === 'B4' ? fioraLike : resolveChampion('malphite', [])!,
+    );
+    const aaBolts: Entity[] = (['B1', 'B2', 'B3'] as const).map((owner, idx) => ({
+      kind: 'skillshot',
+      id: `aa-bolt-${idx}`,
+      owner,
+      primitiveId: 'P01',
+      geometry: { shape: 'line', origin: center, direction: { x: 1000, y: 0 }, width: 18, range: 600 },
+    }));
+    const frames: ReplayFrameChange[][] = Array.from({ length: 24 }, () => []);
+    frames[0] = spawnAll([
+      stateAt(center),
+      stateAt(center),
+      stateAt(center),
+      stateAt(center),
+      stateAt(target, { hp: 2000 }),
+    ]);
+    // ticks 2, 5, 8: Ahri, Annie, Lucian ordinary ranged AAs (60 dmg each) with missile_hit on P01 width-18 bolts
+    frames[2] = [{ kind: 'update', entity: 4, state: { hp: 1940 } }];
+    frames[5] = [{ kind: 'update', entity: 4, state: { hp: 1880 } }];
+    frames[8] = [{ kind: 'update', entity: 4, state: { hp: 1820 } }];
+    // ticks 12, 15, 18: 2-attack P29 empower -> 1st & 2nd AAs crit, 3rd unempowered AA (60 dmg) stays physical
+    frames[12] = [{ kind: 'update', entity: 4, state: { hp: 1750 } }];
+    frames[15] = [{ kind: 'update', entity: 4, state: { hp: 1680 } }];
+    frames[18] = [{ kind: 'update', entity: 4, state: { hp: 1620 } }];
+
+    const idx = new ReplayIndex({
+      ...demo,
+      entities: [
+        heroEntity('B1'),
+        heroEntity('B2'),
+        heroEntity('B3'),
+        heroEntity('B4'),
+        heroEntity('R1'),
+        ...aaBolts,
+      ],
+      events: [
+        { kind: 'cast', tick: 1, slot: 'AA', seatId: 'B1', position: center, targetId: 'R1' },
+        { kind: 'missile_hit', tick: 2, missileId: 'aa-bolt-0', targetId: 'R1', position: target },
+        { kind: 'cast', tick: 4, slot: 'AA', seatId: 'B2', position: center, targetId: 'R1' },
+        { kind: 'missile_hit', tick: 5, missileId: 'aa-bolt-1', targetId: 'R1', position: target },
+        { kind: 'cast', tick: 7, slot: 'AA', seatId: 'B3', position: center, targetId: 'R1' },
+        { kind: 'missile_hit', tick: 8, missileId: 'aa-bolt-2', targetId: 'R1', position: target },
+        { kind: 'cast', tick: 10, slot: 'E', seatId: 'B4', position: center },
+        { kind: 'cast', tick: 11, slot: 'AA', seatId: 'B4', position: center, targetId: 'R1' },
+        { kind: 'cast', tick: 14, slot: 'AA', seatId: 'B4', position: center, targetId: 'R1' },
+        { kind: 'cast', tick: 17, slot: 'AA', seatId: 'B4', position: center, targetId: 'R1' },
+      ],
+      kills: [],
+      highlights: [],
+      frames: { ...demo.frames, chunks: [encodeReplayChunk(0, frames)] },
+    } as typeof demo);
+
+    // StagePresentation passes match-specific lineup into CombatCues (even though roster header has demo slugs!)
+    const presentation = new StagePresentation(idx, lineup);
+    const stageNums = presentation.cues.numbers(19, presentation.cues.recent(19)).filter((n) => n.kind === 'damage');
+    expect(stageNums.map((n) => [n.tick, n.damageStyle])).toEqual([
+      [5, 'physical'],
+      [8, 'physical'],
+      [12, 'crit'],
+      [15, 'crit'],
+      [18, 'physical'],
+    ]);
+    // Also sample earlier window for tick 2 (within 15-tick recent window)
+    const earlyNums = presentation.cues.numbers(6, presentation.cues.recent(6)).filter((n) => n.kind === 'damage');
+    expect(earlyNums.map((n) => [n.tick, n.damageStyle])).toEqual([
+      [2, 'physical'],
+      [5, 'physical'],
+    ]);
+  });
+});

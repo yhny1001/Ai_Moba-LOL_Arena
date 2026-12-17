@@ -1,0 +1,1528 @@
+<!doctype html>
+<html lang="zh-Hans">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#050816" />
+    <title>AML VS CNL | AI MOBA ARENA</title>
+    <style>
+      @font-face {
+        font-family: Anton;
+        src: url('[[anton]]');
+        font-display: swap;
+      }
+      @font-face {
+        font-family: Raj;
+        src: url('[[rajdhani]]');
+        font-weight: bold;
+        font-display: swap;
+      }
+      :root {
+        color-scheme: dark;
+        --ink: #060913;
+        --panel: #0a1020;
+        --muted: #96a6c2;
+        --line: #243149;
+        --gold: #ffda87;
+        --red: #ff8497;
+        --ice: #7fd4ff;
+        --fs: 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        background:
+          radial-gradient(ellipse at 12% 15%, #28102188, transparent 45%),
+          radial-gradient(ellipse at 86% 14%, #0c2249a3, transparent 45%), var(--ink);
+        min-height: 100vh;
+        color: #f8fbff;
+        font: 14px/1.4 var(--fs);
+        margin: 0;
+      }
+      body,
+      button,
+      a {
+        -webkit-tap-highlight-color: transparent;
+      }
+      button,
+      a,
+      input {
+        touch-action: manipulation;
+      }
+      button,
+      a {
+        font: inherit;
+        border: 0;
+        color: inherit;
+        background: none;
+        cursor: pointer;
+        transition:
+          color 0.15s,
+          background 0.15s;
+      }
+      button {
+        padding: 0;
+      }
+      button:focus-visible,
+      a:focus-visible,
+      input:focus-visible {
+        outline: 2px solid var(--gold);
+        outline-offset: 3px;
+      }
+      a {
+        text-decoration: none;
+      }
+      button:hover,
+      a:hover {
+        color: var(--gold);
+      }
+      [hidden] {
+        display: none !important;
+      }
+      svg {
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.7;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        width: 20px;
+        height: 20px;
+        flex-shrink: 0;
+      }
+      .wrap {
+        width: min(94%, 1740px, calc((100vh - 232px) * 1.777 + 430px));
+        min-width: min(94%, 1175px);
+        margin: auto;
+      }
+      .topline {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        height: 78px;
+        gap: 20px;
+      }
+      .logo,
+      .actions,
+      .standard,
+      .bar,
+      .tabs,
+      .clubs,
+      .teams,
+      .team,
+      .club,
+      .control,
+      .stamp,
+      .blend,
+      .chapter,
+      .pin,
+      .key,
+      .event,
+      .actions a,
+      .bottom,
+      .hint {
+        display: flex;
+        align-items: center;
+      }
+      .logo {
+        gap: 14px;
+      }
+      .logo strong {
+        font: 23px Anton;
+        letter-spacing: 1.5px;
+      }
+      .logo i {
+        height: 25px;
+        width: 1px;
+        background: #485169;
+        transform: skew(-13deg);
+        margin: 0 4px;
+      }
+      .logo span {
+        letter-spacing: 1.9px;
+        font-size: 14px;
+        color: #c2cada;
+        font-weight: 600;
+      }
+      .logo svg {
+        width: 36px;
+        height: 36px;
+        color: var(--gold);
+        stroke-width: 1.5;
+      }
+      .actions {
+        gap: 25px;
+        font-size: 13px;
+        color: #bdcce1;
+      }
+      .actions a {
+        gap: 7px;
+      }
+      .actions svg {
+        width: 17px;
+      }
+      .standard {
+        gap: 7px;
+        letter-spacing: 1.5px;
+        font: 700 14px Raj;
+        color: var(--muted);
+      }
+      .standard b {
+        font-size: 15px;
+        color: #d7e3f4;
+      }
+      .screen {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) clamp(342px, 27vw, 430px);
+        gap: 20px;
+        align-items: stretch;
+      }
+      #cinema {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        background: #030509;
+        border: 1px solid var(--line);
+        align-self: start;
+        border-radius: 5px;
+        overflow: hidden;
+        box-shadow: 0 17px 42px #0004;
+        position: relative;
+        isolation: isolate;
+      }
+      #cinema:fullscreen {
+        border: 0;
+        border-radius: 0;
+        width: 100vw;
+        height: 100vh;
+        background: black;
+      }
+      #cinema:fullscreen .surface {
+        max-height: calc(100vh - 66px);
+        flex: 1;
+        display: grid;
+        place-items: center;
+      }
+      #cinema:fullscreen video {
+        position: absolute;
+        object-fit: contain;
+      }
+      .surface {
+        width: 100%;
+        aspect-ratio: 16/9;
+        background: #000;
+        position: relative;
+        cursor: pointer;
+      }
+      video {
+        width: 100%;
+        height: 100%;
+        display: block;
+        object-fit: contain;
+        background: black;
+      }
+      #big {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        width: 100%;
+        background: #0000;
+        transition: background 0.23s;
+      }
+      #big span {
+        display: grid;
+        place-items: center;
+        width: clamp(56px, 5.15vw, 82px);
+        aspect-ratio: 1;
+        background: #040817a6;
+        color: white;
+        border: 1px solid #fff9;
+        border-radius: 100%;
+        box-shadow: 0 0 45px #02031266;
+        backdrop-filter: blur(10px);
+        transform: scale(1);
+        transition: transform 0.23s;
+      }
+      #big span svg {
+        width: 43%;
+        height: 43%;
+        margin-left: 5%;
+        fill: currentColor;
+        stroke: none;
+      }
+      #big:hover span {
+        transform: scale(1.09);
+        color: var(--gold);
+        border-color: var(--gold);
+      }
+      #big:hover {
+        background: #0001;
+      }
+      #failure {
+        position: absolute;
+        inset: 20% 5% auto;
+        text-align: center;
+        background: #10192df1;
+        padding: 24px;
+        border: 1px solid #394666;
+        z-index: 3;
+      }
+      .controls {
+        background: linear-gradient(0deg, #080d18, #090f1e);
+        width: 100%;
+      }
+      .track {
+        height: 18px;
+        width: 100%;
+        display: flex;
+        position: relative;
+        align-items: center;
+        cursor: pointer;
+      }
+      input[type='range'] {
+        appearance: none;
+        -webkit-appearance: none;
+        background: transparent;
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        cursor: pointer;
+        z-index: 3;
+        outline-offset: -2px;
+      }
+      input[type='range']::-webkit-slider-thumb {
+        appearance: none;
+        width: 11px;
+        height: 11px;
+        border-radius: 50%;
+        border: 1px solid #ffe7ac;
+        background: var(--gold);
+        box-shadow: 0 0 8px #ffbe5d66;
+      }
+      input[type='range']::-moz-range-thumb {
+        width: 11px;
+        height: 11px;
+        border: 0;
+        border-radius: 50%;
+        background: var(--gold);
+      }
+      .rail {
+        position: absolute;
+        inset: 7px 0;
+        height: 4px;
+        background: #2b3952;
+      }
+      #played {
+        position: absolute;
+        inset: 0 auto 0 0;
+        background: var(--gold);
+        width: 0;
+      }
+      .tick {
+        position: absolute;
+        inset-block: -2px;
+        width: 2px;
+        background: #030616;
+      }
+      .point {
+        position: absolute;
+        inset-block: -1px;
+        width: 3px;
+        background: var(--team);
+        opacity: 0;
+        transition: opacity 0.2s;
+      }
+      .rail.live .point {
+        opacity: 1;
+      }
+      #range {
+        position: absolute;
+        inset-block: -3px;
+        border: 1px solid var(--gold);
+        background: #ffbf5547;
+        z-index: 2;
+      }
+      #tip {
+        position: absolute;
+        top: -38px;
+        font: 700 15px Raj;
+        text-align: center;
+        white-space: nowrap;
+        background: #050b1ef1;
+        padding: 5px 9px;
+        transform: translateX(-50%);
+        border-radius: 3px;
+        pointer-events: none;
+      }
+      .bar {
+        height: 48px;
+        padding: 0 13px 6px;
+        gap: 10px;
+      }
+      .control {
+        justify-content: center;
+        color: #d8e3f8;
+        height: 36px;
+        min-width: 36px;
+        border-radius: 3px;
+        padding: 0 6px;
+        gap: 6px;
+        font-size: 13px;
+        white-space: nowrap;
+      }
+      .control:hover {
+        background: #20304b6b;
+        color: white;
+      }
+      .control[aria-pressed='true'] {
+        background: #dba44119;
+        color: var(--gold);
+      }
+      #toggle svg {
+        fill: currentColor;
+        stroke: none;
+        width: 24px;
+        height: 24px;
+      }
+      #volume {
+        width: 58px;
+        position: relative;
+        height: 14px;
+        background: linear-gradient(#8392ac, #8392ac) center/100% 3px no-repeat;
+      }
+      #volume::-webkit-slider-thumb {
+        width: 9px;
+        height: 9px;
+        background: #fff;
+        border-color: #fff;
+      }
+      .stamp {
+        font: 700 16px Raj;
+        color: #a1b1cc;
+        font-variant-numeric: tabular-nums;
+        gap: 5px;
+        user-select: none;
+      }
+      #now {
+        color: white;
+        min-width: 37px;
+        text-align: right;
+      }
+      .space {
+        flex: 1;
+      }
+      #speed {
+        font: 700 16px Raj;
+        min-width: 46px;
+      }
+      #loop svg {
+        width: 17px;
+      }
+      #loop {
+        padding-inline: 9px;
+      }
+      #side {
+        min-width: 0;
+        border: 1px solid var(--line);
+        border-radius: 5px;
+        background: linear-gradient(165deg, #101a2e, #080f1e 73%);
+        display: flex;
+        flex-direction: column;
+      }
+      .tabs {
+        height: 53px;
+        border-bottom: 1px solid var(--line);
+      }
+      .tabs button {
+        height: 100%;
+        width: 50%;
+        font-weight: 600;
+        font-size: 15px;
+        position: relative;
+        color: #91a1c0;
+      }
+      .tabs button[aria-pressed='true'] {
+        color: white;
+        background: linear-gradient(transparent, #283a582a);
+      }
+      .tabs button[aria-pressed='true']:after {
+        content: '';
+        background: var(--gold);
+        position: absolute;
+        left: 22%;
+        right: 22%;
+        height: 2px;
+        bottom: -1px;
+      }
+      .tabs small {
+        margin-left: 7px;
+        font: 700 14px Raj;
+        color: #8c9dbb;
+      }
+      .tabs button[aria-pressed='true'] small {
+        color: var(--gold);
+      }
+      #matchups {
+        padding: 0 14px 12px;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+      }
+      .clubs {
+        height: 48px;
+        justify-content: space-between;
+        padding-inline: 4px;
+      }
+      .club {
+        font: 20px Anton;
+        letter-spacing: 0.9px;
+        color: var(--red);
+      }
+      .club:last-child {
+        color: var(--ice);
+      }
+      .clubs i {
+        font: 700 15px Raj;
+        color: var(--gold);
+      }
+      #ten {
+        display: grid;
+        grid-template-rows: repeat(5, minmax(60px, 1fr));
+        flex: 1;
+        gap: 8px;
+      }
+      .teams {
+        width: 100%;
+        gap: 1px;
+        display: grid;
+        grid-template-columns: 1fr 43px 1fr;
+      }
+      .teams > span {
+        font-size: 12px;
+        letter-spacing: 1px;
+        white-space: nowrap;
+        color: #a7b7d5;
+        text-align: center;
+      }
+      .team {
+        height: 100%;
+        gap: 8px;
+        position: relative;
+        min-width: 0;
+        isolation: isolate;
+        background: linear-gradient(110deg, #321929, #1b1828);
+        box-shadow: inset 0 0 0 1px #ff85931a;
+        text-align: left;
+        overflow: hidden;
+        border-radius: 2px;
+      }
+      .team img {
+        position: absolute;
+        width: 54%;
+        height: 100%;
+        left: 0;
+        object-fit: cover;
+        mask-image: linear-gradient(90deg, #000 50%, transparent);
+        z-index: -1;
+        transition: transform 0.3s;
+      }
+      .team span {
+        position: relative;
+        margin-left: auto;
+        padding: 0 8px 0 1px;
+        display: flex;
+        align-items: end;
+        flex-direction: column;
+        text-shadow: 0 1px 6px #040610;
+      }
+      .team strong {
+        font: bold clamp(15px, 1.27vw, 22px)/1.15 Raj;
+      }
+      .team time {
+        font: bold 13px/1.3 Raj;
+        color: #ffacb5;
+      }
+      .team:last-child {
+        background: linear-gradient(70deg, #101f38, #133464);
+        box-shadow: inset 0 0 0 1px #9ddaff17;
+      }
+      .team:last-child span {
+        margin-left: 0;
+        align-items: start;
+        padding: 0 0 0 8px;
+      }
+      .team:last-child time {
+        color: #96cfff;
+      }
+      .team:last-child img {
+        left: auto;
+        right: 0;
+        mask-image: linear-gradient(270deg, #000 48%, transparent);
+      }
+      .team:hover img {
+        transform: scale(1.12);
+      }
+      .team.active,
+      .event.active {
+        box-shadow: inset 0 0 0 1px var(--gold);
+        color: var(--gold);
+      }
+      .team.active time {
+        color: var(--gold);
+      }
+      #battles {
+        display: grid;
+        flex: 1;
+        grid-template-rows: repeat(17, minmax(28px, 1fr));
+        overflow-y: auto;
+        min-height: 0;
+        scrollbar-width: thin;
+        scrollbar-color: #485870 transparent;
+        padding: 8px 14px 12px;
+      }
+      @media (min-width: 911px) {
+        #battles {
+          contain: size;
+          flex: 1 1 0px;
+        }
+      }
+      .event {
+        min-width: 0;
+        gap: 10px;
+        border-bottom: 1px solid #ffffff0d;
+        padding: 1px 9px;
+        text-align: left;
+      }
+      .event:hover {
+        background: #14223b;
+      }
+      .event strong {
+        font: 700 17px Raj;
+        color: var(--red);
+        width: 27%;
+        min-width: 65px;
+      }
+      .event.cn strong {
+        color: var(--ice);
+      }
+      .event span {
+        font-size: 13px;
+        flex: 1;
+      }
+      .event time {
+        font: 700 14px Raj;
+        color: var(--muted);
+      }
+      .event.active {
+        background: #382c172f;
+      }
+      .blend {
+        border-top: 1px solid var(--line);
+        justify-content: space-between;
+        gap: 10px;
+        padding: 0 15px;
+        height: 56px;
+      }
+      .blend span {
+        display: flex;
+        gap: 7px;
+        align-items: center;
+        font-size: 13px;
+        font-weight: 500;
+        color: #aebad1;
+      }
+      .blend span svg {
+        width: 17px;
+      }
+      .blend > div {
+        display: flex;
+        gap: 1px;
+        border-radius: 4px;
+        padding: 3px;
+        background: #010710bd;
+      }
+      .blend button {
+        padding: 6px 11px;
+        border-radius: 3px;
+        color: #a6b8d5;
+        font-size: 12px;
+      }
+      .blend button[aria-pressed='true'] {
+        background: #223550;
+        color: white;
+        box-shadow: 0 0 5px #011;
+      }
+      .blend button:hover {
+        color: var(--gold);
+      }
+      .bottom {
+        justify-content: space-between;
+        padding: 21px 0 14px;
+      }
+      #part {
+        font-size: 15px;
+        color: #eff5ff;
+        line-height: 1.4;
+        font-weight: 600;
+      }
+      #part b {
+        font: 700 16px Raj;
+        color: var(--gold);
+        margin-right: 14px;
+      }
+      .hint {
+        font-size: 12px;
+        color: #92a0bd;
+        gap: 14px;
+      }
+      .key {
+        gap: 6px;
+      }
+      kbd {
+        font:
+          12px Raj,
+          var(--fs);
+        border: 1px solid #324157;
+        border-radius: 3px;
+        padding: 1px 5px;
+        color: #b2c3db;
+      }
+      #chapters {
+        display: grid;
+        grid-template-columns: repeat(6, 1fr);
+        gap: 13px;
+      }
+      .chapter {
+        height: clamp(74px, 9vh, 115px);
+        isolation: isolate;
+        position: relative;
+        overflow: hidden;
+        background: #0f1829;
+        border-radius: 3px;
+        justify-content: start;
+        text-align: left;
+        padding: 13px 17px;
+        align-items: end;
+        box-shadow: inset 0 0 0 1px var(--line);
+      }
+      .chapter img {
+        position: absolute;
+        right: 0;
+        top: 0;
+        width: 93%;
+        height: 100%;
+        object-fit: cover;
+        object-position: 63% 40%;
+        z-index: -2;
+        transition: transform 0.33s;
+      }
+      .chapter:after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background:
+          linear-gradient(90deg, #060c1be8 0%, #090d16a4 49%, #03071415 95%),
+          linear-gradient(0deg, #070b17a1, transparent);
+        z-index: -1;
+      }
+      .chapter span {
+        font: 600 clamp(14px, 1.04vw, 18px)/1.3 var(--fs);
+        text-shadow: 0 1px 5px #02071692;
+      }
+      .chapter time {
+        font: bold 15px Raj;
+        color: #c3ccdf;
+        display: block;
+        margin-bottom: 3px;
+      }
+      .chapter.active {
+        box-shadow: inset 0 -3px var(--gold);
+      }
+      .chapter.active time {
+        color: var(--gold);
+      }
+      .chapter:hover img {
+        transform: scale(1.08);
+      }
+      footer {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        color: var(--muted);
+        font-size: 12px;
+        padding: 18px 0 26px;
+      }
+      footer b {
+        font: 700 14px Raj;
+        letter-spacing: 1px;
+      }
+      @media (max-width: 1220px) {
+        .screen {
+          gap: 14px;
+          grid-template-columns: minmax(0, 1fr) 322px;
+        }
+        .bar {
+          gap: 4px;
+        }
+        .control {
+          font-size: 12px;
+        }
+        .teams {
+          grid-template-columns: 1fr 35px 1fr;
+        }
+        #ten {
+          gap: 6px;
+          grid-template-rows: repeat(5, minmax(50px, 1fr));
+        }
+        .tabs {
+          height: 45px;
+        }
+        .clubs {
+          height: 42px;
+        }
+        .blend {
+          height: 50px;
+        }
+        .logo strong {
+          font-size: 20px;
+        }
+        #matchups {
+          padding-inline: 10px;
+        }
+        .blend button {
+          padding-inline: 8px;
+        }
+        .event span {
+          font-size: 12px;
+        }
+      }
+      @media (max-width: 1040px) {
+        #volume {
+          display: none;
+        }
+        .topline {
+          height: 63px;
+        }
+        .actions {
+          gap: 14px;
+        }
+        .logo span,
+        .logo i {
+          display: none;
+        }
+        .screen {
+          grid-template-columns: minmax(0, 1fr) 304px;
+        }
+        .bar {
+          gap: 1px;
+        }
+        .team time {
+          font-size: 12px;
+        }
+        .team strong {
+          font-size: 15px;
+        }
+        #ten {
+          grid-template-rows: repeat(5, minmax(41px, 1fr));
+        }
+        .tabs {
+          height: 40px;
+        }
+        .clubs {
+          height: 36px;
+        }
+        .blend {
+          height: 43px;
+        }
+        .blend span svg {
+          display: none;
+        }
+        .blend {
+          padding: 0 9px;
+        }
+        .blend button {
+          font-size: 12px;
+        }
+        .event {
+          padding-inline: 4px;
+        }
+        .event strong {
+          min-width: 56px;
+          font-size: 15px;
+        }
+        .chapter {
+          padding: 12px;
+        }
+        .control {
+          padding: 0 5px;
+        }
+      }
+      @media (max-width: 910px) {
+        .screen {
+          display: contents;
+        }
+        .wrap {
+          width: 94%;
+          min-width: 0;
+          display: flex;
+          flex-direction: column;
+        }
+        .topline {
+          order: 0;
+        }
+        #cinema {
+          order: 1;
+          width: 100%;
+        }
+        .bottom {
+          order: 2;
+          padding: 15px 0 9px;
+        }
+        #chapters {
+          order: 3;
+          gap: 9px;
+          overflow-x: auto;
+          padding-bottom: 4px;
+          scrollbar-width: thin;
+          scrollbar-color: var(--line) transparent;
+          grid-template-columns: repeat(6, minmax(136px, 1fr));
+        }
+        #side {
+          order: 4;
+          margin-top: 11px;
+        }
+        footer {
+          order: 5;
+        }
+        .chapter {
+          height: 67px;
+        }
+        .hint {
+          display: none;
+        }
+        .controls .bar {
+          padding-inline: 8px;
+          gap: 8px;
+        }
+        .tabs {
+          height: 47px;
+        }
+        #matchups {
+          padding: 0 14px 12px;
+        }
+        .teams {
+          grid-template-columns: 1fr 49px 1fr;
+        }
+        #ten {
+          grid-template-rows: repeat(5, 66px);
+        }
+        .team strong {
+          font-size: 19px;
+        }
+        .team time {
+          font-size: 14px;
+        }
+        .team span {
+          padding-right: 14px;
+        }
+        .team:last-child span {
+          padding-left: 14px;
+        }
+        .team img {
+          width: 58%;
+        }
+        .clubs {
+          height: 44px;
+        }
+        .blend {
+          height: 54px;
+          padding: 0 16px;
+        }
+        .blend button {
+          padding-inline: 14px;
+        }
+        .blend span svg {
+          display: block;
+        }
+        .event {
+          min-height: 36px;
+        }
+        .event strong {
+          font-size: 17px;
+        }
+        .event span {
+          font-size: 13px;
+        }
+      }
+      @media (max-width: 600px) {
+        .standard,
+        .actions a:first-of-type,
+        .bottom .hint,
+        .hint,
+        .jumpback {
+          display: none;
+        }
+        .logo strong {
+          font-size: 17px;
+        }
+        .logo svg {
+          width: 28px;
+          height: 28px;
+        }
+        .logo {
+          gap: 8px;
+        }
+        .wrap {
+          width: 94%;
+        }
+        .surface {
+          border-radius: 0;
+        }
+        #cinema {
+          width: 100vw;
+          align-self: center;
+          border-width: 0 0 1px;
+          border-radius: 0;
+        }
+        .controls .bar {
+          gap: 2px;
+          padding: 0 8px 6px;
+          height: 40px;
+        }
+        .control {
+          height: 31px;
+          min-width: 30px;
+        }
+        .control svg {
+          width: 18px;
+          height: 18px;
+        }
+        #loop {
+          gap: 4px;
+          padding-inline: 5px;
+        }
+        .stamp {
+          font-size: 14px;
+          gap: 3px;
+        }
+        .stamp #now {
+          min-width: 32px;
+        }
+        #speed {
+          font-size: 15px;
+          min-width: 34px;
+        }
+        .team span {
+          padding-right: 7px;
+        }
+        .team:last-child span {
+          padding-left: 7px;
+        }
+        .team strong {
+          font-size: 17px;
+        }
+        .team time {
+          font-size: 13px;
+        }
+        #ten {
+          grid-template-rows: repeat(5, 59px);
+        }
+        .teams {
+          grid-template-columns: 1fr 39px 1fr;
+        }
+        .team img {
+          width: 58%;
+        }
+        .topline {
+          height: 56px;
+        }
+        #part {
+          font-size: 14px;
+        }
+        .chapter span {
+          font-size: 13px;
+        }
+        #chapters {
+          grid-template-columns: repeat(6, 138px);
+        }
+        .actions {
+          gap: 11px;
+        }
+        footer {
+          flex-wrap: wrap;
+          line-height: 1.6;
+        }
+        footer b {
+          display: none;
+        }
+        #matchups {
+          padding-inline: 9px;
+        }
+      }
+      @media (max-width: 365px) {
+        .actions svg {
+          display: none;
+        }
+        #loop span {
+          display: none;
+        }
+        .team strong {
+          font-size: 15px;
+        }
+        .blend span svg {
+          display: none;
+        }
+        .blend button {
+          padding-inline: 9px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * {
+          transition: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <svg xmlns="http://www.w3.org/2000/svg" style="display: none" aria-hidden="true">
+      <symbol id="play" viewBox="0 0 24 24"><path d="M6 3L21 12 6 21Z" /></symbol>
+      <symbol id="pause" viewBox="0 0 24 24"><path d="M5 4h5v16H5zm9 0h5v16h-5z" /></symbol>
+      <symbol id="expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5" /></symbol>
+      <symbol id="replay" viewBox="0 0 24 24">
+        <path d="M16 2l4 4-4 4M3 11V9a3 3 0 013-3h14M8 22l-4-4 4-4m13-1v2a3 3 0 01-3 3H4" />
+      </symbol>
+      <symbol id="audio" viewBox="0 0 24 24">
+        <path d="M3 9h4l5-5v16l-5-5H3zM16 8c2 2 2 6 0 8m3-11c4 4 4 10 0 14" />
+      </symbol>
+      <symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 9l6 6m0-6-6 6" /></symbol>
+      <symbol id="file" viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5zM14 3v5h5M9 12h6m-6 4h5" /></symbol>
+      <symbol id="picture" viewBox="0 0 24 24">
+        <rect x="3" y="4" width="18" height="16" rx="1" />
+        <circle cx="9" cy="9" r="1.5" />
+        <path d="M4 18l4-4 3 2 5-6 5 6" />
+      </symbol>
+      <symbol id="music" viewBox="0 0 24 24"><path d="M3 10v4M7 6v12M12 2v20M17 7v10M21 10v4" /></symbol>
+      <symbol id="back" viewBox="0 0 24 24">
+        <path d="M4 10a8.5 8.5 0 118 10M4 5v5h5" />
+        <text x="9" y="15" font-size="10.5" font-family="Arial" font-weight="bold" stroke="none" fill="currentColor">
+          5
+        </text>
+      </symbol>
+    </svg>
+    <main class="wrap">
+      <header class="topline">
+        <div class="logo">
+          <svg viewBox="0 0 38 38" aria-hidden="true"><path d="M19 2L35 29H3zM19 10L28 25H10zM3 12l16 24 16-24" /></svg
+          ><strong>AI MOBA ARENA</strong><i></i><span>AML VS CNL</span>
+        </div>
+        <div class="actions">
+          <div class="standard"><b>1080P</b> / 60 FPS</div>
+          <a download href="Cover.jpg"
+            ><svg><use href="#picture" /></svg>海报</a
+          ><a href="voices.html"
+            ><svg><use href="#audio" /></svg>音色试听</a
+          ><a target="_blank" href="output/pdf/AML-VS-CNL.pdf"
+            ><svg><use href="#file" /></svg>分镜脚本</a
+          >
+        </div>
+      </header>
+      <div class="screen">
+        <div id="cinema">
+          <div class="surface">
+            <video
+              id="film"
+              src="AML-VS-CNL.mp4"
+              playsinline
+              preload="metadata"
+              poster="Cover.jpg"
+              aria-label="AML VS CNL 项目宣传片，中英配音，中文字幕"
+            ></video>
+            <button id="big" aria-label="播放宣传片">
+              <span
+                ><svg><use href="#play" /></svg
+              ></span>
+            </button>
+            <div id="failure" hidden>无法读取视频。请完整解压文件夹，保留页面和视频的相对位置。</div>
+          </div>
+          <div class="controls">
+            <div class="track">
+              <div class="rail">
+                <div id="played"></div>
+                <div id="range" hidden></div>
+              </div>
+              <output id="tip" hidden></output
+              ><input aria-label="播放进度" type="range" id="seek" min="0" max="179" step="0.01666667" value="0" />
+            </div>
+            <div class="bar">
+              <button class="control" id="toggle" title="播放或暂停 · 空格" aria-label="播放">
+                <svg><use href="#play" /></svg>
+              </button>
+              <button class="control jumpback" id="jumpback" aria-label="回退五秒" title="回退五秒">
+                <svg><use href="#back" /></svg>
+              </button>
+              <button class="control" id="sound" title="静音 · M" aria-label="静音">
+                <svg><use href="#audio" /></svg>
+              </button>
+              <input id="volume" type="range" aria-label="音量" min="0" max="1" step=".01" value="1" />
+              <div class="stamp"><span id="now">00:00</span><span>/</span><span>02:59</span></div>
+              <div class="space"></div>
+              <button id="loop" class="control" aria-label="片段循环" title="循环所选片段 · L" aria-pressed="false">
+                <svg><use href="#replay" /></svg><span>片段循环</span>
+              </button>
+              <button id="speed" title="切换播放速度" class="control">1×</button>
+              <button id="full" title="全屏 · F" class="control" aria-label="全屏">
+                <svg><use href="#expand" /></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+        <aside id="side" aria-label="选看">
+          <div class="tabs">
+            <button aria-pressed="true" aria-controls="matchups" id="portraits">十人对位<small>10</small></button>
+            <button aria-pressed="false" aria-controls="battles" id="action">实战高光<small>17</small></button>
+          </div>
+          <div id="matchups">
+            <div class="clubs">
+              <strong class="club">AML</strong><i>VS</i><strong class="club">CNL</strong>
+            </div>
+            <div id="ten"></div>
+          </div>
+          <div id="battles" hidden></div>
+          <div class="blend">
+            <span
+              ><svg><use href="#music" /></svg>全片配乐</span
+            >
+            <div>
+              <button id="theme" aria-pressed="true">世界赛版</button>
+              <button id="original" aria-pressed="false">原创版</button>
+            </div>
+          </div>
+        </aside>
+      </div>
+      <div class="bottom">
+        <div id="part"><b>01</b>它，打得过 GPT 吗？</div>
+        <div class="hint">
+          <span class="key"><kbd>空格</kbd> 播放 / 暂停</span
+          ><span class="key"><kbd>←</kbd><kbd>→</kbd> 快退 / 快进</span><span class="key"><kbd>F</kbd> 全屏</span>
+        </div>
+      </div>
+      <div id="chapters"></div>
+      <footer>
+        <div>14 场对局实战混剪　·　角色台词为拟人化创作　·　<a href="AML-VS-CNL.zh.srt" download>下载中文字幕</a></div>
+        <b>AI MOBA ARENA　 /　 5 V 5</b>
+      </footer>
+    </main>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const film = $('film'),
+        cin = $('cinema'),
+        big = $('big'),
+        seek = $('seek'),
+        play = $('toggle');
+      const people = [[people]],
+        plays = [[plays]],
+        art = [[chapters]];
+      const parts = [
+        {from: 0, end: 38.92, name: '它，打得过 GPT 吗？', short: '打得过 GPT 吗？'},
+        {from: 38.92, end: 68, name: 'DeepSeek 说，GPT 是我的偶像', short: '我的偶像'},
+        {from: 68, end: 79, name: 'AML VS CNL', short: '两队登场'},
+        {from: 79, end: 125, name: '五路选手，赛前宣言', short: '赛前宣言'},
+        {from: 125, end: 147, name: 'GPT VS Kimi　／　五秒', short: 'GPT VS Kimi'},
+        {from: 147, end: 179, name: 'GPT VS DeepSeek　／　我还是很喜欢她啊', short: 'GPT VS DeepSeek'},
+      ];
+      const pad = (n) => String(n).padStart(2, '0');
+      const clock = (t) => pad(Math.floor(t / 60)) + ':' + pad(Math.floor(t % 60));
+      const indexAt = (list, t) => list.findIndex((i) => t >= i.from && t < i.end);
+      const person = (id) => people.find((p) => p.id === id);
+      const on = (el, active) => el.setAttribute('aria-pressed', String(active));
+      const icon = (el, key) => el.querySelector('use').setAttribute('href', '#' + key);
+      let repeating = false,
+        selected = null,
+        activeTab = 'portraits',
+        lastPart = '',
+        rate = 1,
+        mix = 'theme';
+      const group = people.map((p) => ({from: p.at, end: p.leave, name: p.name + '　/　' + p.role}));
+      const regions = plays.map((p) => ({...p, name: person(p.id).name + '　/　' + p.label}));
+      const clips = [...parts, ...group, ...regions];
+
+      function nameplate(p, i) {
+        return (
+          '<button class="team" data-clip="' +
+          (i + parts.length) +
+          '" title="' +
+          p.name +
+          ' · ' +
+          p.role +
+          ' ' +
+          clock(p.at) +
+          '"><img alt="" src="' +
+          p.art +
+          '" style="object-position:' +
+          p.x * 100 +
+          '% ' +
+          p.y * 100 +
+          '%"><span><strong>' +
+          p.name +
+          '</strong><time>' +
+          clock(p.at) +
+          '</time></span></button>'
+        );
+      }
+      $('ten').innerHTML = people
+        .map((p, i) =>
+          i % 2
+            ? ''
+            : '<div class="teams">' +
+              nameplate(p, i) +
+              '<span>' +
+              p.role +
+              '</span>' +
+              nameplate(people[i + 1], i + 1) +
+              '</div>',
+        )
+        .join('');
+      $('battles').innerHTML = plays
+        .map((p, i) => {
+          const q = person(p.id);
+          return (
+            '<button class="event ' +
+            (q.club === 'CNL' ? 'cn' : '') +
+            '" data-clip="' +
+            (i + parts.length + people.length) +
+            '"><strong>' +
+            q.name +
+            '</strong><span>' +
+            p.label +
+            '</span><time>' +
+            clock(p.from) +
+            '</time></button>'
+          );
+        })
+        .join('');
+      $('chapters').innerHTML = parts
+        .map(
+          (p, i) =>
+            '<button class="chapter" data-clip="' +
+            i +
+            '"><img src="' +
+            art[i] +
+            '" alt=""><span><time>' +
+            clock(p.from) +
+            '</time>' +
+            p.short +
+            '</span></button>',
+        )
+        .join('');
+      for (const p of parts.slice(1)) {
+        const node = document.createElement('i');
+        node.className = 'tick';
+        node.style.left = p.from / 1.79 + '%';
+        $('played').parentNode.append(node);
+      }
+      for (const event of plays)
+        for (const t of event.points) {
+          const mark = document.createElement('i');
+          mark.className = 'point';
+          mark.style.left = t / 1.79 + '%';
+          mark.style.setProperty('--team', person(event.id).club === 'CNL' ? 'var(--ice)' : 'var(--red)');
+          $('played').parentNode.append(mark);
+        }
+      const buttons = [...document.querySelectorAll('[data-clip]')];
+      const surface = document.querySelector('.surface');
+      function followBattle() {
+        const list = $('battles');
+        if (list.hidden || list.scrollHeight <= list.clientHeight) return;
+        const active = list.querySelector('.active');
+        if (!active) return;
+        const row = active.getBoundingClientRect();
+        const box = list.getBoundingClientRect();
+        if (row.top < box.top) list.scrollTop -= box.top - row.top + 8;
+        else if (row.bottom > box.bottom) list.scrollTop += row.bottom - box.bottom + 8;
+      }
+      function update(t) {
+        seek.value = String(t);
+        $('now').textContent = clock(t);
+        $('played').style.width = t / 1.79 + '%';
+        const p = Math.max(0, indexAt(parts, Math.min(t, 178.999)));
+        const player = indexAt(group, t),
+          event = indexAt(regions, t);
+        const rest = String(p) + '/' + player + '/' + event;
+        if (rest !== lastPart) {
+          lastPart = rest;
+          for (const el of buttons) {
+            const v = clips[Number(el.dataset.clip)],
+              here = t >= v.from && t < v.end;
+            el.classList.toggle('active', here);
+            if (here) el.setAttribute('aria-current', 'true');
+            else el.removeAttribute('aria-current');
+          }
+          if (event >= 0) followBattle();
+          const info = regions[event]?.name || group[player]?.name || parts[p].name;
+          $('part').innerHTML = '<b>' + pad(p + 1) + '</b>' + info;
+        }
+      }
+      let animation = 0;
+      function draw() {
+        if (repeating && selected && !film.seeking && film.currentTime >= selected.end - 1 / 120) {
+          film.currentTime = selected.from;
+        }
+        update(film.currentTime);
+        if (!film.paused) animation = requestAnimationFrame(draw);
+      }
+      function loop(value) {
+        repeating = value;
+        on($('loop'), value);
+        if (value) {
+          const t = film.currentTime;
+          if (!selected || t < selected.from || t >= selected.end) {
+            const event = regions[indexAt(regions, t)];
+            const actor = group[indexAt(group, t)];
+            selected =
+              (activeTab === 'action' ? event : actor) || event || actor || parts[indexAt(parts, t)] || parts[0];
+          }
+          $('range').style.left = selected.from / 1.79 + '%';
+          $('range').style.width = (selected.end - selected.from) / 1.79 + '%';
+          $('loop').title = '循环 ' + clock(selected.from) + ' – ' + clock(selected.end) + ' · 点击取消';
+        } else $('loop').title = '循环所选片段 · L';
+        $('range').hidden = !value;
+      }
+      function jump(t) {
+        const goal = Math.max(0, Math.min(t, 179));
+        if (selected && (goal < selected.from || goal >= selected.end)) {
+          selected = null;
+          loop(false);
+        }
+        film.currentTime = goal;
+        update(goal);
+      }
+      function start() {
+        film.play().catch((error) => {
+          if (error.name !== 'AbortError' && error.name !== 'NotAllowedError') $('failure').hidden = false;
+        });
+      }
+      function playPause() {
+        if (film.paused) start();
+        else film.pause();
+      }
+      function playing() {
+        const stopped = film.paused;
+        cancelAnimationFrame(animation);
+        if (stopped) update(film.currentTime);
+        else animation = requestAnimationFrame(draw);
+        icon(play, stopped ? 'play' : 'pause');
+        play.setAttribute('aria-label', stopped ? '播放' : '暂停');
+        big.hidden = !stopped || (!film.ended && film.currentTime > 0.05);
+      }
+      function tab(mode) {
+        activeTab = mode;
+        $('played').parentNode.classList.toggle('live', mode === 'action');
+        on($('portraits'), mode === 'portraits');
+        on($('action'), mode === 'action');
+        $('matchups').hidden = mode !== 'portraits';
+        $('battles').hidden = mode !== 'action';
+        followBattle();
+      }
+      for (const el of buttons)
+        el.addEventListener('click', () => {
+          selected = clips[Number(el.dataset.clip)];
+          jump(selected.from);
+          loop(repeating);
+          start();
+          if (innerWidth < 911 && cin.getBoundingClientRect().top < 0) cin.scrollIntoView({block: 'start'});
+        });
+      for (const mode of ['portraits', 'action']) $(mode).onclick = () => tab(mode);
+      $('loop').onclick = () => loop(!repeating);
+      $('jumpback').onclick = () => jump(film.currentTime - 5);
+      play.onclick = playPause;
+      surface.onclick = playPause;
+      film.addEventListener('pause', playing);
+      film.addEventListener('play', playing);
+      film.addEventListener('seeked', playing);
+      film.addEventListener('error', () => {
+        $('failure').hidden = false;
+      });
+      film.addEventListener('ended', () => {
+        if (repeating && selected) {
+          jump(selected.from);
+          start();
+        } else playing();
+      });
+      $('sound').onclick = () => {
+        film.muted = !film.muted;
+        if (!film.muted && film.volume === 0) film.volume = 1;
+      };
+      $('volume').oninput = () => {
+        film.volume = Number($('volume').value);
+        film.muted = false;
+      };
+      film.onvolumechange = () => {
+        const muted = film.muted || film.volume === 0;
+        icon($('sound'), muted ? 'mute' : 'audio');
+        $('sound').setAttribute('aria-label', muted ? '取消静音' : '静音');
+        $('volume').value = muted ? 0 : film.volume;
+      };
+      seek.addEventListener('input', () => jump(Number(seek.value)));
+      seek.onpointermove = (e) => {
+        const r = seek.getBoundingClientRect(),
+          x = (e.clientX - r.left) / r.width,
+          t = Math.min(178.999, Math.max(0, x * 179));
+        $('tip').hidden = false;
+        $('tip').style.left = Math.min(r.width - 80, Math.max(80, x * r.width)) + 'px';
+        $('tip').textContent =
+          clock(t) + '  ' + (regions[indexAt(regions, t)]?.label || parts[indexAt(parts, t)].short);
+      };
+      seek.onpointerleave = () => {
+        $('tip').hidden = true;
+      };
+      const speeds = [1, 0.5, 0.75, 1.25, 1.5];
+      $('speed').onclick = () => {
+        rate = speeds[(speeds.indexOf(rate) + 1) % speeds.length];
+        film.playbackRate = rate;
+        film.defaultPlaybackRate = rate;
+        $('speed').textContent = String(rate) + '×';
+      };
+      function full() {
+        if (document.fullscreenElement) document.exitFullscreen();
+        else if (cin.requestFullscreen) cin.requestFullscreen();
+        else if (film.webkitEnterFullscreen) film.webkitEnterFullscreen();
+      }
+      $('full').onclick = full;
+      function soundtrack(target) {
+        if (target === mix) return;
+        const at = film.ended ? 0 : film.currentTime;
+        const resume = !film.paused;
+        mix = target;
+        film.src = mix === 'theme' ? 'AML-VS-CNL.mp4' : 'AML-VS-CNL-OriginalScore.mp4';
+        film.defaultPlaybackRate = film.playbackRate = rate;
+        for (const key of ['theme', 'original']) on($(key), key === mix);
+        film.currentTime = at;
+        update(at);
+        if (resume) start();
+      }
+      for (const key of ['theme', 'original']) $(key).onclick = () => soundtrack(key);
+      document.addEventListener('keydown', (e) => {
+        if (e.metaKey || e.altKey || e.ctrlKey) return;
+        if (e.target instanceof HTMLInputElement && e.key.startsWith('Arrow')) return;
+        if (e.key === ' ' && e.target instanceof HTMLButtonElement && e.target.matches(':focus-visible')) return;
+        const move = {
+          ' ': playPause,
+          ArrowLeft: () => jump(film.currentTime - 5),
+          ArrowRight: () => jump(film.currentTime + 5),
+          f: full,
+          l: () => loop(!repeating),
+          m: () => $('sound').click(),
+        };
+        const act = move[e.key] || move[e.key.toLowerCase()];
+        if (typeof act === 'function') {
+          e.preventDefault();
+          act();
+        }
+      });
+      update(0);
+    </script>
+  </body>
+</html>

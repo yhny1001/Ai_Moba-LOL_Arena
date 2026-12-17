@@ -1,0 +1,63 @@
+import type { Hit } from '../combat.js';
+import type { CastSlot, SeatId, SkillPrimitiveSpecV2, SkillSlot, Vec2 } from '@arena/protocol';
+import type { CastToken, Hero, Unit, Monster, Minion, Deployable, DamageSpec, ReleasedAttack } from '../entities.js';
+import type { RiftWorld } from '../world.js';
+export type Part<I extends SkillPrimitiveSpecV2['id']> = Extract<SkillPrimitiveSpecV2, { id: I }>;
+export interface CastEffect {
+  w: RiftWorld; h: Hero; p: SkillPrimitiveSpecV2; aim: Vec2; origin: Vec2; target: Unit | null; rank: number; token: CastToken;
+}
+export interface ChampionHooks {
+  homingP01?: boolean;
+  formKit?(w: RiftWorld, h: Hero, entering: boolean): Hero['spec']['kit'];
+  empoweredAttackDamage?(w: RiftWorld, h: Hero, target: Unit, empower: NonNullable<Hero['empower']>): number | undefined;
+  init?(w: RiftWorld, h: Hero): void;
+  death?(w: RiftWorld, h: Hero): void;
+  fountainArrival?(w: RiftWorld, h: Hero): void;
+  recastCost?(slot: SkillSlot): number;
+  recastHitMultiplier?(u: Unit): number;
+  canCast?(w: RiftWorld, h: Hero, slot: SkillSlot, target: Unit | null, aim: Vec2): boolean;
+  managesFury?: boolean;
+  cast?(w: RiftWorld, h: Hero, slot: SkillSlot, target: Unit | null, token: CastToken, aim: Vec2): void;
+  origins?(w: RiftWorld, h: Hero, slot: SkillSlot): readonly Vec2[] | undefined;
+  primitive?(cast: CastEffect): boolean | void;
+  hit?(w: RiftWorld, h: Hero, u: Unit, token: CastToken): void;
+  attack?(w: RiftWorld, h: Hero, u: Unit, released?: ReleasedAttack): void;
+  /** Runs once at the point of impact, including when the primary target dies. */
+  attackImpact?(w: RiftWorld, h: Hero, u: Unit, released?: ReleasedAttack): void;
+  moved?(h: Hero, distance: number): void;
+  attackReach?(w: RiftWorld, h: Hero, target: Unit): number | undefined;
+  friendlyAttack?(w: RiftWorld, h: Hero, target: Unit): boolean;
+  attackRelease?(w: RiftWorld, h: Hero, target: Unit): 'on_landing' | void;
+  forcedTarget?(w: RiftWorld, h: Hero): Unit | null | undefined;
+  groveInteractionRange?: number;
+  channelGrove?(w: RiftWorld, h: Hero, camp: Monster): boolean;
+  replaceAttack?(w: RiftWorld, h: Hero, target: Unit): boolean;
+  incomingMultiplier?(w: RiftWorld, h: Hero, source: Unit | null, hit: Hit, type: DamageSpec['type']): number;
+  outgoingDamage?(w: RiftWorld, h: Hero, target: Unit, amount: number, hit: Hit): void;
+  untargetableFrom?(w: RiftWorld, h: Hero, source: Unit): boolean;
+  controlImmune?(w: RiftWorld, h: Hero): boolean;
+  projectileBlock?(w: RiftWorld, h: Hero, attacker: Hero): boolean;
+  spellBlock?(w: RiftWorld, h: Hero, observeOnly: boolean): boolean;
+  championDeath?(w: RiftWorld, observer: Hero, victim: Hero, killer: Hero | null, assists: readonly SeatId[]): void;
+  breaksControl?(h: Hero, slot: SkillSlot): boolean;
+  otherActive?(w: RiftWorld, observer: Hero, caster: Hero, slot: CastSlot, aim: Vec2): void;
+  allyAid?(w: RiftWorld, observer: Hero, source: Hero, target: Hero, amount: number, kind: 'heal' | 'shield', duration: number): void;
+  sharedMinionXp?(w: RiftWorld, h: Hero, recipients: readonly Hero[], soloXp: number, sharedXp: number): void;
+  minionSpawn?(w: RiftWorld, h: Hero, minion: Minion): void;
+  beforeDamage?(w: RiftWorld, h: Hero, source: Unit | null): void;
+  takeDamage?(w: RiftWorld, h: Hero, amount: number): void;
+  kill?(w: RiftWorld, h: Hero, u: Unit): void;
+  nearbyDeath?(w: RiftWorld, h: Hero, u: Unit, killer: Hero | null): void;
+  tick?(w: RiftWorld, h: Hero): void;
+  stats?(h: Hero, tick: number): void;
+  bonusAttackSpeedBps?(h: Hero): number;
+  armorPenetrationBps?(h: Hero, tick: number): number;
+  lifeStealBps?(h: Hero): number;
+  moveSpeed?(w: RiftWorld, h: Hero, dx: number, dy: number): number;
+  trapHit?(w: RiftWorld, h: Hero, target: Hero): void;
+  lanternBonus?(h: Hero): number;
+  companion?(w: RiftWorld, d: Deployable): boolean | void;
+  executesThroughShield?: boolean;
+  executePower?(h: Hero, u: Unit, d: DamageSpec, rank: number): number;
+  chargeLimit?(h: Hero, slot: SkillSlot): number | undefined;
+}

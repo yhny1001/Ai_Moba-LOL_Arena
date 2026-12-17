@@ -1,0 +1,6961 @@
+{
+  "schema": "arena.runes-v26/phase1",
+  "patch": "V26.24",
+  "patchEvidence": {
+    "patch": "V26.24",
+    "reasoning": [
+      "各符文页 Patch History 最新条目为 V26.24（Aftershock、Glacial Augment：修复复活后冷却刷新 bug），其次 V26.22/V26.21（Hail of Blades）。",
+      "Rune 总表 Substitutions 小节标注 “Last updated: V26.06”，只代表替换规则最后核对版本，不代表数值版本。",
+      "最近一次数值改动：V26.16（Fleet Footwork 治疗、Hail of Blades 攻速/真伤）、V26.15（Jack of All Trades）、V26.11（Aftershock/Guardian/Summon Aery/Deathfire Touch）。",
+      "data 模板于本阶段从 wiki 实时抓取（2026-12-11），与存档页 Patch History 交叉一致。"
+    ],
+    "latestPatchHistoryEntries": [
+      {
+        "patch": "V26.24",
+        "pages": [
+          "Aftershock",
+          "Glacial Augment"
+        ],
+        "change": "Bug fix: cooldown refreshed after revive states"
+      },
+      {
+        "patch": "V26.22",
+        "pages": [
+          "Hail of Blades"
+        ],
+        "change": "Bug fix (Ekko)"
+      },
+      {
+        "patch": "V26.21",
+        "pages": [
+          "Hail of Blades"
+        ],
+        "change": "Bug fix (auto resets)"
+      },
+      {
+        "patch": "V26.16",
+        "pages": [
+          "Fleet Footwork",
+          "Hail of Blades"
+        ],
+        "change": "数值改动"
+      },
+      {
+        "patch": "V26.15",
+        "pages": [
+          "Jack of All Trades",
+          "Deathfire Touch"
+        ],
+        "change": "数值改动 / bug fix"
+      }
+    ],
+    "lastUpdatedMarker": {
+      "page": "Rune",
+      "section": "Substitutions",
+      "value": "V26.06"
+    }
+  },
+  "generatedAt": "2026-12-11",
+  "sources": {
+    "archivedPages": "tmp/scratch/wiki-runes/*.txt",
+    "dataTemplates": "tmp/scratch/wiki-rune-data/*.txt（Template:Rune data <Name>，本阶段补抓）",
+    "pathInfoboxes": "wiki-rune-data/path_<Tree>.txt（Template:Rune path infobox/<Tree>）",
+    "items": "wiki-items/ItemData.lua（Module:ItemData/data，药剂/药水/饼干/鞋子）",
+    "templateSemantics": {
+      "pp": "Template:Passive progression/doc：“a to b” 默认 18 列线性；含 x 的式子 x=1..size（size 默认 18，“for 20”或第二参数“1 to 20 by 1”扩到 20 列）；“then + k*x for n” 为在前值基础上逐级 +k",
+      "rd": "Template:Range difference：{{rd|近战|远程}}",
+      "adaptive": "Template:Adaptive：输入为 AP 值，AD = 0.6×"
+    }
+  },
+  "conventions": {
+    "tickHz": 20,
+    "secondsToTicks": "tick = round(s*20)",
+    "ratioUnit": "bps（10000 = 100%）",
+    "distance": "LoL 游戏单位 1:1",
+    "levels": "byLevel1to18 为 1–18 级逐级值，wiki 部分模板列到 20 级（公式同）"
+  },
+  "trees": [
+    {
+      "id": "precision",
+      "nameEn": "Precision",
+      "nameZh": "精密",
+      "caption": "Become a Legend",
+      "source": "Template:Rune path infobox/Precision",
+      "keystones": [
+        "press_the_attack",
+        "lethal_tempo",
+        "fleet_footwork",
+        "conqueror"
+      ],
+      "rows": [
+        {
+          "row": 1,
+          "nameEn": "Heroism",
+          "runes": [
+            "absorb_life",
+            "triumph",
+            "presence_of_mind"
+          ]
+        },
+        {
+          "row": 2,
+          "nameEn": "Legend",
+          "runes": [
+            "legend_alacrity",
+            "legend_haste",
+            "legend_bloodline"
+          ]
+        },
+        {
+          "row": 3,
+          "nameEn": "Combat",
+          "runes": [
+            "coup_de_grace",
+            "cut_down",
+            "last_stand"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "domination",
+      "nameEn": "Domination",
+      "nameZh": "主宰",
+      "caption": "Hunt and Eliminate Prey",
+      "source": "Template:Rune path infobox/Domination",
+      "keystones": [
+        "electrocute",
+        "dark_harvest",
+        "hail_of_blades"
+      ],
+      "rows": [
+        {
+          "row": 1,
+          "nameEn": "Malice",
+          "runes": [
+            "cheap_shot",
+            "taste_of_blood",
+            "sudden_impact"
+          ]
+        },
+        {
+          "row": 2,
+          "nameEn": "Tracking",
+          "runes": [
+            "sixth_sense",
+            "grisly_mementos",
+            "deep_ward"
+          ]
+        },
+        {
+          "row": 3,
+          "nameEn": "Hunter",
+          "runes": [
+            "treasure_hunter",
+            "relentless_hunter",
+            "ultimate_hunter"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sorcery",
+      "nameEn": "Sorcery",
+      "nameZh": "巫术",
+      "caption": "Unleash Destruction",
+      "source": "Template:Rune path infobox/Sorcery",
+      "keystones": [
+        "summon_aery",
+        "arcane_comet",
+        "stormraiders_surge",
+        "deathfire_touch"
+      ],
+      "rows": [
+        {
+          "row": 1,
+          "nameEn": "Artifact",
+          "runes": [
+            "axiom_arcanist",
+            "manaflow_band",
+            "nimbus_cloak"
+          ]
+        },
+        {
+          "row": 2,
+          "nameEn": "Excellence",
+          "runes": [
+            "transcendence",
+            "celerity",
+            "absolute_focus"
+          ]
+        },
+        {
+          "row": 3,
+          "nameEn": "Power",
+          "runes": [
+            "scorch",
+            "waterwalking",
+            "gathering_storm"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "resolve",
+      "nameEn": "Resolve",
+      "nameZh": "坚决",
+      "caption": "Live Forever",
+      "source": "Template:Rune path infobox/Resolve",
+      "keystones": [
+        "grasp_of_the_undying",
+        "aftershock",
+        "guardian"
+      ],
+      "rows": [
+        {
+          "row": 1,
+          "nameEn": "Strength",
+          "runes": [
+            "demolish",
+            "font_of_life",
+            "shield_bash"
+          ]
+        },
+        {
+          "row": 2,
+          "nameEn": "Resistance",
+          "runes": [
+            "conditioning",
+            "second_wind",
+            "bone_plating"
+          ]
+        },
+        {
+          "row": 3,
+          "nameEn": "Vitality",
+          "runes": [
+            "overgrowth",
+            "revitalize",
+            "unflinching"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "inspiration",
+      "nameEn": "Inspiration",
+      "nameZh": "启迪",
+      "caption": "Outwit Mere Mortals",
+      "source": "Template:Rune path infobox/Inspiration",
+      "keystones": [
+        "glacial_augment",
+        "unsealed_spellbook",
+        "first_strike"
+      ],
+      "rows": [
+        {
+          "row": 1,
+          "nameEn": "Contraption",
+          "runes": [
+            "hextech_flashtraption",
+            "magical_footwear",
+            "cash_back"
+          ]
+        },
+        {
+          "row": 2,
+          "nameEn": "Tomorrow",
+          "runes": [
+            "triple_tonic",
+            "time_warp_tonic",
+            "biscuit_delivery"
+          ]
+        },
+        {
+          "row": 3,
+          "nameEn": "Beyond",
+          "runes": [
+            "cosmic_insight",
+            "approach_velocity",
+            "jack_of_all_trades"
+          ]
+        }
+      ]
+    }
+  ],
+  "runes": {
+    "press_the_attack": {
+      "id": "press_the_attack",
+      "nameEn": "Press the Attack",
+      "nameZh": "强攻",
+      "nameZhConfirmed": true,
+      "tree": "precision",
+      "row": "keystone",
+      "released": "Season 2018",
+      "wikiPage": "https://wiki.leagueoflegends.com/en-us/Press_the_Attack",
+      "wikiDataTemplate": "https://wiki.leagueoflegends.com/en-us/Template:Rune_data_Press_the_Attack",
+      "summaryZh": "普攻（on-hit）对同一敌方英雄叠层，4 秒内刷新、攻击新英雄时清空，3 层时消耗全部层数造成额外自适应伤害，并让你对英雄的伤害提高 8%，直到与其脱离战斗 5 秒后。",
+      "values": [
+        {
+          "key": "stackDuration",
+          "desc": "层数持续（每次叠层刷新）",
+          "wikiRaw": "4",
+          "source": "Template:Rune data Press the Attack|description",
+          "value": 4,
+          "unit": "s",
+          "sim": 80,
+          "simUnit": "tick"
+        },
+        {
+          "key": "maxStacks",
+          "desc": "层数上限",
+          "wikiRaw": "3",
+          "source": "Template:Rune data Press the Attack|description",
+          "value": 3
+        },
+        {
+          "key": "procDamage",
+          "desc": "第 3 层额外自适应伤害",
+          "wikiRaw": "{{pp|40 + (160-40)/17*(x-1)|1 to 20 by 1}}",
+          "source": "Template:Rune data Press the Attack|description",
+          "formula": "40 + 120/17*(L-1)",
+          "byLevel1to18": [
+            40.0,
+            47.0588,
+            54.1176,
+            61.1765,
+            68.2353,
+            75.2941,
+            82.3529,
+            89.4118,
+            96.4706,
+            103.5294,
+            110.5882,
+            117.6471,
+            124.7059,
+            131.7647,
+            138.8235,
+            145.8824,
+            152.9412,
+            160.0
+          ],
+          "unit": "adaptive damage"
+        },
+        {
+          "key": "damageAmp",
+          "desc": "对英雄增伤（含真实伤害，惩戒除外，V25.S1.3）",
+          "wikiRaw": "8%",
+          "source": "Template:Rune data Press the Attack|description",
+          "value": 8,
+          "unit": "%",
+          "sim": 800,
+          "simUnit": "bps"
+        },
+        {
+          "key": "ampLingerAfterCombat",
+          "desc": "增伤持续到与该英雄脱离战斗后",
+          "wikiRaw": "5",
+          "source": "Template:Rune data Press the Attack|description",
+          "value": 5,
+          "unit": "s",
+          "sim": 100,
+          "simUnit": "tick"
+        },
+        {
+          "key": "cooldown",
+          "desc": "冷却（消耗层数后开始）",
+          "wikiRaw": "6",
+          "source": "Template:Rune data Press the Attack|cooldown",
+          "value": 6,
+          "unit": "s",
+          "sim": 120,
+          "simUnit": "tick"
+        }
+      ],
+      "requiresMechanisms": [],
+      "notes": [
+        "范围类 on-hit（如飓风、斯塔缇克）不叠层，阿兹尔 W 例外（Notes）。"
+      ]
+    },
+    "lethal_tempo": {
+      "id": "lethal_tempo",
+      "nameEn": "Lethal Tempo",
+      "nameZh": "致命节奏",
+      "nameZhConfirmed": true,
+      "tree": "precision",
+      "row": "keystone",
+      "released": "Season 2018",
+      "wikiPage": "https://wiki.leagueoflegends.com/en-us/Lethal_Tempo",
+      "wikiDataTemplate": "https://wiki.leagueoflegends.com/en-us/Template:Rune_data_Lethal_Tempo",
+      "summaryZh": "普攻（on-attack）英雄叠层（6 秒、刷新，最多 6 层），每层提供攻速；满层后普攻额外射出弹体造成自适应伤害，按额外攻速百分比提升。到期先掉 1 层，其余每 0.3 秒掉 1 层。",
+      "values": [
+        {
+          "key": "stackDuration",
+          "desc": "层数持续",
+          "wikiRaw": "6",
+          "source": "Template:Rune data Lethal Tempo|description",
+          "value": 6,
+          "unit": "s",
+          "sim": 120,
+          "simUnit": "tick"
+        },
+        {
+          "key": "maxStacks",
+          "desc": "层数上限",
+          "wikiRaw": "6",
+          "source": "Template:Rune data Lethal Tempo|description",
+          "value": 6
+        },
+        {
+          "key": "attackSpeedPerStack",
+          "desc": "每层额外攻速",
+          "wikiRaw": "{{rd|6%|{{ap|6*0.8}}%}}",
+          "source": "Template:Rune data Lethal Tempo|description",
+          "melee": 6,
+          "ranged": 4.8,
+          "unit": "%",
+          "sim": {
+            "melee": 600,
+            "ranged": 480
+          },
+          "simUnit": "bps"
+        },
+        {
+          "key": "attackSpeedMax",
+          "desc": "满层额外攻速",
+          "wikiRaw": "{{rd|36%|{{ap|36*0.8}}%}}",
+          "source": "Template:Rune data Lethal Tempo|description",
+          "melee": 36,
+          "ranged": 28.8,
+          "unit": "%",
+          "sim": {
+            "melee": 3600,
+            "ranged": 2880
+          },
+          "simUnit": "bps"
+        },
+        {
+          "key": "boltDamage",
+          "desc": "满层弹体自适应伤害（基础值）",
+          "wikiRaw": "{{rd|9 + (30-9)/17*(x-1) for 20|(9 + (30-9)/17*(x-1))*0.667 for 20|pp=true}}",
+          "source": "Template:Rune data Lethal Tempo|description2",
+          "formula": "melee 9 + 21/17*(L-1)；ranged ×0.667",
+          "melee": [
+            9.0,
+            10.2353,
+            11.4706,
+            12.7059,
+            13.9412,
+            15.1765,
+            16.4118,
+            17.6471,
+            18.8824,
+            20.1176,
+            21.3529,
+            22.5882,
+            23.8235,
+            25.0588,
+            26.2941,
+            27.5294,
+            28.7647,
+            30.0
+          ],
+          "ranged": [
+            6.003,
+            6.8269,
+            7.6509,
+            8.4748,
+            9.2988,
+            10.1227,
+            10.9466,
+            11.7706,
+            12.5945,
+            13.4185,
+            14.2424,
+            15.0664,
+            15.8903,
+            16.7142,
+            17.5382,
+            18.3621,
+            19.1861,
+            20.01
+          ],
+          "unit": "adaptive damage"
+        },
+        {
+          "key": "boltBonusAsScaling",
+          "desc": "弹体伤害每 1% 额外攻速 +1%",
+          "wikiRaw": "increased by 1% per 1% bonus attack speed",
+          "source": "Template:Rune data Lethal Tempo|description2",
+          "value": 1,
+          "unit": "% per 1% bonus AS",
+          "sim": 1,
+          "simUnit": "bps per bps"
+        },
+        {
+          "key": "decayFirst",
+          "desc": "到期后立即掉 1 层",
+          "wikiRaw": "one stack expires immediately",
+          "source": "Template:Rune data Lethal Tempo|description3",
+          "value": 0,
+          "unit": "s",
+          "sim": 0,
+          "simUnit": "tick"
+        },
+        {
+          "key": "decayInterval",
+          "desc": "其余每 0.3 秒掉 1 层",
+          "wikiRaw": "0.3",
+          "source": "Template:Rune data Lethal Tempo|description3",
+          "value": 0.3,
+          "unit": "s",
+          "sim": 6,
+          "simUnit": "tick"
+        }
+      ],
+      "requiresMechanisms": [],
+      "notes": [
+        "远程攻速 = 近战 ×0.8，弹体伤害 = 近战 ×0.667（Notes；游戏内 tooltip 错写为 6–24）。"
+      ]
+    },
+    "fleet_footwork": {
+      "id": "fleet_footwork",
+      "nameEn": "Fleet Footwork",
+      "nameZh": "迅捷步法",
+      "nameZhConfirmed": true,
+      "tree": "precision",
+      "row": "keystone",
+      "released": "Season 2018",
+      "wikiPage": "https://wiki.leagueoflegends.com/en-us/Fleet_Footwork",
+      "wikiDataTemplate": "https://wiki.leagueoflegends.com/en-us/Template:Rune_data_Fleet_Footwork",
+      "summaryZh": "移动和普攻积攒充能（上限 100）。满 100 后“充能完毕”，下一次普攻治疗自身并获得 1 秒额外移速；对小兵治疗 15% 效果。",
+      "values": [
+        {
+          "key": "maxCharges",
+          "desc": "充能上限",
+          "wikiRaw": "up to 100",
+          "source": "Template:Rune data Fleet Footwork|description",
+          "value": 100
+        },
+        {
+          "key": "chargesPerAttack",
+          "desc": "每次普攻充能",
+          "wikiRaw": "Energized stacks per attack reduced to 6 from 12",
+          "source": "Fleet Footwork|Patch History V9.23（当前 data 模板未写具体数值）",
+          "value": 6
+        },
+        {
+          "key": "unitsPerCharge",
+          "desc": "每移动 N 单位充能 1",
+          "wikiRaw": "(1 for every 25 units)",
+          "source": "Fleet Footwork|Patch History V9.23（当前 data 模板未写具体数值）",
+          "value": 25,
+          "unit": "game unit",
+          "sim": 25,
+          "simUnit": "unit"
+        },
+        {
+          "key": "heal",
+          "desc": "充能普攻治疗（基础）",
+          "wikiRaw": "{{rd|15+(145/17)*(x-1)*(0.7025+0.0175*(x-1)) for 20|15*0.6+((145*0.6)/17)*(x-1)*(0.7025+0.0175*(x-1)) for 20}}",
+          "source": "Template:Rune data Fleet Footwork|description2",
+          "formula": "melee 15 + 145/17*(L-1)*(0.7025+0.0175*(L-1))；ranged = melee 公式整体 ×0.6",
+          "melee": [
+            15.0,
+            21.1412,
+            27.5809,
+            34.3191,
+            41.3559,
+            48.6912,
+            56.325,
+            64.2574,
+            72.4882,
+            81.0176,
+            89.8456,
+            98.9721,
+            108.3971,
+            118.1206,
+            128.1426,
+            138.4632,
+            149.0824,
+            160.0
+          ],
+          "ranged": [
+            9.0,
+            12.6847,
+            16.5485,
+            20.5915,
+            24.8135,
+            29.2147,
+            33.795,
+            38.5544,
+            43.4929,
+            48.6106,
+            53.9074,
+            59.3832,
+            65.0382,
+            70.8724,
+            76.8856,
+            83.0779,
+            89.4494,
+            96.0
+          ],
+          "unit": "heal"
+        },
+        {
+          "key": "healBonusAdRatio",
+          "desc": "治疗 额外AD 系数",
+          "wikiRaw": "{{rd|10%|6%}} bonus AD",
+          "source": "Template:Rune data Fleet Footwork|description2",
+          "melee": 10,
+          "ranged": 6,
+          "unit": "% ratio",
+          "sim": {
+            "melee": 1000,
+            "ranged": 600
+          },
+          "simUnit": "bps"
+        },
+        {
+          "key": "healApRatio",
+          "desc": "治疗 AP 系数",
+          "wikiRaw": "{{rd|5%|3%}} AP",
+          "source": "Template:Rune data Fleet Footwork|description2",
+          "melee": 5,
+          "ranged": 3,
+          "unit": "% ratio",
+          "sim": {
+            "melee": 500,
+            "ranged": 300
+          },
+          "simUnit": "bps"
+        },
+        {
+          "key": "moveSpeed",
+          "desc": "额外移速",
+          "wikiRaw": "{{rd|20%|15%}}",
+          "source": "Template:Rune data Fleet Footwork|description2",
+          "melee": 20,
+          "ranged": 15,
+          "unit": "%",
+          "sim": {
+            "melee": 2000,
+            "ranged": 1500
+          },
+          "simUnit": "bps"
+        },
+        {
+          "key": "moveSpeedDuration",
+          "desc": "移速持续",
+          "wikiRaw": "1",
+          "source": "Template:Rune data Fleet Footwork|description2",
+          "value": 1,
+          "unit": "s",
+          "sim": 20,
+          "simUnit": "tick"
+        },
+        {
+          "key": "minionHealEffectiveness",
+          "desc": "对小兵治疗效能",
+          "wikiRaw": "15%",
+          "source": "Template:Rune data Fleet Footwork|description2",
+          "value": 15,
+          "unit": "%",
+          "sim": 1500,
+          "simUnit": "bps"
+        }
+      ],
+      "requiresMechanisms": [],
+      "notes": []
+    },
+    "conqueror": {
+      "id": "conqueror",
+      "nameEn": "Conqueror",
+      "nameZh": "征服者",
+      "nameZhConfirmed": true,
+      "tree": "precision",
+      "row": "keystone",
+      "released": "Season 2018",
+      "wikiPage": "https://wiki.leagueoflegends.com/en-us/Conqueror",
+      "wikiDataTemplate": "https://wiki.leagueoflegends.com/en-us/Template:Rune_data_Conqueror",
+      "summaryZh": "对英雄造成伤害叠层（5 秒、刷新，最多 12 层）：普攻 on-hit 近战 2 层/远程 1 层；其它非普攻、非（非宠物）触发伤害 2 层，每个施法实例每 4 秒最多一次。每层提供自适应之力；满层时按造成的伤害治疗自身。",
+      "values": [
+        {
+          "key": "stackDuration",
+          "desc": "层数持续",
+          "wikiRaw": "5",
+          "source": "Template:Rune data Conqueror|description",
+          "value": 5,
+          "unit": "s",
+          "sim": 100,
+          "simUnit": "tick"
+        },
+        {
+          "key": "maxStacks",
+          "desc": "层数上限",
+          "wikiRaw": "12",
+          "source": "Template:Rune data Conqueror|description",
+          "value": 12
+        },
+        {
+          "key": "stacksPerAttack",
+          "desc": "普攻 on-hit 层数",
+          "wikiRaw": "{{rd|2|1}}",
+          "source": "Template:Rune data Conqueror|description",
+          "melee": 2,
+          "ranged": 1
+        },
+        {
+          "key": "stacksPerOtherDamage",
+          "desc": "其它伤害层数",
+          "wikiRaw": "2",
+          "source": "Template:Rune data Conqueror|description",
+          "value": 2
+        },
+        {
+          "key": "perCastInstanceLockout",
+          "desc": "同一施法实例再次叠层间隔",
+          "wikiRaw": "4",
+          "source": "Template:Rune data Conqueror|description",
+          "value": 4,
+          "unit": "s",
+          "sim": 80,
+          "simUnit": "tick"
+        },
+        {
+          "key": "adaptivePerStackAP",
+          "desc": "每层自适应（AP 形式）",
+          "wikiRaw": "{{adaptive|1.8 + (4-1.8)/17*(x-1)|20}}",
+          "source": "Template:Rune data Conqueror|description2",
+          "formula": "AP 1.8 + 2.2/17*(L-1)；AD = 0.6×",
+          "byLevel1to18": [
+            1.8,
+            1.9294,
+            2.0588,
+            2.1882,
+            2.3176,
+            2.4471,
+            2.5765,
+            2.7059,
+            2.8353,
+            2.9647,
+            3.0941,
+            3.2235,
+            3.3529,
+            3.4824,
+            3.6118,
+            3.7412,
+            3.8706,
+            4.0
+          ],
+          "unit": "AP"
+        },
+        {
+          "key": "adaptivePerStackAD",
+          "desc": "每层自适应（AD 形式）",
+          "wikiRaw": "0.6 × AP（Template:Adaptive）",
+          "source": "Template:Adaptive + Template:Rune data Conqueror|description2",
+          "byLevel1to18": [
+            1.08,
+            1.1576,
+            1.2353,
+            1.3129,
+            1.3906,
+            1.4683,
+            1.5459,
+            1.6235,
+            1.7012,
+            1.7788,
+            1.8565,
+            1.9341,
+            2.0117,
+            2.0894,
+            2.1671,
+            2.2447,
+            2.3224,
+            2.4
+          ],
+          "unit": "bonus AD"
+        },
+        {
+          "key": "adaptiveMaxAP",
+          "desc": "满层自适应 AP",
+          "wikiRaw": "1.8*12 to 4*12",
+          "source": "Template:Rune data Conqueror|description2",
+          "byLevel1to18": [
+            21.6,
+            23.1529,
+            24.7059,
+            26.2588,
+            27.8118,
+            29.3647,
+            30.9176,
+            32.4706,
+            34.0235,
+            35.5765,
+            37.1294,
+            38.6824,
+            40.2353,
+            41.7882,
+            43.3412,
+            44.8941,
+            46.4471,
+            48.0
+          ],
+          "unit": "AP"
+        },
+        {
+          "key": "adaptiveMaxAD",
+          "desc": "满层自适应 AD",
+          "wikiRaw": "0.6×",
+          "source": "Template:Rune data Conqueror|description2",
+          "byLevel1to18": [
+            12.96,
+            13.8918,
+            14.8235,
+            15.7553,
+            16.6871,
+            17.6188,
+            18.5506,
+            19.4824,
+            20.4141,
+            21.3459,
+            22.2776,
+            23.2094,
+            24.1412,
+            25.0729,
+            26.0047,
+            26.9365,
+            27.8682,
+            28.8
+          ],
+          "unit": "bonus AD"
+        },
+        {
+          "key": "maxStackHeal",
+          "desc": "满层治疗（造成伤害的百分比，减免后）",
+          "wikiRaw": "{{rd|8%|5%}}",
+          "source": "Template:Rune data Conqueror|description2",
+          "melee": 8,
+          "ranged": 5,
+          "unit": "%",
+          "sim": {
+            "melee": 800,
+            "ranged": 500
+          },
+          "simUnit": "bps"
+        }
+      ],
+      "requiresMechanisms": [],
+      "notes": []
+    },
+    "absorb_life": {
+      "id": "absorb_life",
+      "nameEn": "Absorb Life",
+      "nameZh": "吸取生命力（待确认）",
+      "nameZhConfirmed": false,
+      "tree": "precision",
+      "row": 1,
+      "released": "Season 2024",
+      "wikiPage": "https://wiki.leagueoflegends.com/en-us/Absorb_Life",
+      "wikiDataTemplate": "https://wiki.leagueoflegends.com/en-us/Template:Rune_data_Absorb_Life",
+      "summaryZh": "击杀敌人（任意单位）时治疗自身。",
+      "values": [
+        {
+          "key": "healOnKill",
+          "desc": "击杀治疗",
+          "wikiRaw": "{{pp|1; then +0.25*x for 4;then +1*x for 5; then +2*x|1 to 20 by 1|formula=1, +0.25 per level until level 5, then +1 per level until level 10, then +2 per level}}",
+          "source": "Template:Rune data Absorb Life|description",
+          "formula": "L1=1；L2–5 每级+0.25；L6–10 每级+1；L11+ 每级+2（L18=23，L20=27）",
+          "byLevel1to18": [
+            1.0,
+            1.25,
+            1.5,
+            1.75,
+            2.0,
+            3.0,
+            4.0,
+            5.0,
+            6.0,
+            7.0,
+            9.0,
+            11.0,
+            13.0,
+            15.0,
+            17.0,
+            19.0,
+            21.0,
+            23.0
+          ],
+          "unit": "heal"
+        }
+      ],
+      "requiresMechanisms": [],
+      "notes": []
+    },
+    "triumph": {
+      "id": "triumph",
+      "nameEn": "Triumph",
+      "nameZh": "凯旋",
+      "nameZhConfirmed": true,
+      "tree": "precision",
+      "row": 1,
+      "released": "Season 2018",
+      "wikiPage": "https://wiki.leagueoflegends.com/en-us/Triumph",
+      "wikiDataTemplate": "https://wiki.leagueoflegends.com/en-us/Template:Rune_data_Triumph",
+      "summaryZh": "参与击杀敌方英雄后（1 秒延迟）治疗自身并额外获得金币。",
+      "values": [
+        {
+          "key": "healMaxHp",
+          "desc": "治疗 最大生命值%",
+          "wikiRaw": "2.5%",
+          "source": "Template:Rune data Triumph|description",
+          "value": 2.5,
+          "unit": "%",
+          "sim": 250,
+          "simUnit": "bps"
+        },
+        {
+          "key": "healMissingHp",
+          "desc": "治疗 已损失生命值%",
+          "wikiRaw": "5%",
+          "source": "Template:Rune data Triumph|description",
+          "value": 5,
+          "unit": "%",
+          "sim": 500,
+          "simUnit": "bps"
+        },
+        {
+          "key": "bonusGold",
+          "desc": "额外金币",
+          "wikiRaw": "{{g|20}}",
+          "source": "Template:Rune data Triumph|description",
+          "value": 20,
+          "unit": "gold"
+        },
+        {
+          "key": "delay",
+          "desc": "延迟",
+          "wikiRaw": "1",
+          "source": "Template:Rune data Triumph|description",
+          "value": 1,
+          "unit": "s",
+          "sim": 20,
+          "simUnit": "tick"
+        }
+      ],
+      "requiresMechanisms": [],
+      "notes": []
+    },
+    "presence_of_mind": {
+      "id": "presence_of_mind",
+      "nameEn": "Presence of Mind",
+      "nameZh": "气定神闲",
+      "nameZhConfirmed": true,
+      "tree": "precision",
+      "row": 1,
+      "released": "Season 2018",
+      "wikiPage": "https://wiki.leagueoflegends.com/en-us/Presence_of_Mind",
+      "wikiDataTemplate": "https://wiki.leagueoflegends.com/en-us/Template:Rune_data_Presence_of_Mind",
+      "summaryZh": "参与击杀英雄后 1 秒回复 15% 最大法力/能量；对敌方英雄造成伤害回复法力（或 6 能量），8 秒冷却。",
+      "values": [
+        {
+          "key": "takedownRestore",
+          "desc": "参与击杀回复 最大法力/能量%",
+          "wikiRaw": "15%",
+          "source": "Template:Rune data Presence of Mind|description",
+          "value": 15,
+          "unit": "%",
+          "sim": 1500,
+          "simUnit": "bps"
+        },
+        {
+          "key": "takedownDelay",
+          "desc": "回复延迟",
+          "wikiRaw": "1",
+          "source": "Template:Rune data Presence of Mind|description",
+          "value": 1,
+          "unit": "s",
+          "sim": 20,
+          "simUnit": "tick"
+        },
+        {
+          "key": "manaOnDamage",
+          "desc": "伤害回复法力",
+          "wikiRaw": "{{rd|6; then +0.8*x for 5; then +2*x for 5; then +3.2*x for 5; then +4*x for 2; then +8; then +4|×0.8|pp=true}}",
+          "source": "Template:Rune data Presence of Mind|description2",
+          "formula": "L1 6；L2–6 +0.8/级；L7–11 +2/级；L12–16 +3.2/级；L17–18 +4/级（L18=44）；远程 ×0.8",
+          "melee": [
+            6.0,
+            6.8,
+            7.6,
+            8.4,
+            9.2,
+            10.0,
+            12.0,
+            14.0,
+            16.0,
+            18.0,
+            20.0,
+            23.2,
+            26.4,
+            29.6,
+            32.8,
+            36.0,
+            40.0,
+            44.0
+          ],
+          "ranged": [
+            4.8,
+            5.44,
+            6.08,
+            6.72,
+            7.36,
+            8.0,
+            9.6,
+            11.2,
+            12.8,
+            14.4,
+            16.0,
+            18.56,
+            21.12,
+            23.68,
+            26.24,
+            28.8,
+            32.0,
+            35.2
+          ],
+          "unit": "mana"
+        },
+        {
+          "key": "energyOnDamage",
+          "desc": "伤害回复能量",
+          "wikiRaw": "6 energy",
+          "source": "Template:Rune data Presence of Mind|description2",
+          "value": 6,
+          "unit": "energy"
+        },
+        {
+          "key": "damageRestoreCooldown",
+          "desc": "伤害回复冷却",
+          "wikiRaw": "8",
+          "source": "Template:Rune data Presence of Mind|description2",
+          "value": 8,
+          "unit": "s",
+          "sim": 160,
+          "simUnit": "tick"
+        }
+      ],
+      "requiresMechanisms": [
+        "资源类型（法力/能量）"
+      ],
+      "notes": [
+        "无法力且无能量的英雄替换为 凯旋（Rune|Substitutions）。"
+      ]
+    },
+    "legend_alacrity": {
+      "id": "legend_alacrity",
+      "nameEn": "Legend: Alacrity",
+      "nameZh": "传说：欢欣",
+      "nameZhConfirmed": true,
+      "tree": "precision",
+      "row": 2,
+      "released": "Season 2018",
+      "wikiPage": "https://wiki.leagueoflegends.com/en-us/Legend:_Alacrity",
+      "wikiDataTemplate": "https://wiki.leagueoflegends.com/en-us/Template:Rune_data_Legend:_Alacrity",
+      "summaryZh": "基础额外攻速，并随“传说”层数（最多 10）提高。",
+      "values": [
+        {
+          "key": "baseAttackSpeed",
+          "desc": "基础额外攻速",
+          "wikiRaw": "3%",
+          "source": "Template:Rune data Legend: Alacrity|description",
+          "value": 3,
+          "unit": "%",
+          "sim": 300,
+          "simUnit": "bps"
+        },
+        {
+          "key": "attackSpeedPerStack",
+          "desc": "每层额外攻速",
+          "wikiRaw": "1.5%",
+          "source": "Template:Rune data Legend: Alacrity|description",
+          "value": 1.5,
+          "unit": "%",
+          "sim": 150,
+          "simUnit": "bps"
+        },
+        {
+          "key": "maxStacks",
+          "desc": "层数上限",
+          "wikiRaw": "up to 10",
+          "source": "Template:Rune data Legend: Alacrity|description2",
+          "value": 10
+        },
+        {
+          "key": "maxAttackSpeed",
+          "desc": "满层额外攻速",
+          "wikiRaw": "3+1.5*10",
+          "source": "Template:Rune data Legend: Alacrity|description",
+          "value": 18,
+          "unit": "%",
+          "sim": 1800,
+          "simUnit": "bps"
+        },
+        {
+          "key": "legendPointsPerStack",
+          "desc": "每层所需点数",
+          "wikiRaw": "100 points",
+          "source": "Template:Rune data Legend: *|description2",
+          "value": 100
+        },
+        {
+          "key": "pointsChampionTakedown",
+          "desc": "英雄参与击杀",
+          "wikiRaw": "100",
+          "source": "Template:Rune data Legend: *|description2",
+          "value": 100
+        },
+        {
+          "key": "pointsEpicMonster",
+          "desc": "史诗野怪参与击杀",
+          "wikiRaw": "100",
+          "source": "Template:Rune data Legend: *|description2",
+          "value": 100
+        },
+        {
+          "key": "pointsLargeMonster",
+          "desc": "大型野怪击杀",
+          "wikiRaw": "25",
+          "source": "Template:Rune data Legend: *|description2",
+          "value": 25
+        },
+        {
+          "key": "pointsMinion",
+          "desc": "小兵击杀",
+          "wikiRaw": "4",
+          "source": "Template:Rune data Legend: *|description2",
+          "value": 4
+        }
+      ],
+      "requiresMechanisms": [],
+      "notes": []
+    },
+    "legend_haste": {
+      "id": "legend_haste",
+      "nameEn": "Legend: Haste",
+      "nameZh": "传说：急速（待确认）",
+      "nameZhConfirmed": false,
+      "tree": "precision",
+      "row": 2,
+      "released": "Season 2024",
+      "wikiPage": "https://wiki.leagueoflegends.com/en-us/Legend:_Haste",
+      "wikiDataTemplate": "https://wiki.leagueoflegends.com/en-us/Template:Rune_data_Legend:_Haste",
+      "summaryZh": "每层“传说”提供基础技能（非大招）急速，最多 10 层。",
+      "values": [
+        {
+          "key": "basicAbilityHastePerStack",
+          "desc": "每层基础技能急速",
+          "wikiRaw": "{{fd|1.5}} basic ability haste",
+          "source": "Template:Rune data Legend: Haste|description",
+          "value": 1.5,
+          "unit": "haste"
+        },
+        {
+          "key": "maxStacks",
+          "desc": "层数上限",
+          "wikiRaw": "up to 10",
+          "source": "Template:Rune data Legend: Haste|description2",
+          "value": 10
+        },
+        {
+          "key": "maxHaste",
+          "desc": "满层",
+          "wikiRaw": "15",
+          "source": "Template:Rune data Legend: Haste|description",
+          "value": 15,
+          "unit": "haste"
+        },
+        {
+          "key": "legendPointsPerStack",
+          "desc": "每层所需点数",
+          "wikiRaw": "100 points",
+          "source": "Template:Rune data Legend: *|description2",
+          "value": 100
+        },
+        {
+          "key": "pointsChampionTakedown",
+          "desc": "英雄参与击杀",
+          "wikiRaw": "100",
+          "source": "Template:Rune data Legend: *|description2",
+          "value": 100
+        },
+        {
+          "key": "pointsEpicMonster",
+          "desc": "史诗野怪参与击杀",
+          "wikiRaw": "100",
+          "source": "Template:Rune data Legend: *|description2",
+          "value": 100
+        },
+        {
+          "key": "pointsLargeMonster",
+          "desc": "大型野怪击杀",
+          "wikiRaw": "25",
+          "source": "Template:Rune data Legend: *|description2",
+          "value": 25
+        },
+        {
+          "key": "pointsMinion",
+          "desc": "小兵击杀",
+          "wikiRaw": "4",
+          "source": "Template:Rune data Legend: *|description2",
+          "value": 4
+        }
+      ],
+      "requiresMechanisms": [],
+      "notes": []
+    },
+    "legend_bloodline": {
+      "id": "legend_bloodline",
+      "nameEn": "Legend: Bloodline",
+      "nameZh": "传说：血统",
+      "nameZhConfirmed": true,
+      "tree": "precision",
+      "row": 2,
+      "released": "Season 2018",
+      "wikiPage": "https://wiki.leagueoflegends.com/en-us/Legend:_Bloodline",
+      "wikiDataTemplate": "https://wiki.leagueoflegends.com/en-us/Template:Rune_data_Legend:_Bloodline",
+      "summaryZh": "每层“传说”提供生命偷取，最多 15 层；满层额外获得生命值。",
+      "values": [
+        {
+          "key": "lifeStealPerStack",
+          "desc": "每层生命偷取",
+          "wikiRaw": "0.45%",
+          "source": "Template:Rune data Legend: Bloodline|description",
+          "value": 0.45,
+          "unit": "%",
+          "sim": 45,
+          "simUnit": "bps"
+        },
+        {
+          "key": "maxStacks",
+          "desc": "层数上限",
+          "wikiRaw": "up to 15",
+          "source": "Template:Rune data Legend: Bloodline|description2",
+          "value": 15
+        },
+        {
+          "key": "maxLifeSteal",
+          "desc": "满层生命偷取",
+          "wikiRaw": "0.45*15",
+          "source": "Template:Rune data Legend: Bloodline|description",
+          "value": 6.75,
+          "unit": "%",
+          "sim": 675,
+          "simUnit": "bps"
+        },
+        {
+          "key": "maxStackBonusHealth",
+          "desc": "满层额外生命值",
+          "wikiRaw": "85",
+          "source": "Template:Rune data Legend: Bloodline|description",
+          "value": 85,
+          "unit": "health"
+        },
+        {
+          "key": "legendPointsPerStack",
+          "desc": "每层所需点数",
+          "wikiRaw": "100 points",
+          "source": "Template:Rune data Legend: *|description2",
+          "value": 100
+        },
+        {
+          "key": "pointsChampionTakedown",
+          "desc": "英雄参与击杀",
+          "wikiRaw": "100",
+          "source": "Template:Rune data Legend: *|description2",
+          "value": 100
+        },
+        {
+          "key": "pointsEpicMonster",
+          "desc": "史诗野怪参与击杀",
+          "wikiRaw": "100",
+          "source": "Template:Rune data Legend: *|description2",
+          "value": 100
+        },
+        {
+          "key": "pointsLargeMonster",
+          "desc": "大型野怪击杀",
+          "wikiRaw": "25",
+          "source": "Template:Rune data Legend: *|description2",
+          "value": 25
+        },
+        {
+          "key": "pointsMinion",
+          "desc": "小兵击杀",
+          "wikiRaw": "4",
+          "source": "Template:Rune data Legend: *|description2",
+          "value": 4
+        }
+      ],
+      "requiresMechanisms": [],
+      "notes": []
+    },
+    "coup_de_grace": {
+      "id": "coup_de_grace",
+      "nameEn": "Coup de Grace",
+      "nameZh": "致命一击",
+      "nameZhConfirmed": true,
+      "tree": "precision",
+      "row": 3,
+      "released": "Season 2018",
+      "wikiPage": "https://wiki.leagueoflegends.com/en-us/Coup_de_Grace",
+      "wikiDataTemplate": "https://wiki.leagueoflegends.com/en-us/Template:Rune_data_Coup_de_Grace",
+      "summaryZh": "对生命值低于 40% 的英雄造成的伤害提高（含真实伤害，惩戒除外）。",
+      "values": [
+        {
+          "key": "damageAmp",
+          "desc": "增伤",
+          "wikiRaw": "8%",
+          "source": "Template:Rune data Coup de Grace|description",
+          "value": 8,
+          "unit": "%",
+          "sim": 800,
+          "simUnit": "bps"
+        },
+        {
+          "key": "healthThreshold",
+          "desc": "目标生命值低于",
+          "wikiRaw": "40%",
+          "source": "Template:Rune data Coup de Grace|description",
+          "value": 40,
+          "unit": "%",
+          "sim": 4000,
+          "simUnit": "bps"
+        }
+      ],
+      "requiresMechanisms": [],
+      "notes": []
+    },
+    "cut_down": {
+      "id": "cut_down",
+      "nameEn": "Cut Down",
+      "nameZh": "砍倒",
+      "nameZhConfirmed": true,
+      "tree": "precision",
+      "row": 3,
+      "released": "Season 2018",
+      "wikiPage": "https://wiki.leagueoflegends.com/en-us/Cut_Down",
+      "wikiDataTemplate": "https://wiki.leagueoflegends.com/en-us/Template:Rune_data_Cut_Down",
+      "summaryZh": "对生命值高于 60% 的英雄造成的伤害提高（含真实伤害，惩戒除外）。",
+      "values": [
+        {
+          "key": "damageAmp",
+          "desc": "增伤",
+          "wikiRaw": "8%",
+          "source": "Template:Rune data Cut Down|description",
+          "value": 8,
+          "unit": "%",
+          "sim": 800,
+          "simUnit": "bps"
+        },
+        {
+          "key": "healthThreshold",
+          "desc": "目标生命值高于",
+          "wikiRaw": "60%",
+          "source": "Template:Rune data Cut Down|description",
+          "value": 60,
+          "unit": "%",
+          "sim": 6000,
+          "simUnit": "bps"
+        }
+      ],
+      "requiresMechanisms": [],
+      "notes": [
+        "V26.09 4/29 热修：修复增伤被应用两次的 bug。"
+      ]
+    },
+    "last_stand": {
+      "id": "last_stand",
+      "nameEn": "Last Stand",
+      "nameZh": "坚毅不倒",
+      "nameZhConfirmed": true,
+      "tree": "precision",
+      "row": 3,
+      "released": "Season 2018",
+      "wikiPage": "https://wiki.leagueoflegends.com/en-us/Last_Stand",
+      "wikiDataTemplate": "https://wiki.leagueoflegends.com/en-us/Template:Rune_data_Last_Stand",
+      "summaryZh": "自身生命值低于 60% 时对英雄增伤 5%，随已损失生命值线性提高，低于 30% 时为 11%。",
+      "values": [
+        {
+          "key": "damageAmpMin",
+          "desc": "自身生命值 <60% 时增伤",
+          "wikiRaw": "5%",
+          "source": "Template:Rune data Last Stand|description",
+          "value": 5,
+          "unit": "%",
+          "sim": 500,
+          "simUnit": "bps"
+        },
+        {
+          "key": "damageAmpMax",
+          "desc": "自身生命值 <30% 时增伤",
+          "wikiRaw": "11%",
+          "source": "Template:Rune data Last Stand|description",
+          "value": 11,
+          "unit": "%",
+          "sim": 1100,
+          "simUnit": "bps"
+        },
+        {
+          "key": "curve",
+          "desc": "增伤曲线",
+          "wikiRaw": "{{pp|0;0;0;0;5 to 11;11;11;11|0 to 90 for 10; 99}}（已损失生命值%）",
+          "source": "Last Stand|Notes",
+          "value": {
+            "missing%": [
+              0,
+              10,
+              20,
+              30,
+              40,
+              50,
+              60,
+              70,
+              80,
+              90,
+              99
+            ],
+            "amp%": [
+              0,
+              0,
+              0,
+              0,
+              5,
+              7,
+              9,
+              11,
+              11,
+              11,
+              11
+            ]
+          },
+          "formula": "missing% ∈[40,70]: amp = 5 + 6*(missing-40)/30；<40: 0；>70: 11"
+        }
+      ],
+      "requiresMechanisms": [],
+      "notes": []
+    },
+    "electrocute": {
+      "id": "electrocute",
+      "nameEn": "Electrocute",
+      "nameZh": "电刑",
+      "nameZhConfirmed": true,
+      "tree": "domination",
+      "row": "keystone",
+      "released": "Season 2018",
+      "wikiPage": "https://wiki.leagueoflegends.com/en-us/Electrocute",
+      "wikiDataTemplate": "https://wiki.leagueoflegends.com/en-us/Template:Rune_data_Electrocute",
+      "summaryZh": "普攻、技能、道具效果、召唤师技能、控制和持续伤害对同一英雄施加层数（每施法实例每英雄 1 层），3 秒内（不刷新）叠满 3 层，0.25 秒后落雷造成可变类型伤害。",
+      "values": [
+        {
+          "key": "stacksRequired",
+          "desc": "所需层数",
+          "wikiRaw": "3",
+          "source": "Template:Rune data Electrocute|description",
+          "value": 3
+        },
+        {
+          "key": "window",
+          "desc": "叠层窗口（从第 1 层起，不刷新）",
+          "wikiRaw": "3",
+          "source": "Template:Rune data Electrocute|description",
+          "value": 3,
+          "unit": "s",
+          "sim": 60,
+          "simUnit": "tick"
+        },
+        {
+          "key": "delay",
+          "desc": "落雷延迟",
+          "wikiRaw": "0.25",
+          "source": "Template:Rune data Electrocute|description",
+          "value": 0.25,
+          "unit": "s",
+          "sim": 5,
+          "simUnit": "tick"
+        },
+        {
+          "key": "damage",
+          "desc": "伤害",
+          "wikiRaw": "{{pp|60 + 10 * x|1 to 20 by 1}}",
+          "source": "Template:Rune data Electrocute|description",
+          "formula": "60 + 10*L（70–240）",
+          "byLevel1to18": [
+            70.0,
+            80.0,
+            90.0,
+            100.0,
+            110.0,
+            120.0,
+            130.0,
+            140.0,
+            150.0,
+            160.0,
+            170.0,
+            180.0,
+            190.0,
+            200.0,
+            210.0,
+            220.0,
+            230.0,
+            240.0
+          ],
+          "unit": "physical/magic (variable)"
+        },
+        {
+          "key": "bonusAdRatio",
+          "desc": "额外AD 系数",
+          "wikiRaw": "10%",
+          "source": "Template:Rune data Electrocute|description",
+          "value": 10,
+          "unit": "% ratio",
+          "sim": 1000,
+          "simUnit": "bps"
+        },
+        {
+          "key": "apRatio",
+          "desc": "AP 系数",
+          "wikiRaw": "5%",
+          "source": "Template:Rune data Electrocute|description",
+          "value": 5,
+          "unit": "% ratio",
+          "sim": 500,
+          "simUnit": "bps"
+        },
+        {
+          "key": "cooldown",
+          "desc": "冷却",
+          "wikiRaw": "20",
+          "source": "Template:Rune data Electrocute|cooldown",
+          "value": 20,
+          "unit": "s",
+          "sim": 400,
+          "simUnit": "tick"
+        }
+      ],
+      "requiresMechanisms": [],
+      "notes": [
+        "可变伤害：AD 系数贡献大→物理，AP 贡献大→魔法，相等/均为 0 → 魔法（description2）。仓库现用 adaptive() 按 bonusAP>bonusAD 判断，平手时给物理，与 wiki 默认魔法不同。"
+      ]
+    },
+    "dark_harvest": {
+      "id": "dark_harvest",
+      "nameEn": "Dark Harvest",
+      "nameZh": "黑暗收割",
+      "nameZhConfirmed": true,
+      "tree": "domination",
+      "row": "keystone",
+      "released": "Season 2018",
+      "wikiPage": "https://wiki.leagueoflegends.com/en-us/Dark_Harvest",
+      "wikiDataTemplate": "https://wiki.leagueoflegends.com/en-us/Template:Rune_data_Dark_Harvest",
+      "summaryZh": "对生命值低于 50% 的英雄造成宠物或非触发伤害时，额外造成自适应伤害，1.75 秒后收割 1 灵魂；35 秒冷却，参与击杀英雄时重置为 1 秒。冷却外由小兵/野怪/防御塔完成的击杀记到你头上也能收割灵魂。",
+      "values": [
+        {
+          "key": "healthThreshold",
+          "desc": "目标生命值低于",
+          "wikiRaw": "50%",
+          "source": "Template:Rune data Dark Harvest|description",
+          "value": 50,
+          "unit": "%",
+          "sim": 5000,
+          "simUnit": "bps"
+        },
+        {
+          "key": "baseDamage",
+          "desc": "基础伤害",
+          "wikiRaw": "30",
+          "source": "Template:Rune data Dark Harvest|description",
+          "value": 30,
+          "unit": "adaptive damage"
+        },
+        {
+          "key": "damagePerSoul",
+          "desc": "每灵魂",
+          "wikiRaw": "11",
+          "source": "Template:Rune data Dark Harvest|description",
+          "value": 11,
+          "unit": "adaptive damage"
+        },
+        {
+          "key": "bonusAdRatio",
+          "desc": "额外AD 系数",
+          "wikiRaw": "10%",
+          "source": "Template:Rune data Dark Harvest|description",
+          "value": 10,
+          "unit": "% ratio",
+          "sim": 1000,
+          "simUnit": "bps"
+        },
+        {
+          "key": "apRatio",
+          "desc": "AP 系数",
+          "wikiRaw": "5%",
+          "source": "Template:Rune data Dark Harvest|description",
+          "value": 5,
+          "unit": "% ratio",
+          "sim": 500,
+          "simUnit": "bps"
+        },
+        {
+          "key": "soulDelay",
+          "desc": "收割延迟",
+          "wikiRaw": "1.75",
+          "source": "Template:Rune data Dark Harvest|description",
+          "value": 1.75,
+          "unit": "s",
+          "sim": 35,
+          "simUnit": "tick"
+        },
+        {
+          "key": "cooldown",
+          "desc": "冷却",
+          "wikiRaw": "35",
+          "source": "Template:Rune data Dark Harvest|cooldown",
+          "value": 35,
+          "unit": "s",
+          "sim": 700,
+          "simUnit": "tick"
+        },
+        {
+          "key": "cooldownOnTakedown",
+          "desc": "参与击杀后冷却重置为",
+          "wikiRaw": "1",
+          "source": "Template:Rune data Dark Harvest|description",
+          "value": 1,
+          "unit": "s",
+          "sim": 20,
+          "simUnit": "tick"
+        },
+        {
+          "key": "minDamageToTrigger",
+          "desc": "最低触发伤害",
+          "wikiRaw": "does not trigger on damage lower than 2",
+          "source": "Dark Harvest|Notes",
+          "value": 2
+        }
+      ],
+      "requiresMechanisms": [],
+      "notes": []
+    },
+    "hail_of_blades": {
+      "id": "hail_of_blades",
+      "nameEn": "Hail of Blades",
+      "nameZh": "丛刃",
+      "nameZhConfirmed": true,
+      "tree": "domination",
+      "row": "keystone",
+      "released": "Season 2018",
+      "wikiPage": "https://wiki.leagueoflegends.com/en-us/Hail_of_Blades",
+      "wikiDataTemplate": "https://wiki.leagueoflegends.com/en-us/Template:Rune_data_Hail_of_Blades",
+      "summaryZh": "开始对英雄攻击前摇即触发，前摇完成获得 2 层（3 秒，普攻 on-attack 刷新）；触发攻击本身也享受加成。期间获得大量攻速、可突破攻速上限，普攻附带额外真实伤害；每次普攻重置额外 +1 层，最多 2 次。效果结束后 10 秒冷却。",
+      "values": [
+        {
+          "key": "stacksOnWindup",
+          "desc": "前摇完成获得层数",
+          "wikiRaw": "2 stacks",
+          "source": "Template:Rune data Hail of Blades|description",
+          "value": 2
+        },
+        {
+          "key": "empoweredAttacksBase",
+          "desc": "基础受强化普攻数",
+          "wikiRaw": "3（含触发攻击；Notes 追踪器基数 3）",
+          "source": "Hail of Blades|Notes",
+          "value": 3
+        },
+        {
+          "key": "extraStacksFromResets",
+          "desc": "普攻重置额外层数上限",
+          "wikiRaw": "up to 2 times",
+          "source": "Template:Rune data Hail of Blades|description",
+          "value": 2
+        },
+        {
+          "key": "duration",
+          "desc": "持续（普攻刷新）",
+          "wikiRaw": "3",
+          "source": "Template:Rune data Hail of Blades|description",
+          "value": 3,
+          "unit": "s",
+          "sim": 60,
+          "simUnit": "tick"
+        },
+        {
+          "key": "attackSpeed",
+          "desc": "额外攻速",
+          "wikiRaw": "{{rd|90%|60%}}",
+          "source": "Template:Rune data Hail of Blades|description2",
+          "melee": 90,
+          "ranged": 60,
+          "unit": "%",
+          "sim": {
+            "melee": 9000,
+            "ranged": 6000
+          },
+          "simUnit": "bps"
+        },
+        {
+          "key": "attackSpeedCap",
+          "desc": "攻速上限放宽到",
+          "wikiRaw": "{{fd|90.0}}",
+          "source": "Hail of Blades|Notes",
+          "value": 90.0,
+          "unit": "attacks/s"
+        },
+        {
+          "key": "trueDamage",
+          "desc": "强化普攻额外真实伤害",
+          "wikiRaw": "{{pp|2 + (20-2)/17*(x-1) for 20}}",
+          "source": "Template:Rune data Hail of Blades|description2",
+          "formula": "2 + 18/17*(L-1)",
+          "byLevel1to18": [
+            2.0,
+            3.0588,
+            4.1176,
+            5.1765,
+            6.2353,
+            7.2941,
+            8.3529,
+            9.4118,
+            10.4706,
+            11.5294,
+            12.5882,
+            13.6471,
+            14.7059,
+            15.7647,
+            16.8235,
+            17.8824,
+            18.9412,
+            20.0
+          ],
+          "unit": "true damage"
+        },
+        {
+          "key": "trueDamageBonusAdRatio",
+          "desc": "真伤 额外AD 系数",
+          "wikiRaw": "12%",
+          "source": "Template:Rune data Hail of Blades|description2",
+          "value": 12,
+          "unit": "% ratio",
+          "sim": 1200,
+          "simUnit": "bps"
+        },
+        {
+          "key": "trueDamageApRatio",
+          "desc": "真伤 AP 系数",
+          "wikiRaw": "10%",
+          "source": "Template:Rune data Hail of Blades|description2",
+          "value": 10,
+          "unit": "% ratio",
+          "sim": 1000,
+          "simUnit": "bps"
+        },
+        {
+          "key": "cooldown",
+          "desc": "冷却（效果结束后开始）",
+          "wikiRaw": "10",
+          "source": "Template:Rune data Hail of Blades|cooldown",
+          "value": 10,
+          "unit": "s",
+          "sim": 200,
+          "simUnit": "tick"
+        }
+      ],
+      "requiresMechanisms": [],
+      "notes": []
+    },
+    "cheap_shot": {
+      "id": "cheap_shot",
+      "nameEn": "Cheap Shot",
+      "nameZh": "恶意中伤",
+      "nameZhConfirmed": true,
+      "tree": "domination",
+      "row": 1,
+      "released": "Season 2018",
+      "wikiPage": "https://wiki.leagueoflegends.com/en-us/Cheap_Shot",
+      "wikiDataTemplate": "https://wiki.leagueoflegends.com/en-us/Template:Rune_data_Cheap_Shot",
+      "summaryZh": "对已受特定控制（定身、致盲、缴械、禁锢移动、致近视、变形、沉默、减速）的英雄造成非触发伤害时，额外造成真实伤害。",
+      "values": [
+        {
+          "key": "trueDamage",
+          "desc": "额外真实伤害",
+          "wikiRaw": "{{pp|10 + (45-10)/17*(x-1)|1 to 20 by 1}}",
+          "source": "Template:Rune data Cheap Shot|description",
+          "formula": "10 + 35/17*(L-1)",
+          "byLevel1to18": [
+            10.0,
+            12.0588,
+            14.1176,
+            16.1765,
+            18.2353,
+            20.2941,
+            22.3529,
+            24.4118,
+            26.4706,
+            28.5294,
+            30.5882,
+            32.6471,
+            34.7059,
+            36.7647,
+            38.8235,
+            40.8824,
+            42.9412,
+            45.0
+          ],
+          "unit": "true damage"
+        },
+        {
+          "key": "cooldown",
+          "desc": "冷却",
+          "wikiRaw": "4",
+          "source": "Template:Rune data Cheap Shot|cooldown",
+          "value": 4,
+          "unit": "s",
+          "sim": 80,
+          "simUnit": "tick"
+        },
+        {
+          "key": "validCc",
+          "desc": "有效控制",
+          "wikiRaw": "Immobilize, Blind, Disarm, Ground, Nearsight, Polymorph, Silence, Slow",
+          "source": "Template:Rune data Cheap Shot|description2",
+          "value": [
+            "immobilize",
+            "blind",
+            "disarm",
+            "ground",
+            "nearsight",
+            "polymorph",
+            "silence",
+            "slow"
+          ]
+        }
+      ],
+      "requiresMechanisms": [],
+      "notes": [
+        "目标必须在本次攻击/技能命中前已受控（description3）。"
+      ]
+    },
+    "taste_of_blood": {
+      "id": "taste_of_blood",
+      "nameEn": "Taste of Blood",
+      "nameZh": "血之滋味",
+      "nameZhConfirmed": true,
+      "tree": "domination",
+      "row": 1,
+      "released": "Season 2018",
+      "wikiPage": "https://wiki.leagueoflegends.com/en-us/Taste_of_Blood",
+      "wikiDataTemplate": "https://wiki.leagueoflegends.com/en-us/Template:Rune_data_Taste_of_Blood",
+      "summaryZh": "对敌方英雄造成伤害时治疗自身；满血不触发。",
+      "values": [
+        {
+          "key": "heal",
+          "desc": "治疗",
+          "wikiRaw": "{{pp|16 + (40-16)/17*(x-1)|1 to 20 by 1}}",
+          "source": "Template:Rune data Taste of Blood|description",
+          "formula": "16 + 24/17*(L-1)",
+          "byLevel1to18": [
+            16.0,
+            17.4118,
+            18.8235,
+            20.2353,
+            21.6471,
+            23.0588,
+            24.4706,
+            25.8824,
+            27.2941,
+            28.7059,
+            30.1176,
+            31.5294,
+            32.9412,
+            34.3529,
+            35.7647,
+            37.1765,
+            38.5882,
+            40.0
+          ],
+          "unit": "heal"
+        },
+        {
+          "key": "bonusAdRatio",
+          "desc": "额外AD 系数",
+          "wikiRaw": "10%",
+          "source": "Template:Rune data Taste of Blood|description",
+          "value": 10,
+          "unit": "% ratio",
+          "sim": 1000,
+          "simUnit": "bps"
+        },
+        {
+          "key": "apRatio",
+          "desc": "AP 系数",
+          "wikiRaw": "5%",
+          "source": "Template:Rune data Taste of Blood|description",
+          "value": 5,
+          "unit": "% ratio",
+          "sim": 500,
+          "simUnit": "bps"
+        },
+        {
+          "key": "cooldown",
+          "desc": "冷却",
+          "wikiRaw": "20",
+          "source": "Template:Rune data Taste of Blood|cooldown",
+          "value": 20,
+          "unit": "s",
+          "sim": 400,
+          "simUnit": "tick"
+        }
+      ],
+      "requiresMechanisms": [],
+      "notes": []
+    },
+    "sudden_impact": {
+      "id": "sudden_impact",
+      "nameEn": "Sudden Impact",
+      "nameZh": "猛然冲击",
+      "nameZhConfirmed": true,
+      "tree": "domination",
+      "row": 1,
+      "released": "Season 2018",
+      "wikiPage": "https://wiki.leagueoflegends.com/en-us/Sudden_Impact",
+      "wikiDataTemplate": "https://wiki.leagueoflegends.com/en-us/Template:Rune_data_Sudden_Impact",
+      "summaryZh": "冲刺、闪烁或脱离潜行后 4 秒内对敌方英雄造成伤害，额外造成真实伤害。",
+      "values": [
+        {
+          "key": "window",
+          "desc": "窗口",
+          "wikiRaw": "4",
+          "source": "Template:Rune data Sudden Impact|description",
+          "value": 4,
+          "unit": "s",
+          "sim": 80,
+          "simUnit": "tick"
+        },
+        {
+          "key": "trueDamage",
+          "desc": "额外真实伤害",
+          "wikiRaw": "{{pp|20 to 80}}",
+          "source": "Template:Rune data Sudden Impact|description",
+          "formula": "20 + 60/17*(L-1)",
+          "byLevel1to18": [
+            20.0,
+            23.5294,
+            27.0588,
+            30.5882,
+            34.1176,
+            37.6471,
+            41.1765,
+            44.7059,
+            48.2353,
+            51.7647,
+            55.2941,
+            58.8235,
+            62.3529,
+            65.8824,
+            69.4118,
+            72.9412,
+            76.4706,
+            80.0
+          ],
+          "unit": "true damage"
+        },
+        {
+          "key": "cooldown",
+          "desc": "冷却（效果结算或过期后开始）",
+          "wikiRaw": "10",
+          "source": "Template:Rune data Sudden Impact|cooldown",
+          "value": 10,
+          "unit": "s",
+          "sim": 200,
+          "simUnit": "tick"
+        }
+      ],
+      "requiresMechanisms": [
+        "冲刺/闪烁/潜行退出事件"
+      ],
+      "notes": [
+        "突进（lunge）不触发（Notes）。"
+      ]
+    },
+    "sixth_sense": {
+      "id": "sixth_sense",
+      "nameEn": "Sixth Sense",
+      "nameZh": "第六感（待确认）",
+      "nameZhConfirmed": false,
+      "tree": "domination",
+      "row": 2,
+      "released": "2025 Annual Cycle",
+      "wikiPage": "https://wiki.leagueoflegends.com/en-us/Sixth_Sense",
+      "wikiDataTemplate": "https://wiki.leagueoflegends.com/en-us/Template:Rune_data_Sixth_Sense",
+      "summaryZh": "靠近未被追踪的敌方守卫时，自动为其标记守卫计时器；11 级起还会真视显形该守卫 10 秒。",
+      "values": [
+        {
+          "key": "range",
+          "desc": "触发范围",
+          "wikiRaw": "900",
+          "source": "Template:Rune data Sixth Sense|range",
+          "value": 900,
+          "unit": "game unit",
+          "sim": 900,
+          "simUnit": "unit (1:1)"
+        },
+        {
+          "key": "revealDuration",
+          "desc": "11 级起真视显形",
+          "wikiRaw": "10",
+          "source": "Template:Rune data Sixth Sense|description2",
+          "value": 10,
+          "unit": "s",
+          "sim": 200,
+          "simUnit": "tick"
+        },
+        {
+          "key": "revealLevel",
+          "desc": "显形解锁等级",
+          "wikiRaw": "11",
+          "source": "Template:Rune data Sixth Sense|description2",
+          "value": 11
+        },
+        {
+          "key": "cooldown",
+          "desc": "冷却",
+          "wikiRaw": "250",
+          "source": "Template:Rune data Sixth Sense|cooldown",
+          "value": 250,
+          "unit": "s",
+          "sim": 5000,
+          "simUnit": "tick",
+          "note": "V25.05 起所有英雄统一 250 秒"
+        }
+      ],
+      "requiresMechanisms": [
+        "敌方守卫计时信息",
+        "真视显形"
+      ],
+      "notes": []
+    },
+    "grisly_mementos": {
+      "id": "grisly_mementos",
+      "nameEn": "Grisly Mementos",
+      "nameZh": "骇人战利品（待确认）",
+      "nameZhConfirmed": false,
+      "tree": "domination",
+      "row": 2,
+      "released": "2025 Annual Cycle",
+      "wikiPage": "https://wiki.leagueoflegends.com/en-us/Grisly_Mementos",
+      "wikiDataTemplate": "https://wiki.leagueoflegends.com/en-us/Template:Rune_data_Grisly_Mementos",
+      "summaryZh": "参与击杀英雄获得“纪念品”层（最多 18），每层提供饰品急速。",
+      "values": [
+        {
+          "key": "trinketHastePerStack",
+          "desc": "每层饰品急速",
+          "wikiRaw": "6",
+          "source": "Template:Rune data Grisly Mementos|description",
+          "value": 6,
+          "unit": "trinket haste"
+        },
+        {
+          "key": "maxStacks",
+          "desc": "层数上限",
+          "wikiRaw": "18",
+          "source": "Template:Rune data Grisly Mementos|description2",
+          "value": 18
+        },
+        {
+          "key": "maxTrinketHaste",
+          "desc": "满层饰品急速",
+          "wikiRaw": "108",
+          "source": "Template:Rune data Grisly Mementos|description",
+          "value": 108,
+          "unit": "trinket haste"
+        },
+        {
+          "key": "noWardModeSummonerHastePerStack",
+          "desc": "无守卫模式：每层召唤师技能急速（上限 54）",
+          "wikiRaw": "3 / 54",
+          "source": "Grisly Mementos|Notes",
+          "value": {
+            "perStack": 3,
+            "max": 54
+          }
+        }
+      ],
+      "requiresMechanisms": [
+        "饰品急速"
+      ],
+      "notes": []
+    },
+    "deep_ward": {
+      "id": "deep_ward",
+      "nameEn": "Deep Ward",
+      "nameZh": "深入守卫（待确认）",
+      "nameZhConfirmed": false,
+      "tree": "domination",
+      "row": 2,
+      "released": "2025 Annual Cycle",
+      "wikiPage": "https://wiki.leagueoflegends.com/en-us/Deep_Ward",
+      "wikiDataTemplate": "https://wiki.leagueoflegends.com/en-us/Template:Rune_data_Deep_Ward",
+      "summaryZh": "放在敌方野区的隐形守卫/图腾守卫为“深入”守卫：+1 额外生命值，持续时间延长；9 级起河道守卫也算。",
+      "values": [
+        {
+          "key": "bonusWardHealth",
+          "desc": "深入守卫额外生命值",
+          "wikiRaw": "1",
+          "source": "Template:Rune data Deep Ward|description",
+          "value": 1
+        },
+        {
+          "key": "stealthWardExtraDuration",
+          "desc": "隐形守卫延长（按全场平均英雄等级）",
+          "wikiRaw": "{{pp|30 to 45|type=average champion level}}",
+          "source": "Template:Rune data Deep Ward|description",
+          "byLevel1to18": [
+            30.0,
+            30.8824,
+            31.7647,
+            32.6471,
+            33.5294,
+            34.4118,
+            35.2941,
+            36.1765,
+            37.0588,
+            37.9412,
+            38.8235,
+            39.7059,
+            40.5882,
+            41.4706,
+            42.3529,
+            43.2353,
+            44.1176,
+            45.0
+          ],
+          "unit": "s",
+          "sim": [
+            600,
+            618,
+            635,
+            653,
+            671,
+            688,
+            706,
+            724,
+            741,
+            759,
+            776,
+            794,
+            812,
+            829,
+            847,
+            865,
+            882,
+            900
+          ],
+          "simUnit": "tick"
+        },
+        {
+          "key": "totemWardExtraDuration",
+          "desc": "图腾守卫延长（按平均等级）",
+          "wikiRaw": "{{pp|45 to 150|type=average champion level}}",
+          "source": "Template:Rune data Deep Ward|description",
+          "byLevel1to18": [
+            45.0,
+            51.1765,
+            57.3529,
+            63.5294,
+            69.7059,
+            75.8824,
+            82.0588,
+            88.2353,
+            94.4118,
+            100.5882,
+            106.7647,
+            112.9412,
+            119.1176,
+            125.2941,
+            131.4706,
+            137.6471,
+            143.8235,
+            150.0
+          ],
+          "unit": "s",
+          "sim": [
+            900,
+            1024,
+            1147,
+            1271,
+            1394,
+            1518,
+            1641,
+            1765,
+            1888,
+            2012,
+            2135,
+            2259,
+            2382,
+            2506,
+            2629,
+            2753,
+            2876,
+            3000
+          ],
+          "simUnit": "tick"
+        },
+        {
+          "key": "riverLevel",
+          "desc": "河道守卫计入的等级",
+          "wikiRaw": "9",
+          "source": "Template:Rune data Deep Ward|description2",
+          "value": 9
+        }
+      ],
+      "requiresMechanisms": [
+        "敌方野区区域判定",
+        "河道区域",
+        "守卫生命值/持续时间",
+        "全场平均等级"
+      ],
+      "notes": []
+    },
+    "treasure_hunter": {
+      "id": "treasure_hunter",
+      "nameEn": "Treasure Hunter",
+      "nameZh": "寻宝猎人",
+      "nameZhConfirmed": true,
+      "tree": "domination",
+      "row": 3,
+      "released": "Season 2022",
+      "wikiPage": "https://wiki.leagueoflegends.com/en-us/Treasure_Hunter",
+      "wikiDataTemplate": "https://wiki.leagueoflegends.com/en-us/Template:Rune_data_Treasure_Hunter",
+      "summaryZh": "每个不同英雄的首次参与击杀获得赏金猎人层并获得金币，金币随层数提高。",
+      "values": [
+        {
+          "key": "goldBase",
+          "desc": "基础金币",
+          "wikiRaw": "50",
+          "source": "Template:Rune data Treasure Hunter|description",
+          "value": 50,
+          "unit": "gold"
+        },
+        {
+          "key": "goldPerStack",
+          "desc": "每层额外金币",
+          "wikiRaw": "20",
+          "source": "Template:Rune data Treasure Hunter|description",
+          "value": 20,
+          "unit": "gold"
+        },
+        {
+          "key": "goldByTakedown",
+          "desc": "第 1–5 次独特击杀金币",
+          "wikiRaw": "50/70/90/110/130",
+          "source": "Template:Rune data Treasure Hunter|description2",
+          "value": [
+            50,
+            70,
+            90,
+            110,
+            130
+          ],
+          "unit": "gold"
+        },
+        {
+          "key": "goldTotal",
+          "desc": "累计上限",
+          "wikiRaw": "450",
+          "source": "Template:Rune data Treasure Hunter|description",
+          "value": 450,
+          "unit": "gold"
+        },
+        {
+          "key": "maxStacks",
+          "desc": "赏金猎人上限",
+          "wikiRaw": "5（每个独特英雄 1 层）",
+          "source": "Template:Rune data Treasure Hunter|description3",
+          "value": 5
+        }
+      ],
+      "requiresMechanisms": [],
+      "notes": []
+    },
+    "relentless_hunter": {
+      "id": "relentless_hunter",
+      "nameEn": "Relentless Hunter",
+      "nameZh": "无情猎手",
+      "nameZhConfirmed": true,
+      "tree": "domination",
+      "row": 3,
+      "released": "Season 2018",
+      "wikiPage": "https://wiki.leagueoflegends.com/en-us/Relentless_Hunter",
+      "wikiDataTemplate": "https://wiki.leagueoflegends.com/en-us/Template:Rune_data_Relentless_Hunter",
+      "summaryZh": "脱战时每层赏金猎人提供固定额外移速，最多 5 层。",
+      "values": [
+        {
+          "key": "flatMsPerStack",
+          "desc": "每层额外移速（固定值）",
+          "wikiRaw": "8",
+          "source": "Template:Rune data Relentless Hunter|description",
+          "value": 8,
+          "unit": "flat MS"
+        },
+        {
+          "key": "maxFlatMs",
+          "desc": "满层",
+          "wikiRaw": "40",
+          "source": "Template:Rune data Relentless Hunter|description",
+          "value": 40,
+          "unit": "flat MS"
+        },
+        {
+          "key": "outOfCombatAfter",
+          "desc": "脱战 5 秒后立刻获得",
+          "wikiRaw": "5",
+          "source": "Relentless Hunter|Notes",
+          "value": 5,
+          "unit": "s",
+          "sim": 100,
+          "simUnit": "tick"
+        }
+      ],
+      "requiresMechanisms": [],
+      "notes": []
+    },
+    "ultimate_hunter": {
+      "id": "ultimate_hunter",
+      "nameEn": "Ultimate Hunter",
+      "nameZh": "终极猎人",
+      "nameZhConfirmed": true,
+      "tree": "domination",
+      "row": 3,
+      "released": "Season 2018",
+      "wikiPage": "https://wiki.leagueoflegends.com/en-us/Ultimate_Hunter",
+      "wikiDataTemplate": "https://wiki.leagueoflegends.com/en-us/Template:Rune_data_Ultimate_Hunter",
+      "summaryZh": "获得大招急速，并随赏金猎人层数提高。",
+      "values": [
+        {
+          "key": "baseUltHaste",
+          "desc": "基础大招急速",
+          "wikiRaw": "6",
+          "source": "Template:Rune data Ultimate Hunter|description",
+          "value": 6,
+          "unit": "ultimate haste"
+        },
+        {
+          "key": "ultHastePerStack",
+          "desc": "每层",
+          "wikiRaw": "5",
+          "source": "Template:Rune data Ultimate Hunter|description",
+          "value": 5,
+          "unit": "ultimate haste"
+        },
+        {
+          "key": "maxUltHaste",
+          "desc": "满层（5 层）",
+          "wikiRaw": "31",
+          "source": "Template:Rune data Ultimate Hunter|description",
+          "value": 31,
+          "unit": "ultimate haste"
+        }
+      ],
+      "requiresMechanisms": [
+        "大招急速（按技能栏位分开的急速）"
+      ],
+      "notes": []
+    },
+    "summon_aery": {
+      "id": "summon_aery",
+      "nameEn": "Summon Aery",
+      "nameZh": "召唤：艾黎",
+      "nameZhConfirmed": true,
+      "tree": "sorcery",
+      "row": "keystone",
+      "released": "Season 2018",
+      "wikiPage": "https://wiki.leagueoflegends.com/en-us/Summon_Aery",
+      "wikiDataTemplate": "https://wiki.leagueoflegends.com/en-us/Template:Rune_data_Summon_Aery",
+      "summaryZh": "普攻、技能、道具效果伤害英雄时派出艾黎（0.45 秒扑击）造成自适应伤害；治疗/护盾/增益友方英雄时艾黎飞去（0.35 秒）提供 2.5 秒护盾。艾黎在目标身上停留约 2 秒后飞回，回到身边前不能再派出。",
+      "values": [
+        {
+          "key": "damage",
+          "desc": "伤害",
+          "wikiRaw": "{{pp|10 + (40/17)*(x-1)|1 to 20 by 1}}",
+          "source": "Template:Rune data Summon Aery|description",
+          "formula": "10 + 40/17*(L-1)",
+          "byLevel1to18": [
+            10.0,
+            12.3529,
+            14.7059,
+            17.0588,
+            19.4118,
+            21.7647,
+            24.1176,
+            26.4706,
+            28.8235,
+            31.1765,
+            33.5294,
+            35.8824,
+            38.2353,
+            40.5882,
+            42.9412,
+            45.2941,
+            47.6471,
+            50.0
+          ],
+          "unit": "adaptive damage"
+        },
+        {
+          "key": "damageBonusAdRatio",
+          "desc": "伤害 额外AD 系数",
+          "wikiRaw": "10%",
+          "source": "Template:Rune data Summon Aery|description",
+          "value": 10,
+          "unit": "% ratio",
+          "sim": 1000,
+          "simUnit": "bps"
+        },
+        {
+          "key": "damageApRatio",
+          "desc": "伤害 AP 系数",
+          "wikiRaw": "5%",
+          "source": "Template:Rune data Summon Aery|description",
+          "value": 5,
+          "unit": "% ratio",
+          "sim": 500,
+          "simUnit": "bps"
+        },
+        {
+          "key": "pounceTime",
+          "desc": "扑向敌人用时",
+          "wikiRaw": "0.45",
+          "source": "Template:Rune data Summon Aery|description",
+          "value": 0.45,
+          "unit": "s",
+          "sim": 9,
+          "simUnit": "tick"
+        },
+        {
+          "key": "shield",
+          "desc": "护盾",
+          "wikiRaw": "{{pp|20 + (100-20)/17*(x-1)|1 to 20 by 1}}",
+          "source": "Template:Rune data Summon Aery|description",
+          "formula": "20 + 80/17*(L-1)",
+          "byLevel1to18": [
+            20.0,
+            24.7059,
+            29.4118,
+            34.1176,
+            38.8235,
+            43.5294,
+            48.2353,
+            52.9412,
+            57.6471,
+            62.3529,
+            67.0588,
+            71.7647,
+            76.4706,
+            81.1765,
+            85.8824,
+            90.5882,
+            95.2941,
+            100.0
+          ],
+          "unit": "shield"
+        },
+        {
+          "key": "shieldBonusAdRatio",
+          "desc": "护盾 额外AD 系数",
+          "wikiRaw": "10%",
+          "source": "Template:Rune data Summon Aery|description",
+          "value": 10,
+          "unit": "% ratio",
+          "sim": 1000,
+          "simUnit": "bps"
+        },
+        {
+          "key": "shieldApRatio",
+          "desc": "护盾 AP 系数",
+          "wikiRaw": "5%",
+          "source": "Template:Rune data Summon Aery|description",
+          "value": 5,
+          "unit": "% ratio",
+          "sim": 500,
+          "simUnit": "bps"
+        },
+        {
+          "key": "shieldDuration",
+          "desc": "护盾持续",
+          "wikiRaw": "2.5",
+          "source": "Template:Rune data Summon Aery|description",
+          "value": 2.5,
+          "unit": "s",
+          "sim": 50,
+          "simUnit": "tick"
+        },
+        {
+          "key": "allyTravelTime",
+          "desc": "飞向友军用时",
+          "wikiRaw": "0.35",
+          "source": "Template:Rune data Summon Aery|description",
+          "value": 0.35,
+          "unit": "s",
+          "sim": 7,
+          "simUnit": "tick"
+        },
+        {
+          "key": "lingerTime",
+          "desc": "停留（略少于）",
+          "wikiRaw": "2",
+          "source": "Template:Rune data Summon Aery|description2",
+          "value": 2,
+          "unit": "s",
+          "sim": 40,
+          "simUnit": "tick"
+        },
+        {
+          "key": "returnSpeedInitial",
+          "desc": "返回初速（1–5/6–10/11+ 级）",
+          "wikiRaw": "200 / 300 / 600",
+          "source": "Template:Rune data Summon Aery|description2",
+          "value": {
+            "L1-5": 200,
+            "L6-10": 300,
+            "L11+": 600
+          },
+          "unit": "units/s"
+        },
+        {
+          "key": "returnAccel",
+          "desc": "返回加速",
+          "wikiRaw": "+10 speed per 51 units",
+          "source": "Template:Rune data Summon Aery|description2",
+          "value": {
+            "speedGain": 10,
+            "perUnits": 51
+          }
+        },
+        {
+          "key": "pickupRadius",
+          "desc": "靠近拾取半径与加速",
+          "wikiRaw": "+2000 speed per 51 units within 200 units",
+          "source": "Template:Rune data Summon Aery|description2",
+          "value": {
+            "radius": 200,
+            "speedGain": 2000,
+            "perUnits": 51
+          }
+        },
+        {
+          "key": "cooldown",
+          "desc": "冷却",
+          "wikiRaw": "（无固定冷却，由往返时间决定）",
+          "source": "Template:Rune data Summon Aery|cooldown",
+          "note": "wiki cooldown 字段为空；需按飞行/停留/返回模拟，或用近似固定冷却"
+        }
+      ],
+      "requiresMechanisms": [
+        "艾黎飞行单位/往返时间模拟"
+      ],
+      "notes": [
+        "持续性触发伤害不触发（description3）。"
+      ]
+    },
+    "arcane_comet": {
+      "id": "arcane_comet",
+      "nameEn": "Arcane Comet",
+      "nameZh": "奥术彗星",
+      "nameZhConfirmed": true,
+      "tree": "sorcery",
+      "row": "keystone",
+      "released": "Season 2018",
+      "wikiPage": "https://wiki.leagueoflegends.com/en-us/Arcane_Comet",
+      "wikiDataTemplate": "https://wiki.leagueoflegends.com/en-us/Template:Rune_data_Arcane_Comet",
+      "summaryZh": "对英雄造成技能或宠物伤害时，向其当前位置投掷彗星，0.8 秒后落地对 140 半径内敌人造成可变类型伤害；伤害随彗星飞行距离提高（0–750 单位：+0–100%）。",
+      "values": [
+        {
+          "key": "landDelay",
+          "desc": "落地延迟",
+          "wikiRaw": "0.8",
+          "source": "Template:Rune data Arcane Comet|description",
+          "value": 0.8,
+          "unit": "s",
+          "sim": 16,
+          "simUnit": "tick"
+        },
+        {
+          "key": "damage",
+          "desc": "基础伤害",
+          "wikiRaw": "{{pp|15 + (100-15)/17*(x-1)|1 to 20 by 1}}",
+          "source": "Template:Rune data Arcane Comet|description",
+          "formula": "15 + 85/17*(L-1)",
+          "byLevel1to18": [
+            15.0,
+            20.0,
+            25.0,
+            30.0,
+            35.0,
+            40.0,
+            45.0,
+            50.0,
+            55.0,
+            60.0,
+            65.0,
+            70.0,
+            75.0,
+            80.0,
+            85.0,
+            90.0,
+            95.0,
+            100.0
+          ],
+          "unit": "physical/magic (variable)"
+        },
+        {
+          "key": "bonusAdRatio",
+          "desc": "额外AD 系数",
+          "wikiRaw": "10%",
+          "source": "Template:Rune data Arcane Comet|description",
+          "value": 10,
+          "unit": "% ratio",
+          "sim": 1000,
+          "simUnit": "bps"
+        },
+        {
+          "key": "apRatio",
+          "desc": "AP 系数",
+          "wikiRaw": "5%",
+          "source": "Template:Rune data Arcane Comet|description",
+          "value": 5,
+          "unit": "% ratio",
+          "sim": 500,
+          "simUnit": "bps"
+        },
+        {
+          "key": "distanceBonus",
+          "desc": "按飞行距离增伤",
+          "wikiRaw": "{{pp|0 to 100 by 5|0 to 750|key=%|label1=units}}",
+          "source": "Template:Rune data Arcane Comet|description",
+          "value": {
+            "maxDistance": 750,
+            "maxBonusPct": 100,
+            "stepPct": 5,
+            "stepUnits": 37.5
+          },
+          "formula": "bonus% = 100 * min(distance,750)/750，wiki 表按 5% / 37.5 单位分档（21 档）",
+          "sim": {
+            "maxDistance": 750,
+            "maxBonusBps": 10000
+          }
+        },
+        {
+          "key": "maxDamage",
+          "desc": "最远距离时伤害",
+          "wikiRaw": "{{pp|15*2 + (200-30)/17*(x-1)|1 to 20 by 1}} (+20% bonus AD) (+10% AP)",
+          "source": "Template:Rune data Arcane Comet|description",
+          "formula": "30 + 170/17*(L-1)，系数翻倍",
+          "byLevel1to18": [
+            30.0,
+            40.0,
+            50.0,
+            60.0,
+            70.0,
+            80.0,
+            90.0,
+            100.0,
+            110.0,
+            120.0,
+            130.0,
+            140.0,
+            150.0,
+            160.0,
+            170.0,
+            180.0,
+            190.0,
+            200.0
+          ],
+          "unit": "physical/magic"
+        },
+        {
+          "key": "radius",
+          "desc": "伤害半径",
+          "wikiRaw": "140",
+          "source": "Template:Rune data Arcane Comet|description",
+          "value": 140,
+          "unit": "game unit",
+          "sim": 140,
+          "simUnit": "unit (1:1)"
+        },
+        {
+          "key": "indicatorRadius",
+          "desc": "落点指示圈半径（仅参考）",
+          "wikiRaw": "175",
+          "source": "Arcane Comet|Notes",
+          "value": 175,
+          "unit": "game unit",
+          "sim": 175,
+          "simUnit": "unit (1:1)"
+        },
+        {
+          "key": "range",
+          "desc": "射程",
+          "wikiRaw": "Global",
+          "source": "Template:Rune data Arcane Comet|range",
+          "value": "global"
+        },
+        {
+          "key": "cooldown",
+          "desc": "冷却",
+          "wikiRaw": "{{pp|20 - (20-8)/17*(x-1)|1 to 20 by 1}}",
+          "source": "Template:Rune data Arcane Comet|cooldown",
+          "byLevel1to18": [
+            20.0,
+            19.2941,
+            18.5882,
+            17.8824,
+            17.1765,
+            16.4706,
+            15.7647,
+            15.0588,
+            14.3529,
+            13.6471,
+            12.9412,
+            12.2353,
+            11.5294,
+            10.8235,
+            10.1176,
+            9.4118,
+            8.7059,
+            8.0
+          ],
+          "unit": "s",
+          "sim": [
+            400,
+            386,
+            372,
+            358,
+            344,
+            329,
+            315,
+            301,
+            287,
+            273,
+            259,
+            245,
+            231,
+            216,
+            202,
+            188,
+            174,
+            160
+          ],
+          "simUnit": "tick"
+        }
+      ],
+      "requiresMechanisms": [],
+      "notes": [
+        "V26.09 移除了“技能伤害缩短剩余冷却”的效果（Patch History）。",
+        "可被风墙等拦截，是投射物（Notes）。"
+      ]
+    },
+    "stormraiders_surge": {
+      "id": "stormraiders_surge",
+      "nameEn": "Stormraider's Surge",
+      "nameZh": "风暴掠夺者之涌（待确认）",
+      "nameZhConfirmed": false,
+      "tree": "sorcery",
+      "row": "keystone",
+      "released": "2026 Annual Cycle",
+      "wikiPage": "https://wiki.leagueoflegends.com/en-us/Stormraider%27s_Surge",
+      "wikiDataTemplate": "https://wiki.leagueoflegends.com/en-us/Template:Rune_data_Stormraider's_Surge",
+      "summaryZh": "3 秒内对同一敌方英雄造成相当于其最大生命值 25% 的伤害（减免后），获得额外移速和 50% 减速抵抗，持续 4 秒。V26.09 取代相位猛冲。",
+      "values": [
+        {
+          "key": "damageThreshold",
+          "desc": "伤害阈值（目标最大生命值%）",
+          "wikiRaw": "25%",
+          "source": "Template:Rune data Stormraider's Surge|description",
+          "value": 25,
+          "unit": "%",
+          "sim": 2500,
+          "simUnit": "bps"
+        },
+        {
+          "key": "window",
+          "desc": "伤害累计窗口",
+          "wikiRaw": "3",
+          "source": "Template:Rune data Stormraider's Surge|description",
+          "value": 3,
+          "unit": "s",
+          "sim": 60,
+          "simUnit": "tick"
+        },
+        {
+          "key": "moveSpeed",
+          "desc": "额外移速",
+          "wikiRaw": "{{rd|48%|36%}}",
+          "source": "Template:Rune data Stormraider's Surge|description",
+          "melee": 48,
+          "ranged": 36,
+          "unit": "%",
+          "sim": {
+            "melee": 4800,
+            "ranged": 3600
+          },
+          "simUnit": "bps"
+        },
+        {
+          "key": "slowResist",
+          "desc": "减速抵抗",
+          "wikiRaw": "50%",
+          "source": "Template:Rune data Stormraider's Surge|description",
+          "value": 50,
+          "unit": "%",
+          "sim": 5000,
+          "simUnit": "bps"
+        },
+        {
+          "key": "duration",
+          "desc": "持续",
+          "wikiRaw": "4",
+          "source": "Template:Rune data Stormraider's Surge|description",
+          "value": 4,
+          "unit": "s",
+          "sim": 80,
+          "simUnit": "tick"
+        },
+        {
+          "key": "cooldown",
+          "desc": "冷却",
+          "wikiRaw": "{{pp|20-10/17*(x-1)|1 to 20 by 1}}",
+          "source": "Template:Rune data Stormraider's Surge|cooldown",
+          "byLevel1to18": [
+            20.0,
+            19.4118,
+            18.8235,
+            18.2353,
+            17.6471,
+            17.0588,
+            16.4706,
+            15.8824,
+            15.2941,
+            14.7059,
+            14.1176,
+            13.5294,
+            12.9412,
+            12.3529,
+            11.7647,
+            11.1765,
+            10.5882,
+            10.0
+          ],
+          "unit": "s",
+          "sim": [
+            400,
+            388,
+            376,
+            365,
+            353,
+            341,
+            329,
+            318,
+            306,
+            294,
+            282,
+            271,
+            259,
+            247,
+            235,
+            224,
+            212,
+            200
+          ],
+          "simUnit": "tick"
+        }
+      ],
+      "requiresMechanisms": [],
+      "notes": []
+    },
+    "deathfire_touch": {
+      "id": "deathfire_touch",
+      "nameEn": "Deathfire Touch",
+      "nameZh": "死火之触（待确认）",
+      "nameZhConfirmed": false,
+      "tree": "sorcery",
+      "row": "keystone",
+      "released": "2026 Annual Cycle",
+      "wikiPage": "https://wiki.leagueoflegends.com/en-us/Deathfire_Touch",
+      "wikiDataTemplate": "https://wiki.leagueoflegends.com/en-us/Template:Rune_data_Deathfire_Touch",
+      "summaryZh": "对英雄造成技能或宠物伤害时施加灼烧，每 0.5 秒造成魔法伤害；灼烧在目标身上持续 3 秒后伤害提高 75%。持续时间取决于伤害形式并在后续施加时刷新（覆盖）。",
+      "values": [
+        {
+          "key": "tickInterval",
+          "desc": "灼烧间隔",
+          "wikiRaw": "0.5",
+          "source": "Template:Rune data Deathfire Touch|description",
+          "value": 0.5,
+          "unit": "s",
+          "sim": 10,
+          "simUnit": "tick"
+        },
+        {
+          "key": "damagePerTick",
+          "desc": "每跳魔法伤害",
+          "wikiRaw": "{{pp|(3/2) + ((12/2)-(3/2))/17*(x-1) for 20}}",
+          "source": "Template:Rune data Deathfire Touch|description",
+          "formula": "1.5 + 4.5/17*(L-1)（每秒 3–12）",
+          "byLevel1to18": [
+            1.5,
+            1.7647,
+            2.0294,
+            2.2941,
+            2.5588,
+            2.8235,
+            3.0882,
+            3.3529,
+            3.6176,
+            3.8824,
+            4.1471,
+            4.4118,
+            4.6765,
+            4.9412,
+            5.2059,
+            5.4706,
+            5.7353,
+            6.0
+          ],
+          "unit": "magic damage"
+        },
+        {
+          "key": "bonusAdRatioPerTick",
+          "desc": "每跳 额外AD 系数",
+          "wikiRaw": "{{ap|7/2}}%",
+          "source": "Template:Rune data Deathfire Touch|description",
+          "value": 3.5,
+          "unit": "% ratio",
+          "sim": 350,
+          "simUnit": "bps"
+        },
+        {
+          "key": "apRatioPerTick",
+          "desc": "每跳 AP 系数",
+          "wikiRaw": "{{ap|2.5/2}}%",
+          "source": "Template:Rune data Deathfire Touch|description",
+          "value": 1.25,
+          "unit": "% ratio",
+          "sim": 125,
+          "simUnit": "bps"
+        },
+        {
+          "key": "lingerThreshold",
+          "desc": "持续多久后增伤",
+          "wikiRaw": "3",
+          "source": "Template:Rune data Deathfire Touch|description",
+          "value": 3,
+          "unit": "s",
+          "sim": 60,
+          "simUnit": "tick"
+        },
+        {
+          "key": "lingerAmp",
+          "desc": "增伤",
+          "wikiRaw": "75%",
+          "source": "Template:Rune data Deathfire Touch|description",
+          "value": 75,
+          "unit": "%",
+          "sim": 7500,
+          "simUnit": "bps"
+        },
+        {
+          "key": "damagePerTickAmplified",
+          "desc": "增伤后每跳",
+          "wikiRaw": "{{pp|(3*1.75/2) + ...}} (+6.125% bAD) (+2.1875% AP)",
+          "source": "Template:Rune data Deathfire Touch|description",
+          "byLevel1to18": [
+            2.625,
+            3.0882,
+            3.5515,
+            4.0147,
+            4.4779,
+            4.9412,
+            5.4044,
+            5.8676,
+            6.3309,
+            6.7941,
+            7.2574,
+            7.7206,
+            8.1838,
+            8.6471,
+            9.1103,
+            9.5735,
+            10.0368,
+            10.5
+          ],
+          "unit": "magic damage"
+        },
+        {
+          "key": "durationByForm",
+          "desc": "持续时间（按伤害形式）",
+          "wikiRaw": "Spell 4 / Area 2 / Persistent 1 / Persistent area 1 / Pet 1",
+          "source": "Template:Rune data Deathfire Touch|description2",
+          "value": {
+            "spell": 4,
+            "area": 2,
+            "persistent": 1,
+            "persistentArea": 1,
+            "pet": 1
+          },
+          "unit": "s",
+          "sim": {
+            "spell": 80,
+            "area": 40,
+            "persistent": 20,
+            "persistentArea": 20,
+            "pet": 20
+          },
+          "simUnit": "tick"
+        },
+        {
+          "key": "totalByForm",
+          "desc": "单次完整灼烧总伤（Notes）",
+          "wikiRaw": "Spell 3*3+3*1.75 → 12*3+12*1.75；Area 6→24；Persistent/Pet 3→12",
+          "source": "Deathfire Touch|Notes",
+          "value": {
+            "spell": [
+              14.25,
+              16.7647,
+              19.2794,
+              21.7941,
+              24.3088,
+              26.8235,
+              29.3382,
+              31.8529,
+              34.3676,
+              36.8824,
+              39.3971,
+              41.9118,
+              44.4265,
+              46.9412,
+              49.4559,
+              51.9706,
+              54.4853,
+              57.0
+            ],
+            "area": [
+              6.0,
+              7.0588,
+              8.1176,
+              9.1765,
+              10.2353,
+              11.2941,
+              12.3529,
+              13.4118,
+              14.4706,
+              15.5294,
+              16.5882,
+              17.6471,
+              18.7059,
+              19.7647,
+              20.8235,
+              21.8824,
+              22.9412,
+              24.0
+            ],
+            "persistentOrPet": [
+              3.0,
+              3.5294,
+              4.0588,
+              4.5882,
+              5.1176,
+              5.6471,
+              6.1765,
+              6.7059,
+              7.2353,
+              7.7647,
+              8.2941,
+              8.8235,
+              9.3529,
+              9.8824,
+              10.4118,
+              10.9412,
+              11.4706,
+              12.0
+            ]
+          }
+        }
+      ],
+      "requiresMechanisms": [
+        "伤害形式标签：单体技能/范围/持续/宠物"
+      ],
+      "notes": [
+        "V26.11 起改为魔法伤害（原自适应）。"
+      ]
+    },
+    "axiom_arcanist": {
+      "id": "axiom_arcanist",
+      "nameEn": "Axiom Arcanist",
+      "nameZh": "公理秘术师（待确认）",
+      "nameZhConfirmed": false,
+      "tree": "sorcery",
+      "row": 1,
+      "released": "2025 Annual Cycle",
+      "wikiPage": "https://wiki.leagueoflegends.com/en-us/Axiom_Arcanist",
+      "wikiDataTemplate": "https://wiki.leagueoflegends.com/en-us/Template:Rune_data_Axiom_Arcanist",
+      "summaryZh": "大招伤害、治疗、护盾提高（范围技能较低）；参与击杀英雄时大招当前冷却缩短 7%。",
+      "values": [
+        {
+          "key": "ultAmp",
+          "desc": "大招增幅（单体）",
+          "wikiRaw": "12%",
+          "source": "Template:Rune data Axiom Arcanist|description",
+          "value": 12,
+          "unit": "%",
+          "sim": 1200,
+          "simUnit": "bps"
+        },
+        {
+          "key": "ultAmpAoe",
+          "desc": "大招增幅（范围技能）",
+          "wikiRaw": "8%",
+          "source": "Template:Rune data Axiom Arcanist|description",
+          "value": 8,
+          "unit": "%",
+          "sim": 800,
+          "simUnit": "bps"
+        },
+        {
+          "key": "takedownUltCdr",
+          "desc": "参与击杀缩短大招当前冷却",
+          "wikiRaw": "7%",
+          "source": "Template:Rune data Axiom Arcanist|description2",
+          "value": 7,
+          "unit": "%",
+          "sim": 700,
+          "simUnit": "bps"
+        }
+      ],
+      "requiresMechanisms": [],
+      "notes": [
+        "不增幅自我治疗（Notes），但增幅大招提供的生命偷取。"
+      ]
+    },
+    "manaflow_band": {
+      "id": "manaflow_band",
+      "nameEn": "Manaflow Band",
+      "nameZh": "法力流系带",
+      "nameZhConfirmed": true,
+      "tree": "sorcery",
+      "row": 1,
+      "released": "Season 2018",
+      "wikiPage": "https://wiki.leagueoflegends.com/en-us/Manaflow_Band",
+      "wikiDataTemplate": "https://wiki.leagueoflegends.com/en-us/Template:Rune_data_Manaflow_Band",
+      "summaryZh": "用非固有技能伤害英雄（或宠物伤害、施加部分减益）永久提高最大法力 25（15 秒冷却），最多 250；满后每 5 秒回复 1% 已损失法力。",
+      "values": [
+        {
+          "key": "manaPerProc",
+          "desc": "每次最大法力",
+          "wikiRaw": "25",
+          "source": "Template:Rune data Manaflow Band|description",
+          "value": 25,
+          "unit": "mana"
+        },
+        {
+          "key": "maxMana",
+          "desc": "上限",
+          "wikiRaw": "250",
+          "source": "Template:Rune data Manaflow Band|description",
+          "value": 250,
+          "unit": "mana"
+        },
+        {
+          "key": "cooldown",
+          "desc": "冷却",
+          "wikiRaw": "15",
+          "source": "Template:Rune data Manaflow Band|cooldown",
+          "value": 15,
+          "unit": "s",
+          "sim": 300,
+          "simUnit": "tick"
+        },
+        {
+          "key": "missingManaRestore",
+          "desc": "满后回复已损失法力%",
+          "wikiRaw": "1%",
+          "source": "Template:Rune data Manaflow Band|description2",
+          "value": 1,
+          "unit": "%",
+          "sim": 100,
+          "simUnit": "bps"
+        },
+        {
+          "key": "restoreInterval",
+          "desc": "回复间隔",
+          "wikiRaw": "5",
+          "source": "Template:Rune data Manaflow Band|description2",
+          "value": 5,
+          "unit": "s",
+          "sim": 100,
+          "simUnit": "tick"
+        }
+      ],
+      "requiresMechanisms": [
+        "法力资源"
+      ],
+      "notes": []
+    },
+    "nimbus_cloak": {
+      "id": "nimbus_cloak",
+      "nameEn": "Nimbus Cloak",
+      "nameZh": "灵光披风",
+      "nameZhConfirmed": true,
+      "tree": "sorcery",
+      "row": 1,
+      "released": "Season 2018",
+      "wikiPage": "https://wiki.leagueoflegends.com/en-us/Nimbus_Cloak",
+      "wikiDataTemplate": "https://wiki.leagueoflegends.com/en-us/Template:Rune_data_Nimbus_Cloak",
+      "summaryZh": "使用召唤师技能后获得幽灵状态和按该召唤师技能冷却分档的额外移速，2 秒内衰减。",
+      "values": [
+        {
+          "key": "moveSpeedByCdBracket",
+          "desc": "额外移速（按召唤师技能冷却分档）",
+          "wikiRaw": "{{pp|15;35;45|0;100;250|type=summoner spell cooldown|key=%}}",
+          "source": "Template:Rune data Nimbus Cloak|description",
+          "value": {
+            "cdThresholdsSec": [
+              0,
+              100,
+              250
+            ],
+            "moveSpeedPct": [
+              15,
+              35,
+              45
+            ]
+          },
+          "sim": {
+            "cdThresholdsTick": [
+              0,
+              2000,
+              5000
+            ],
+            "moveSpeedBps": [
+              1500,
+              3500,
+              4500
+            ]
+          },
+          "note": "峡谷分档阈值按模板第二参数 0/100/250 秒解读；传送恒为最高档（Notes）"
+        },
+        {
+          "key": "decayDuration",
+          "desc": "衰减时间",
+          "wikiRaw": "2",
+          "source": "Template:Rune data Nimbus Cloak|description",
+          "value": 2,
+          "unit": "s",
+          "sim": 40,
+          "simUnit": "tick"
+        },
+        {
+          "key": "ghosted",
+          "desc": "幽灵",
+          "wikiRaw": "grants ghosting",
+          "source": "Template:Rune data Nimbus Cloak|description",
+          "value": true
+        }
+      ],
+      "requiresMechanisms": [
+        "召唤师技能施放事件",
+        "幽灵（无视碰撞）"
+      ],
+      "notes": []
+    },
+    "transcendence": {
+      "id": "transcendence",
+      "nameEn": "Transcendence",
+      "nameZh": "超然",
+      "nameZhConfirmed": true,
+      "tree": "sorcery",
+      "row": 2,
+      "released": "Season 2018",
+      "wikiPage": "https://wiki.leagueoflegends.com/en-us/Transcendence",
+      "wikiDataTemplate": "https://wiki.leagueoflegends.com/en-us/Template:Rune_data_Transcendence",
+      "summaryZh": "5 级 +5 技能急速，8 级 +5 技能急速；11 级起参与击杀英雄时，基础技能当前冷却缩短 20%。",
+      "values": [
+        {
+          "key": "haste",
+          "desc": "技能急速",
+          "wikiRaw": "Level 5: +5; Level 8: +5",
+          "source": "Template:Rune data Transcendence|description",
+          "value": {
+            "5": 5,
+            "8": 5
+          },
+          "unit": "ability haste"
+        },
+        {
+          "key": "takedownBasicCdr",
+          "desc": "11 级起参与击杀缩短基础技能当前冷却",
+          "wikiRaw": "20%",
+          "source": "Template:Rune data Transcendence|description",
+          "value": 20,
+          "unit": "%",
+          "sim": 2000,
+          "simUnit": "bps"
+        }
+      ],
+      "requiresMechanisms": [],
+      "notes": []
+    },
+    "celerity": {
+      "id": "celerity",
+      "nameEn": "Celerity",
+      "nameZh": "迅捷",
+      "nameZhConfirmed": true,
+      "tree": "sorcery",
+      "row": 2,
+      "released": "Season 2018",
+      "wikiPage": "https://wiki.leagueoflegends.com/en-us/Celerity",
+      "wikiDataTemplate": "https://wiki.leagueoflegends.com/en-us/Template:Rune_data_Celerity",
+      "summaryZh": "所有额外移速效果提高 7%，另获得 1% 额外移速。",
+      "values": [
+        {
+          "key": "msEffectiveness",
+          "desc": "额外移速效果增幅",
+          "wikiRaw": "7%",
+          "source": "Template:Rune data Celerity|description",
+          "value": 7,
+          "unit": "%",
+          "sim": 700,
+          "simUnit": "bps"
+        },
+        {
+          "key": "bonusMs",
+          "desc": "额外移速",
+          "wikiRaw": "1%",
+          "source": "Template:Rune data Celerity|description2",
+          "value": 1,
+          "unit": "%",
+          "sim": 100,
+          "simUnit": "bps"
+        }
+      ],
+      "requiresMechanisms": [],
+      "notes": [
+        "Notes：分固定值/加算百分比/乘算百分比三类分别 ×7%；加算百分比部分仅当其它来源 >5% 时生效（标注 bug）。"
+      ]
+    },
+    "absolute_focus": {
+      "id": "absolute_focus",
+      "nameEn": "Absolute Focus",
+      "nameZh": "绝对专注",
+      "nameZhConfirmed": true,
+      "tree": "sorcery",
+      "row": 2,
+      "released": "Season 2018",
+      "wikiPage": "https://wiki.leagueoflegends.com/en-us/Absolute_Focus",
+      "wikiDataTemplate": "https://wiki.leagueoflegends.com/en-us/Template:Rune_data_Absolute_Focus",
+      "summaryZh": "生命值高于 70% 时获得自适应之力。",
+      "values": [
+        {
+          "key": "healthThreshold",
+          "desc": "自身生命值高于",
+          "wikiRaw": "70%",
+          "source": "Template:Rune data Absolute Focus|description",
+          "value": 70,
+          "unit": "%",
+          "sim": 7000,
+          "simUnit": "bps"
+        },
+        {
+          "key": "adaptiveAP",
+          "desc": "自适应（AP）",
+          "wikiRaw": "{{adaptive|3 + (30-3)/17*(x-1)|20}}",
+          "source": "Template:Rune data Absolute Focus|description",
+          "formula": "AP 3 + 27/17*(L-1)",
+          "byLevel1to18": [
+            3.0,
+            4.5882,
+            6.1765,
+            7.7647,
+            9.3529,
+            10.9412,
+            12.5294,
+            14.1176,
+            15.7059,
+            17.2941,
+            18.8824,
+            20.4706,
+            22.0588,
+            23.6471,
+            25.2353,
+            26.8235,
+            28.4118,
+            30.0
+          ],
+          "unit": "AP"
+        },
+        {
+          "key": "adaptiveAD",
+          "desc": "自适应（AD）",
+          "wikiRaw": "0.6×",
+          "source": "Template:Adaptive",
+          "byLevel1to18": [
+            1.8,
+            2.7529,
+            3.7059,
+            4.6588,
+            5.6117,
+            6.5647,
+            7.5176,
+            8.4706,
+            9.4235,
+            10.3765,
+            11.3294,
+            12.2824,
+            13.2353,
+            14.1883,
+            15.1412,
+            16.0941,
+            17.0471,
+            18.0
+          ],
+          "unit": "bonus AD"
+        }
+      ],
+      "requiresMechanisms": [],
+      "notes": []
+    },
+    "scorch": {
+      "id": "scorch",
+      "nameEn": "Scorch",
+      "nameZh": "焦灼",
+      "nameZhConfirmed": true,
+      "tree": "sorcery",
+      "row": 3,
+      "released": "Season 2018",
+      "wikiPage": "https://wiki.leagueoflegends.com/en-us/Scorch",
+      "wikiDataTemplate": "https://wiki.leagueoflegends.com/en-us/Template:Rune_data_Scorch",
+      "summaryZh": "技能伤害英雄时点燃目标，1 秒后造成额外魔法伤害。",
+      "values": [
+        {
+          "key": "damage",
+          "desc": "额外魔法伤害",
+          "wikiRaw": "{{pp|20 + (40-20)/17*(x-1)|1 to 20 by 1}}",
+          "source": "Template:Rune data Scorch|description",
+          "formula": "20 + 20/17*(L-1)",
+          "byLevel1to18": [
+            20.0,
+            21.1765,
+            22.3529,
+            23.5294,
+            24.7059,
+            25.8824,
+            27.0588,
+            28.2353,
+            29.4118,
+            30.5882,
+            31.7647,
+            32.9412,
+            34.1176,
+            35.2941,
+            36.4706,
+            37.6471,
+            38.8235,
+            40.0
+          ],
+          "unit": "magic damage"
+        },
+        {
+          "key": "delay",
+          "desc": "延迟",
+          "wikiRaw": "1",
+          "source": "Template:Rune data Scorch|description",
+          "value": 1,
+          "unit": "s",
+          "sim": 20,
+          "simUnit": "tick"
+        },
+        {
+          "key": "cooldown",
+          "desc": "冷却",
+          "wikiRaw": "10",
+          "source": "Template:Rune data Scorch|cooldown",
+          "value": 10,
+          "unit": "s",
+          "sim": 200,
+          "simUnit": "tick"
+        }
+      ],
+      "requiresMechanisms": [],
+      "notes": []
+    },
+    "waterwalking": {
+      "id": "waterwalking",
+      "nameEn": "Waterwalking",
+      "nameZh": "水上行走",
+      "nameZhConfirmed": true,
+      "tree": "sorcery",
+      "row": 3,
+      "released": "Season 2018",
+      "wikiPage": "https://wiki.leagueoflegends.com/en-us/Waterwalking",
+      "wikiDataTemplate": "https://wiki.leagueoflegends.com/en-us/Template:Rune_data_Waterwalking",
+      "summaryZh": "在河道中获得固定额外移速和自适应之力；离开河道后移速 1 秒内衰减，属性立即失去。",
+      "values": [
+        {
+          "key": "flatMs",
+          "desc": "额外移速（固定值）",
+          "wikiRaw": "10",
+          "source": "Template:Rune data Waterwalking|description",
+          "value": 10,
+          "unit": "flat MS"
+        },
+        {
+          "key": "adaptiveAP",
+          "desc": "自适应（AP）",
+          "wikiRaw": "{{adaptive|13 + (30-13)/17*(x-1)|20}}",
+          "source": "Template:Rune data Waterwalking|description",
+          "formula": "AP 13 + 17/17*(L-1)",
+          "byLevel1to18": [
+            13.0,
+            14.0,
+            15.0,
+            16.0,
+            17.0,
+            18.0,
+            19.0,
+            20.0,
+            21.0,
+            22.0,
+            23.0,
+            24.0,
+            25.0,
+            26.0,
+            27.0,
+            28.0,
+            29.0,
+            30.0
+          ],
+          "unit": "AP"
+        },
+        {
+          "key": "adaptiveAD",
+          "desc": "自适应（AD）",
+          "wikiRaw": "0.6×",
+          "source": "Template:Adaptive",
+          "byLevel1to18": [
+            7.8,
+            8.4,
+            9.0,
+            9.6,
+            10.2,
+            10.8,
+            11.4,
+            12.0,
+            12.6,
+            13.2,
+            13.8,
+            14.4,
+            15.0,
+            15.6,
+            16.2,
+            16.8,
+            17.4,
+            18.0
+          ],
+          "unit": "bonus AD"
+        },
+        {
+          "key": "msDecayAfterLeaving",
+          "desc": "离河后移速衰减",
+          "wikiRaw": "1",
+          "source": "Waterwalking|Notes",
+          "value": 1,
+          "unit": "s",
+          "sim": 20,
+          "simUnit": "tick"
+        }
+      ],
+      "requiresMechanisms": [
+        "河道区域判定"
+      ],
+      "notes": []
+    },
+    "gathering_storm": {
+      "id": "gathering_storm",
+      "nameEn": "Gathering Storm",
+      "nameZh": "风暴聚集",
+      "nameZhConfirmed": true,
+      "tree": "sorcery",
+      "row": 3,
+      "released": "Season 2018",
+      "wikiPage": "https://wiki.leagueoflegends.com/en-us/Gathering_Storm",
+      "wikiDataTemplate": "https://wiki.leagueoflegends.com/en-us/Template:Rune_data_Gathering_Storm",
+      "summaryZh": "每 10 分钟获得递增的自适应之力。",
+      "values": [
+        {
+          "key": "adaptiveAP",
+          "desc": "AP（m = 1 + floor(分钟/10)）",
+          "wikiRaw": "{{pp|4*x*(x-1);∞|0 to 70 for 8;∞|type=minutes}}",
+          "source": "Template:Rune data Gathering Storm|description",
+          "value": {
+            "minutes": [
+              0,
+              10,
+              20,
+              30,
+              40,
+              50,
+              60,
+              70,
+              80,
+              90
+            ],
+            "AP": [
+              0,
+              8,
+              24,
+              48,
+              80,
+              120,
+              168,
+              224,
+              288,
+              360
+            ],
+            "AD": [
+              0.0,
+              4.8,
+              14.4,
+              28.8,
+              48.0,
+              72.0,
+              100.8,
+              134.4,
+              172.8,
+              216.0
+            ]
+          },
+          "formula": "AP = 4*m*(m-1)；AD = 2.4*m*(m-1)"
+        },
+        {
+          "key": "interval",
+          "desc": "提升间隔",
+          "wikiRaw": "every 10 minutes",
+          "source": "Template:Rune data Gathering Storm|description",
+          "value": 600,
+          "unit": "s",
+          "sim": 12000,
+          "simUnit": "tick"
+        }
+      ],
+      "requiresMechanisms": [
+        "游戏时间"
+      ],
+      "notes": []
+    },
+    "grasp_of_the_undying": {
+      "id": "grasp_of_the_undying",
+      "nameEn": "Grasp of the Undying",
+      "nameZh": "不灭之握",
+      "nameZhConfirmed": true,
+      "tree": "resolve",
+      "row": "keystone",
+      "released": "Season 2018",
+      "wikiPage": "https://wiki.leagueoflegends.com/en-us/Grasp_of_the_Undying",
+      "wikiDataTemplate": "https://wiki.leagueoflegends.com/en-us/Template:Rune_data_Grasp_of_the_Undying",
+      "summaryZh": "进入战斗后每秒获得 1 层（持续 3 秒，每次战斗刷新），最多 4 层。满层时 5 秒内下一次普攻 on-hit 英雄消耗层数造成按最大生命值的额外魔法伤害、治疗自身并永久增加生命值。",
+      "values": [
+        {
+          "key": "stackInterval",
+          "desc": "叠层间隔",
+          "wikiRaw": "1",
+          "source": "Template:Rune data Grasp of the Undying|description",
+          "value": 1,
+          "unit": "s",
+          "sim": 20,
+          "simUnit": "tick"
+        },
+        {
+          "key": "combatRefreshWindow",
+          "desc": "战斗状态持续（刷新）",
+          "wikiRaw": "3",
+          "source": "Template:Rune data Grasp of the Undying|description",
+          "value": 3,
+          "unit": "s",
+          "sim": 60,
+          "simUnit": "tick"
+        },
+        {
+          "key": "maxStacks",
+          "desc": "层数上限",
+          "wikiRaw": "4",
+          "source": "Template:Rune data Grasp of the Undying|description",
+          "value": 4
+        },
+        {
+          "key": "empoweredWindow",
+          "desc": "满层后强化普攻窗口",
+          "wikiRaw": "5",
+          "source": "Template:Rune data Grasp of the Undying|description",
+          "value": 5,
+          "unit": "s",
+          "sim": 100,
+          "simUnit": "tick"
+        },
+        {
+          "key": "damageMaxHp",
+          "desc": "伤害 最大生命值%",
+          "wikiRaw": "{{rd|3.5%|1.4%}}",
+          "source": "Template:Rune data Grasp of the Undying|description",
+          "melee": 3.5,
+          "ranged": 1.4,
+          "unit": "%",
+          "sim": {
+            "melee": 350,
+            "ranged": 140
+          },
+          "simUnit": "bps"
+        },
+        {
+          "key": "healMaxHp",
+          "desc": "治疗 最大生命值%",
+          "wikiRaw": "{{rd|1.3%|0.52%}}",
+          "source": "Template:Rune data Grasp of the Undying|description",
+          "melee": 1.3,
+          "ranged": 0.52,
+          "unit": "%",
+          "sim": {
+            "melee": 130,
+            "ranged": 52
+          },
+          "simUnit": "bps"
+        },
+        {
+          "key": "permanentHealth",
+          "desc": "永久额外生命值",
+          "wikiRaw": "{{rd|5|2}}",
+          "source": "Template:Rune data Grasp of the Undying|description",
+          "melee": 5,
+          "ranged": 2,
+          "unit": "health"
+        }
+      ],
+      "requiresMechanisms": [],
+      "notes": []
+    },
+    "aftershock": {
+      "id": "aftershock",
+      "nameEn": "Aftershock",
+      "nameZh": "余震",
+      "nameZhConfirmed": true,
+      "tree": "resolve",
+      "row": "keystone",
+      "released": "Season 2018",
+      "wikiPage": "https://wiki.leagueoflegends.com/en-us/Aftershock",
+      "wikiDataTemplate": "https://wiki.leagueoflegends.com/en-us/Template:Rune_data_Aftershock",
+      "summaryZh": "定身敌方英雄后 2.5 秒内获得护甲和魔抗（固定值 + 75% 额外值，额外部分有上限），结束时对 350 半径内敌方英雄和野怪释放冲击波造成魔法伤害。",
+      "values": [
+        {
+          "key": "flatResist",
+          "desc": "固定护甲/魔抗",
+          "wikiRaw": "45",
+          "source": "Template:Rune data Aftershock|description",
+          "value": 45,
+          "unit": "armor & MR"
+        },
+        {
+          "key": "bonusResistRatio",
+          "desc": "额外护甲/魔抗系数",
+          "wikiRaw": "75%",
+          "source": "Template:Rune data Aftershock|description",
+          "value": 75,
+          "unit": "% ratio",
+          "sim": 7500,
+          "simUnit": "bps"
+        },
+        {
+          "key": "bonusResistCap",
+          "desc": "额外护甲/魔抗上限（各自）",
+          "wikiRaw": "{{pp|80 to 150}}",
+          "source": "Template:Rune data Aftershock|description",
+          "formula": "80 + 70/17*(L-1)",
+          "byLevel1to18": [
+            80.0,
+            84.1176,
+            88.2353,
+            92.3529,
+            96.4706,
+            100.5882,
+            104.7059,
+            108.8235,
+            112.9412,
+            117.0588,
+            121.1765,
+            125.2941,
+            129.4118,
+            133.5294,
+            137.6471,
+            141.7647,
+            145.8824,
+            150.0
+          ],
+          "unit": "armor/MR"
+        },
+        {
+          "key": "duration",
+          "desc": "持续",
+          "wikiRaw": "2.5",
+          "source": "Template:Rune data Aftershock|description",
+          "value": 2.5,
+          "unit": "s",
+          "sim": 50,
+          "simUnit": "tick"
+        },
+        {
+          "key": "shockwaveDamage",
+          "desc": "冲击波魔法伤害",
+          "wikiRaw": "{{pp|25 to 120}}",
+          "source": "Template:Rune data Aftershock|description2",
+          "formula": "25 + 95/17*(L-1)",
+          "byLevel1to18": [
+            25.0,
+            30.5882,
+            36.1765,
+            41.7647,
+            47.3529,
+            52.9412,
+            58.5294,
+            64.1176,
+            69.7059,
+            75.2941,
+            80.8824,
+            86.4706,
+            92.0588,
+            97.6471,
+            103.2353,
+            108.8235,
+            114.4118,
+            120.0
+          ],
+          "unit": "magic damage"
+        },
+        {
+          "key": "shockwaveBonusHpRatio",
+          "desc": "冲击波 额外生命值系数",
+          "wikiRaw": "8%",
+          "source": "Template:Rune data Aftershock|description2",
+          "value": 8,
+          "unit": "% ratio",
+          "sim": 800,
+          "simUnit": "bps"
+        },
+        {
+          "key": "radius",
+          "desc": "冲击波半径",
+          "wikiRaw": "350",
+          "source": "Template:Rune data Aftershock|description2",
+          "value": 350,
+          "unit": "game unit",
+          "sim": 350,
+          "simUnit": "unit (1:1)"
+        },
+        {
+          "key": "cooldown",
+          "desc": "冷却",
+          "wikiRaw": "20",
+          "source": "Template:Rune data Aftershock|cooldown",
+          "value": 20,
+          "unit": "s",
+          "sim": 400,
+          "simUnit": "tick"
+        }
+      ],
+      "requiresMechanisms": [],
+      "notes": [
+        "抗性在触发时一次性计算，不动态缩放（Notes）。Notes 中的上限换算式仍是旧值（35/0.8），以 data 模板为准。",
+        "对无定身技能英雄替换为不灭之握（Substitutions）。"
+      ]
+    },
+    "guardian": {
+      "id": "guardian",
+      "nameEn": "Guardian",
+      "nameZh": "守护者",
+      "nameZhConfirmed": true,
+      "tree": "resolve",
+      "row": "keystone",
+      "released": "Season 2018",
+      "wikiPage": "https://wiki.leagueoflegends.com/en-us/Guardian",
+      "wikiDataTemplate": "https://wiki.leagueoflegends.com/en-us/Template:Rune_data_Guardian",
+      "summaryZh": "与友方英雄相距 350 内时“守护”对方；对友方英雄使用单体指向技能也会让其被守护 3 秒（无视距离）。你或被守护友军在 2.5 秒内将承受一定伤害或致命伤害（来自英雄/野怪/防御塔）时，双方获得 2 秒护盾。仅在触发护盾时进入冷却。",
+      "values": [
+        {
+          "key": "guardRadius",
+          "desc": "守护半径",
+          "wikiRaw": "350",
+          "source": "Template:Rune data Guardian|range",
+          "value": 350,
+          "unit": "game unit",
+          "sim": 350,
+          "simUnit": "unit (1:1)"
+        },
+        {
+          "key": "targetedGuardDuration",
+          "desc": "指向技能守护持续",
+          "wikiRaw": "3",
+          "source": "Template:Rune data Guardian|description",
+          "value": 3,
+          "unit": "s",
+          "sim": 60,
+          "simUnit": "tick"
+        },
+        {
+          "key": "damageThreshold",
+          "desc": "触发伤害阈值",
+          "wikiRaw": "{{pp|50 + (165-50)/17*(x-1) for 20}}",
+          "source": "Template:Rune data Guardian|description2",
+          "formula": "50 + 115/17*(L-1)",
+          "byLevel1to18": [
+            50.0,
+            56.7647,
+            63.5294,
+            70.2941,
+            77.0588,
+            83.8235,
+            90.5882,
+            97.3529,
+            104.1176,
+            110.8824,
+            117.6471,
+            124.4118,
+            131.1765,
+            137.9412,
+            144.7059,
+            151.4706,
+            158.2353,
+            165.0
+          ],
+          "unit": "damage"
+        },
+        {
+          "key": "damageWindow",
+          "desc": "伤害累计窗口",
+          "wikiRaw": "2.5",
+          "source": "Template:Rune data Guardian|description2",
+          "value": 2.5,
+          "unit": "s",
+          "sim": 50,
+          "simUnit": "tick"
+        },
+        {
+          "key": "shield",
+          "desc": "护盾",
+          "wikiRaw": "{{pp|40 + (150-40)/17*(x-1) for 20}}",
+          "source": "Template:Rune data Guardian|description2",
+          "formula": "40 + 110/17*(L-1)",
+          "byLevel1to18": [
+            40.0,
+            46.4706,
+            52.9412,
+            59.4118,
+            65.8824,
+            72.3529,
+            78.8235,
+            85.2941,
+            91.7647,
+            98.2353,
+            104.7059,
+            111.1765,
+            117.6471,
+            124.1176,
+            130.5882,
+            137.0588,
+            143.5294,
+            150.0
+          ],
+          "unit": "shield"
+        },
+        {
+          "key": "shieldApRatio",
+          "desc": "护盾 AP 系数",
+          "wikiRaw": "20%",
+          "source": "Template:Rune data Guardian|description2",
+          "value": 20,
+          "unit": "% ratio",
+          "sim": 2000,
+          "simUnit": "bps"
+        },
+        {
+          "key": "shieldBonusHpRatio",
+          "desc": "护盾 额外生命值系数",
+          "wikiRaw": "6%",
+          "source": "Template:Rune data Guardian|description2",
+          "value": 6,
+          "unit": "% ratio",
+          "sim": 600,
+          "simUnit": "bps"
+        },
+        {
+          "key": "shieldDuration",
+          "desc": "护盾持续",
+          "wikiRaw": "2",
+          "source": "Template:Rune data Guardian|description2",
+          "value": 2,
+          "unit": "s",
+          "sim": 40,
+          "simUnit": "tick"
+        },
+        {
+          "key": "cooldown",
+          "desc": "冷却",
+          "wikiRaw": "{{pp|75 + (40-75)/17*(x-1) for 20}}",
+          "source": "Template:Rune data Guardian|cooldown",
+          "byLevel1to18": [
+            75.0,
+            72.9412,
+            70.8824,
+            68.8235,
+            66.7647,
+            64.7059,
+            62.6471,
+            60.5882,
+            58.5294,
+            56.4706,
+            54.4118,
+            52.3529,
+            50.2941,
+            48.2353,
+            46.1765,
+            44.1176,
+            42.0588,
+            40.0
+          ],
+          "unit": "s",
+          "sim": [
+            1500,
+            1459,
+            1418,
+            1376,
+            1335,
+            1294,
+            1253,
+            1212,
+            1171,
+            1129,
+            1088,
+            1047,
+            1006,
+            965,
+            924,
+            882,
+            841,
+            800
+          ],
+          "simUnit": "tick"
+        }
+      ],
+      "requiresMechanisms": [],
+      "notes": []
+    },
+    "demolish": {
+      "id": "demolish",
+      "nameEn": "Demolish",
+      "nameZh": "爆破",
+      "nameZhConfirmed": true,
+      "tree": "resolve",
+      "row": 1,
+      "released": "Season 2018",
+      "wikiPage": "https://wiki.leagueoflegends.com/en-us/Demolish",
+      "wikiDataTemplate": "https://wiki.leagueoflegends.com/en-us/Template:Rune_data_Demolish",
+      "summaryZh": "普攻 on-hit 防御塔叠层（最多 3），第 3 层消耗全部层数造成额外物理伤害；同一座塔 3 秒内只能被（任何持有者）触发一次，全局冷却 30 秒。",
+      "values": [
+        {
+          "key": "stacksRequired",
+          "desc": "所需层数",
+          "wikiRaw": "3",
+          "source": "Template:Rune data Demolish|description",
+          "value": 3
+        },
+        {
+          "key": "damage",
+          "desc": "额外物理伤害",
+          "wikiRaw": "{{rd|85|50}}",
+          "source": "Template:Rune data Demolish|description",
+          "melee": 85,
+          "ranged": 50,
+          "unit": "physical damage"
+        },
+        {
+          "key": "damageMaxHpRatio",
+          "desc": "最大生命值系数",
+          "wikiRaw": "{{rd|28%|20%}}",
+          "source": "Template:Rune data Demolish|description",
+          "melee": 28,
+          "ranged": 20,
+          "unit": "% ratio",
+          "sim": {
+            "melee": 2800,
+            "ranged": 2000
+          },
+          "simUnit": "bps"
+        },
+        {
+          "key": "sameTurretLockout",
+          "desc": "同一塔触发间隔",
+          "wikiRaw": "3",
+          "source": "Template:Rune data Demolish|description2",
+          "value": 3,
+          "unit": "s",
+          "sim": 60,
+          "simUnit": "tick"
+        },
+        {
+          "key": "cooldown",
+          "desc": "全局冷却（消耗层数后开始）",
+          "wikiRaw": "30",
+          "source": "Template:Rune data Demolish|cooldown",
+          "value": 30,
+          "unit": "s",
+          "sim": 600,
+          "simUnit": "tick"
+        }
+      ],
+      "requiresMechanisms": [],
+      "notes": [
+        "V26.01 重做：旧版为塔附近 600 范围内蓄力 6 层。"
+      ]
+    },
+    "font_of_life": {
+      "id": "font_of_life",
+      "nameEn": "Font of Life",
+      "nameZh": "生命源泉",
+      "nameZhConfirmed": true,
+      "tree": "resolve",
+      "row": 1,
+      "released": "Season 2018",
+      "wikiPage": "https://wiki.leagueoflegends.com/en-us/Font_of_Life",
+      "wikiDataTemplate": "https://wiki.leagueoflegends.com/en-us/Template:Rune_data_Font_of_Life",
+      "summaryZh": "减速或定身敌方英雄时，治疗自己和 1000 范围内最近且受伤最重的友方英雄。",
+      "values": [
+        {
+          "key": "heal",
+          "desc": "治疗",
+          "wikiRaw": "{{rd|10 + (50-10)/17*(x-1) for 20|10*0.7 + (50*0.7-10*0.7)/17*(x-1) for 20}}",
+          "source": "Template:Rune data Font of Life|description",
+          "formula": "melee 10 + 40/17*(L-1)；ranged ×0.7",
+          "melee": [
+            10.0,
+            12.3529,
+            14.7059,
+            17.0588,
+            19.4118,
+            21.7647,
+            24.1176,
+            26.4706,
+            28.8235,
+            31.1765,
+            33.5294,
+            35.8824,
+            38.2353,
+            40.5882,
+            42.9412,
+            45.2941,
+            47.6471,
+            50.0
+          ],
+          "ranged": [
+            7.0,
+            8.6471,
+            10.2941,
+            11.9412,
+            13.5882,
+            15.2353,
+            16.8824,
+            18.5294,
+            20.1765,
+            21.8235,
+            23.4706,
+            25.1176,
+            26.7647,
+            28.4118,
+            30.0588,
+            31.7059,
+            33.3529,
+            35.0
+          ],
+          "unit": "heal"
+        },
+        {
+          "key": "allyRange",
+          "desc": "友军范围",
+          "wikiRaw": "1000",
+          "source": "Template:Rune data Font of Life|description",
+          "value": 1000,
+          "unit": "game unit",
+          "sim": 1000,
+          "simUnit": "unit (1:1)"
+        },
+        {
+          "key": "cooldown",
+          "desc": "冷却",
+          "wikiRaw": "20",
+          "source": "Template:Rune data Font of Life|cooldown",
+          "value": 20,
+          "unit": "s",
+          "sim": 400,
+          "simUnit": "tick"
+        }
+      ],
+      "requiresMechanisms": [],
+      "notes": []
+    },
+    "shield_bash": {
+      "id": "shield_bash",
+      "nameEn": "Shield Bash",
+      "nameZh": "护盾猛击",
+      "nameZhConfirmed": true,
+      "tree": "resolve",
+      "row": 1,
+      "released": "Season 2019",
+      "wikiPage": "https://wiki.leagueoflegends.com/en-us/Shield_Bash",
+      "wikiDataTemplate": "https://wiki.leagueoflegends.com/en-us/Template:Rune_data_Shield_Bash",
+      "summaryZh": "获得护盾时，下一次对敌方英雄的普攻附带额外自适应 on-hit 伤害；强化在护盾消失后最多保留 2 秒。",
+      "values": [
+        {
+          "key": "damage",
+          "desc": "额外自适应伤害",
+          "wikiRaw": "{{pp|5 + (30-5)/17*(x-1)|1 to 20 by 1}}",
+          "source": "Template:Rune data Shield Bash|description",
+          "formula": "5 + 25/17*(L-1)",
+          "byLevel1to18": [
+            5.0,
+            6.4706,
+            7.9412,
+            9.4118,
+            10.8824,
+            12.3529,
+            13.8235,
+            15.2941,
+            16.7647,
+            18.2353,
+            19.7059,
+            21.1765,
+            22.6471,
+            24.1176,
+            25.5882,
+            27.0588,
+            28.5294,
+            30.0
+          ],
+          "unit": "adaptive damage"
+        },
+        {
+          "key": "bonusHpRatio",
+          "desc": "额外生命值系数",
+          "wikiRaw": "2.5%",
+          "source": "Template:Rune data Shield Bash|description",
+          "value": 2.5,
+          "unit": "% ratio",
+          "sim": 250,
+          "simUnit": "bps"
+        },
+        {
+          "key": "shieldAmountRatio",
+          "desc": "护盾量系数",
+          "wikiRaw": "15%",
+          "source": "Template:Rune data Shield Bash|description",
+          "value": 15,
+          "unit": "% ratio",
+          "sim": 1500,
+          "simUnit": "bps"
+        },
+        {
+          "key": "lingerAfterShield",
+          "desc": "护盾消失后保留",
+          "wikiRaw": "2",
+          "source": "Template:Rune data Shield Bash|description",
+          "value": 2,
+          "unit": "s",
+          "sim": 40,
+          "simUnit": "tick"
+        }
+      ],
+      "requiresMechanisms": [],
+      "notes": []
+    },
+    "conditioning": {
+      "id": "conditioning",
+      "nameEn": "Conditioning",
+      "nameZh": "调节",
+      "nameZhConfirmed": true,
+      "tree": "resolve",
+      "row": 2,
+      "released": "Season 2018",
+      "wikiPage": "https://wiki.leagueoflegends.com/en-us/Conditioning",
+      "wikiDataTemplate": "https://wiki.leagueoflegends.com/en-us/Template:Rune_data_Conditioning",
+      "summaryZh": "12 分钟后获得护甲和魔抗，并使总护甲和总魔抗提高 3%。",
+      "values": [
+        {
+          "key": "activationTime",
+          "desc": "生效时间",
+          "wikiRaw": "After 12 minutes",
+          "source": "Template:Rune data Conditioning|description",
+          "value": 720,
+          "unit": "s",
+          "sim": 14400,
+          "simUnit": "tick"
+        },
+        {
+          "key": "flatArmor",
+          "desc": "额外护甲",
+          "wikiRaw": "8",
+          "source": "Template:Rune data Conditioning|description",
+          "value": 8
+        },
+        {
+          "key": "flatMr",
+          "desc": "额外魔抗",
+          "wikiRaw": "8",
+          "source": "Template:Rune data Conditioning|description",
+          "value": 8
+        },
+        {
+          "key": "totalResistAmp",
+          "desc": "总护甲/魔抗提高",
+          "wikiRaw": "3%",
+          "source": "Template:Rune data Conditioning|description",
+          "value": 3,
+          "unit": "%",
+          "sim": 300,
+          "simUnit": "bps"
+        }
+      ],
+      "requiresMechanisms": [
+        "游戏时间"
+      ],
+      "notes": []
+    },
+    "second_wind": {
+      "id": "second_wind",
+      "nameEn": "Second Wind",
+      "nameZh": "复苏之风",
+      "nameZhConfirmed": true,
+      "tree": "resolve",
+      "row": 2,
+      "released": "Season 2018",
+      "wikiPage": "https://wiki.leagueoflegends.com/en-us/Second_Wind",
+      "wikiDataTemplate": "https://wiki.leagueoflegends.com/en-us/Template:Rune_data_Second_Wind",
+      "summaryZh": "受到敌方英雄伤害后，10 秒内回复 4% 已损失生命值（受伤时刷新）。",
+      "values": [
+        {
+          "key": "missingHpRegen",
+          "desc": "回复已损失生命值%",
+          "wikiRaw": "4%",
+          "source": "Template:Rune data Second Wind|description",
+          "value": 4,
+          "unit": "%",
+          "sim": 400,
+          "simUnit": "bps"
+        },
+        {
+          "key": "duration",
+          "desc": "持续",
+          "wikiRaw": "10",
+          "source": "Template:Rune data Second Wind|description",
+          "value": 10,
+          "unit": "s",
+          "sim": 200,
+          "simUnit": "tick"
+        }
+      ],
+      "requiresMechanisms": [],
+      "notes": [
+        "V25.21 移除固定 1.5 生命回复。"
+      ]
+    },
+    "bone_plating": {
+      "id": "bone_plating",
+      "nameEn": "Bone Plating",
+      "nameZh": "骸骨镀层",
+      "nameZhConfirmed": true,
+      "tree": "resolve",
+      "row": 2,
+      "released": "Season 2018",
+      "wikiPage": "https://wiki.leagueoflegends.com/en-us/Bone_Plating",
+      "wikiDataTemplate": "https://wiki.leagueoflegends.com/en-us/Template:Rune_data_Bone_Plating",
+      "summaryZh": "受到敌方英雄伤害后激活 1.5 秒：来自该英雄的接下来 3 次技能或攻击伤害减少固定值（含真实伤害）。",
+      "values": [
+        {
+          "key": "duration",
+          "desc": "激活持续",
+          "wikiRaw": "1.5",
+          "source": "Template:Rune data Bone Plating|description",
+          "value": 1.5,
+          "unit": "s",
+          "sim": 30,
+          "simUnit": "tick"
+        },
+        {
+          "key": "hits",
+          "desc": "减伤次数",
+          "wikiRaw": "3",
+          "source": "Template:Rune data Bone Plating|description",
+          "value": 3
+        },
+        {
+          "key": "damageReduction",
+          "desc": "每次减伤",
+          "wikiRaw": "{{pp|30 + (60-30)/17*(x-1)|1 to 20 by 1}}",
+          "source": "Template:Rune data Bone Plating|description",
+          "formula": "30 + 30/17*(L-1)",
+          "byLevel1to18": [
+            30.0,
+            31.7647,
+            33.5294,
+            35.2941,
+            37.0588,
+            38.8235,
+            40.5882,
+            42.3529,
+            44.1176,
+            45.8824,
+            47.6471,
+            49.4118,
+            51.1765,
+            52.9412,
+            54.7059,
+            56.4706,
+            58.2353,
+            60.0
+          ],
+          "unit": "damage"
+        },
+        {
+          "key": "cooldown",
+          "desc": "冷却",
+          "wikiRaw": "55",
+          "source": "Template:Rune data Bone Plating|cooldown",
+          "value": 55,
+          "unit": "s",
+          "sim": 1100,
+          "simUnit": "tick"
+        }
+      ],
+      "requiresMechanisms": [],
+      "notes": [
+        "触发那一次伤害不减免；同一施法实例只减一次（Notes）。"
+      ]
+    },
+    "overgrowth": {
+      "id": "overgrowth",
+      "nameEn": "Overgrowth",
+      "nameZh": "过度生长",
+      "nameZhConfirmed": true,
+      "tree": "resolve",
+      "row": 3,
+      "released": "Season 2018",
+      "wikiPage": "https://wiki.leagueoflegends.com/en-us/Overgrowth",
+      "wikiDataTemplate": "https://wiki.leagueoflegends.com/en-us/Template:Rune_data_Overgrowth",
+      "summaryZh": "附近每阵亡 8 个野怪或敌方小兵永久获得 1 层，每层 3 生命值（无限叠加）；15 层（120 个）后基础与额外生命值永久提高 3.5%。",
+      "values": [
+        {
+          "key": "unitsPerStack",
+          "desc": "每层所需阵亡单位",
+          "wikiRaw": "8",
+          "source": "Template:Rune data Overgrowth|description",
+          "value": 8
+        },
+        {
+          "key": "healthPerStack",
+          "desc": "每层生命值",
+          "wikiRaw": "3",
+          "source": "Template:Rune data Overgrowth|description",
+          "value": 3,
+          "unit": "health"
+        },
+        {
+          "key": "thresholdStacks",
+          "desc": "百分比加成所需层数",
+          "wikiRaw": "15",
+          "source": "Template:Rune data Overgrowth|description2",
+          "value": 15
+        },
+        {
+          "key": "healthAmp",
+          "desc": "基础+额外生命值提高",
+          "wikiRaw": "3.5%",
+          "source": "Template:Rune data Overgrowth|description2",
+          "value": 3.5,
+          "unit": "%",
+          "sim": 350,
+          "simUnit": "bps"
+        },
+        {
+          "key": "range",
+          "desc": "范围",
+          "wikiRaw": "1400",
+          "source": "Template:Rune data Overgrowth|range",
+          "value": 1400,
+          "unit": "game unit",
+          "sim": 1400,
+          "simUnit": "unit (1:1)"
+        }
+      ],
+      "requiresMechanisms": [],
+      "notes": []
+    },
+    "revitalize": {
+      "id": "revitalize",
+      "nameEn": "Revitalize",
+      "nameZh": "复苏",
+      "nameZhConfirmed": true,
+      "tree": "resolve",
+      "row": 3,
+      "released": "Season 2018",
+      "wikiPage": "https://wiki.leagueoflegends.com/en-us/Revitalize",
+      "wikiDataTemplate": "https://wiki.leagueoflegends.com/en-us/Template:Rune_data_Revitalize",
+      "summaryZh": "获得 5% 治疗和护盾强度；对生命值低于 40% 的目标的治疗和护盾提高 10%；自身低于 40% 时受到的治疗/护盾提高 10%。",
+      "values": [
+        {
+          "key": "healShieldPower",
+          "desc": "治疗和护盾强度",
+          "wikiRaw": "5%",
+          "source": "Template:Rune data Revitalize|description",
+          "value": 5,
+          "unit": "%",
+          "sim": 500,
+          "simUnit": "bps"
+        },
+        {
+          "key": "lowHealthAmp",
+          "desc": "低血量目标额外增幅",
+          "wikiRaw": "10%",
+          "source": "Template:Rune data Revitalize|description2",
+          "value": 10,
+          "unit": "%",
+          "sim": 1000,
+          "simUnit": "bps"
+        },
+        {
+          "key": "lowHealthThreshold",
+          "desc": "低血量阈值",
+          "wikiRaw": "40%",
+          "source": "Template:Rune data Revitalize|description2",
+          "value": 40,
+          "unit": "%",
+          "sim": 4000,
+          "simUnit": "bps"
+        }
+      ],
+      "requiresMechanisms": [],
+      "notes": [
+        "10% 与治疗强度乘算，与护盾强度有递归叠加（Notes，标注 bug）。"
+      ]
+    },
+    "unflinching": {
+      "id": "unflinching",
+      "nameEn": "Unflinching",
+      "nameZh": "坚定",
+      "nameZhConfirmed": true,
+      "tree": "resolve",
+      "row": 3,
+      "released": "Season 2018",
+      "wikiPage": "https://wiki.leagueoflegends.com/en-us/Unflinching",
+      "wikiDataTemplate": "https://wiki.leagueoflegends.com/en-us/Template:Rune_data_Unflinching",
+      "summaryZh": "受到敌方英雄控制时获得护甲和魔抗，控制结束后保留 2 秒。",
+      "values": [
+        {
+          "key": "armor",
+          "desc": "额外护甲",
+          "wikiRaw": "10",
+          "source": "Template:Rune data Unflinching|description",
+          "value": 10
+        },
+        {
+          "key": "mr",
+          "desc": "额外魔抗",
+          "wikiRaw": "10",
+          "source": "Template:Rune data Unflinching|description",
+          "value": 10
+        },
+        {
+          "key": "linger",
+          "desc": "控制结束后保留",
+          "wikiRaw": "2",
+          "source": "Template:Rune data Unflinching|description",
+          "value": 2,
+          "unit": "s",
+          "sim": 40,
+          "simUnit": "tick"
+        }
+      ],
+      "requiresMechanisms": [],
+      "notes": []
+    },
+    "glacial_augment": {
+      "id": "glacial_augment",
+      "nameEn": "Glacial Augment",
+      "nameZh": "冰川增幅",
+      "nameZhConfirmed": true,
+      "tree": "inspiration",
+      "row": "keystone",
+      "released": "Season 2018",
+      "wikiPage": "https://wiki.leagueoflegends.com/en-us/Glacial_Augment",
+      "wikiDataTemplate": "https://wiki.leagueoflegends.com/en-us/Template:Rune_data_Glacial_Augment",
+      "summaryZh": "定身敌方英雄时，从其身上向你和附近其他敌方英雄射出 3 道冰霜射线，形成冰冻区域（持续 3 秒 + 定身时长）。区域内敌人被减速，且对你的队友（不含你）造成的伤害降低 15%。",
+      "values": [
+        {
+          "key": "rays",
+          "desc": "射线数",
+          "wikiRaw": "3",
+          "source": "Template:Rune data Glacial Augment|description",
+          "value": 3
+        },
+        {
+          "key": "zoneRadius",
+          "desc": "冰冻区域“半径”",
+          "wikiRaw": "700",
+          "source": "Template:Rune data Glacial Augment|description",
+          "value": 700,
+          "unit": "game unit",
+          "sim": 700,
+          "simUnit": "unit (1:1)",
+          "note": "wiki 原文 \"icy zones with a 700 unit radius\"，并说明宽度 80；理解为射线长度 700、宽 80 的带状区域，需第二阶段确认几何"
+        },
+        {
+          "key": "zoneWidth",
+          "desc": "冰冻区域宽度",
+          "wikiRaw": "80",
+          "source": "Template:Rune data Glacial Augment|description2",
+          "value": 80,
+          "unit": "game unit",
+          "sim": 80,
+          "simUnit": "unit (1:1)"
+        },
+        {
+          "key": "zoneDurationBase",
+          "desc": "区域基础持续",
+          "wikiRaw": "3",
+          "source": "Template:Rune data Glacial Augment|description",
+          "value": 3,
+          "unit": "s",
+          "sim": 60,
+          "simUnit": "tick"
+        },
+        {
+          "key": "zoneDurationImmobilizeRatio",
+          "desc": "额外持续 = 定身时长（受韧性修正后）×",
+          "wikiRaw": "100%",
+          "source": "Template:Rune data Glacial Augment|description",
+          "value": 100,
+          "unit": "%",
+          "sim": 10000,
+          "simUnit": "bps"
+        },
+        {
+          "key": "slowBase",
+          "desc": "基础减速",
+          "wikiRaw": "20%",
+          "source": "Template:Rune data Glacial Augment|description2",
+          "value": 20,
+          "unit": "%",
+          "sim": 2000,
+          "simUnit": "bps"
+        },
+        {
+          "key": "slowPer100BonusAd",
+          "desc": "每 100 额外AD 减速",
+          "wikiRaw": "7%",
+          "source": "Template:Rune data Glacial Augment|description2",
+          "value": 7,
+          "unit": "%",
+          "sim": 700,
+          "simUnit": "bps per 100 bAD"
+        },
+        {
+          "key": "slowPer100Ap",
+          "desc": "每 100 AP 减速",
+          "wikiRaw": "6%",
+          "source": "Template:Rune data Glacial Augment|description2",
+          "value": 6,
+          "unit": "%",
+          "sim": 600,
+          "simUnit": "bps per 100 AP"
+        },
+        {
+          "key": "slowPer10Hsp",
+          "desc": "每 10% 治疗护盾强度减速",
+          "wikiRaw": "9%",
+          "source": "Template:Rune data Glacial Augment|description2",
+          "value": 9,
+          "unit": "%",
+          "sim": 900,
+          "simUnit": "bps per 1000 bps HSP"
+        },
+        {
+          "key": "damageReduction",
+          "desc": "区域内敌人对你的队友伤害降低",
+          "wikiRaw": "15%",
+          "source": "Template:Rune data Glacial Augment|description2",
+          "value": 15,
+          "unit": "%",
+          "sim": 1500,
+          "simUnit": "bps"
+        },
+        {
+          "key": "cooldown",
+          "desc": "冷却",
+          "wikiRaw": "25",
+          "source": "Template:Rune data Glacial Augment|cooldown",
+          "value": 25,
+          "unit": "s",
+          "sim": 500,
+          "simUnit": "tick"
+        }
+      ],
+      "requiresMechanisms": [],
+      "notes": [
+        "对无定身技能英雄替换为先攻（Substitutions）。"
+      ]
+    },
+    "unsealed_spellbook": {
+      "id": "unsealed_spellbook",
+      "nameEn": "Unsealed Spellbook",
+      "nameZh": "启封的秘籍",
+      "nameZhConfirmed": true,
+      "tree": "inspiration",
+      "row": "keystone",
+      "released": "Season 2018",
+      "wikiPage": "https://wiki.leagueoflegends.com/en-us/Unsealed_Spellbook",
+      "wikiDataTemplate": "https://wiki.leagueoflegends.com/en-us/Template:Rune_data_Unsealed_Spellbook",
+      "summaryZh": "未引导传送且脱战 5 秒时，可把一个召唤师技能换成一个新的单次召唤师技能（不能选已装备的）。首次可换在 6:00；换技能冷却 270 秒，每换一个不同技能 -25 秒；须换过 3 个不同技能后才能回到用过的技能。",
+      "values": [
+        {
+          "key": "outOfCombat",
+          "desc": "需要脱战",
+          "wikiRaw": "5",
+          "source": "Template:Rune data Unsealed Spellbook|description",
+          "value": 5,
+          "unit": "s",
+          "sim": 100,
+          "simUnit": "tick"
+        },
+        {
+          "key": "firstSwap",
+          "desc": "首次可换时间",
+          "wikiRaw": "{{#var:initialcd}} = 360",
+          "source": "Template:Rune data Unsealed Spellbook|description2",
+          "value": 360,
+          "unit": "s",
+          "sim": 7200,
+          "simUnit": "tick"
+        },
+        {
+          "key": "swapCooldown",
+          "desc": "换技能冷却",
+          "wikiRaw": "{{#var:cdb}}=270 - {{#var:cdm}}=25 × 独特次数，6 次封顶",
+          "source": "Template:Rune data Unsealed Spellbook|cooldown",
+          "value": {
+            "uniqueSwaps": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "seconds": [
+              270,
+              245,
+              220,
+              195,
+              170,
+              145,
+              120
+            ]
+          },
+          "formula": "max(120, 270 - 25*uniqueSwaps)",
+          "sim": {
+            "ticks": [
+              5400,
+              4900,
+              4400,
+              3900,
+              3400,
+              2900,
+              2400
+            ]
+          }
+        },
+        {
+          "key": "distinctBeforeReuse",
+          "desc": "回到已用技能前需换不同技能数",
+          "wikiRaw": "3",
+          "source": "Template:Rune data Unsealed Spellbook|description2",
+          "value": 3
+        },
+        {
+          "key": "selectCooldown",
+          "desc": "选中后冷却",
+          "wikiRaw": "5",
+          "source": "Template:Rune data Unsealed Spellbook|description3",
+          "value": 5,
+          "unit": "s",
+          "sim": 100,
+          "simUnit": "tick"
+        },
+        {
+          "key": "useSlotCooldown",
+          "desc": "使用选中技能后该栏冷却",
+          "wikiRaw": "10",
+          "source": "Template:Rune data Unsealed Spellbook|description3",
+          "value": 10,
+          "unit": "s",
+          "sim": 200,
+          "simUnit": "tick"
+        },
+        {
+          "key": "swappedSmiteDamage",
+          "desc": "换出的惩戒伤害（第 1/2/≥3 次换）",
+          "wikiRaw": "{{pp|600;600;1000|1 to 3}}",
+          "source": "Unsealed Spellbook|Notes",
+          "value": [
+            600,
+            600,
+            1000
+          ]
+        },
+        {
+          "key": "unleashedTeleportAfter",
+          "desc": "10:00 后传送变为解放的传送",
+          "wikiRaw": "600",
+          "source": "Unsealed Spellbook|Notes",
+          "value": 600,
+          "unit": "s",
+          "sim": 12000,
+          "simUnit": "tick"
+        }
+      ],
+      "requiresMechanisms": [
+        "召唤师技能动态替换",
+        "脱战判定"
+      ],
+      "notes": []
+    },
+    "first_strike": {
+      "id": "first_strike",
+      "nameEn": "First Strike",
+      "nameZh": "先攻",
+      "nameZhConfirmed": true,
+      "tree": "inspiration",
+      "row": "keystone",
+      "released": "Season 2022",
+      "wikiPage": "https://wiki.leagueoflegends.com/en-us/First_Strike",
+      "wikiDataTemplate": "https://wiki.leagueoflegends.com/en-us/Template:Rune_data_First_Strike",
+      "summaryZh": "在英雄战斗开始后 0.25 秒内率先对敌方英雄出手，获得 10 金币和 3 秒“先攻”：对英雄伤害（减免后）额外造成 7% 真实伤害，之后按额外伤害获得金币。若先被敌方英雄击中则直接进入完整冷却。",
+      "values": [
+        {
+          "key": "initiationWindow",
+          "desc": "先手判定窗口",
+          "wikiRaw": "0.25",
+          "source": "Template:Rune data First Strike|description",
+          "value": 0.25,
+          "unit": "s",
+          "sim": 5,
+          "simUnit": "tick"
+        },
+        {
+          "key": "gold",
+          "desc": "立即金币",
+          "wikiRaw": "{{g|10}}",
+          "source": "Template:Rune data First Strike|description",
+          "value": 10,
+          "unit": "gold"
+        },
+        {
+          "key": "duration",
+          "desc": "持续",
+          "wikiRaw": "3",
+          "source": "Template:Rune data First Strike|description",
+          "value": 3,
+          "unit": "s",
+          "sim": 60,
+          "simUnit": "tick"
+        },
+        {
+          "key": "bonusTrueDamage",
+          "desc": "额外真实伤害",
+          "wikiRaw": "7%",
+          "source": "Template:Rune data First Strike|description",
+          "value": 7,
+          "unit": "%",
+          "sim": 700,
+          "simUnit": "bps"
+        },
+        {
+          "key": "goldFromDamage",
+          "desc": "按额外伤害返还金币",
+          "wikiRaw": "{{rd|50%|35%}}",
+          "source": "Template:Rune data First Strike|description",
+          "melee": 50,
+          "ranged": 35,
+          "unit": "%",
+          "sim": {
+            "melee": 5000,
+            "ranged": 3500
+          },
+          "simUnit": "bps"
+        },
+        {
+          "key": "cooldown",
+          "desc": "冷却",
+          "wikiRaw": "{{pp|25 to 15}}",
+          "source": "Template:Rune data First Strike|cooldown",
+          "byLevel1to18": [
+            25.0,
+            24.4118,
+            23.8235,
+            23.2353,
+            22.6471,
+            22.0588,
+            21.4706,
+            20.8824,
+            20.2941,
+            19.7059,
+            19.1176,
+            18.5294,
+            17.9412,
+            17.3529,
+            16.7647,
+            16.1765,
+            15.5882,
+            15.0
+          ],
+          "unit": "s",
+          "sim": [
+            500,
+            488,
+            476,
+            465,
+            453,
+            441,
+            429,
+            418,
+            406,
+            394,
+            382,
+            371,
+            359,
+            347,
+            335,
+            324,
+            312,
+            300
+          ],
+          "simUnit": "tick"
+        }
+      ],
+      "requiresMechanisms": [],
+      "notes": []
+    },
+    "hextech_flashtraption": {
+      "id": "hextech_flashtraption",
+      "nameEn": "Hextech Flashtraption",
+      "nameZh": "海克斯科技闪现罗网（待确认）",
+      "nameZhConfirmed": false,
+      "tree": "inspiration",
+      "row": 1,
+      "released": "Season 2018",
+      "wikiPage": "https://wiki.leagueoflegends.com/en-us/Hextech_Flashtraption",
+      "wikiDataTemplate": "https://wiki.leagueoflegends.com/en-us/Template:Rune_data_Hextech_Flashtraption",
+      "summaryZh": "闪现剩余冷却大于 2 秒时替换为海克斯闪现：蓄力最多 2 秒（移速固定为 0），射程随蓄力提高；蓄力不足 1 秒释放或进入英雄战斗会进入 10 秒冷却。",
+      "values": [
+        {
+          "key": "flashCdThreshold",
+          "desc": "闪现剩余冷却大于",
+          "wikiRaw": "2",
+          "source": "Template:Rune data Hextech Flashtraption|description",
+          "value": 2,
+          "unit": "s",
+          "sim": 40,
+          "simUnit": "tick"
+        },
+        {
+          "key": "maxChannel",
+          "desc": "最长蓄力",
+          "wikiRaw": "2",
+          "source": "Template:Rune data Hextech Flashtraption|description2",
+          "value": 2,
+          "unit": "s",
+          "sim": 40,
+          "simUnit": "tick"
+        },
+        {
+          "key": "minChannel",
+          "desc": "最短蓄力",
+          "wikiRaw": "1",
+          "source": "Template:Rune data Hextech Flashtraption|description2",
+          "value": 1,
+          "unit": "s",
+          "sim": 20,
+          "simUnit": "tick"
+        },
+        {
+          "key": "rangeByChannel",
+          "desc": "射程（按蓄力时间）",
+          "wikiRaw": "{{pp|200 to 400 for 6|1 to 2.5|formula=200 + 40 every 0.3 seconds}}",
+          "source": "Template:Rune data Hextech Flashtraption|range",
+          "value": {
+            "channelSec": [
+              1,
+              1.3,
+              1.6,
+              1.9,
+              2.2,
+              2.5
+            ],
+            "range": [
+              200,
+              240,
+              280,
+              320,
+              360,
+              400
+            ]
+          },
+          "note": "模板列到 2.5 秒，但描述最长蓄力 2 秒（≈320）；保留原样"
+        },
+        {
+          "key": "interruptCooldown",
+          "desc": "提前释放/进入战斗冷却",
+          "wikiRaw": "10",
+          "source": "Template:Rune data Hextech Flashtraption|description2",
+          "value": 10,
+          "unit": "s",
+          "sim": 200,
+          "simUnit": "tick"
+        },
+        {
+          "key": "recastMoveSpeed",
+          "desc": "闪烁后额外移速",
+          "wikiRaw": "50%",
+          "source": "Template:Rune data Hextech Flashtraption|description3",
+          "value": 50,
+          "unit": "%",
+          "sim": 5000,
+          "simUnit": "bps"
+        },
+        {
+          "key": "recastMoveSpeedDuration",
+          "desc": "移速持续（估计）",
+          "wikiRaw": "0.25",
+          "source": "Template:Rune data Hextech Flashtraption|description3",
+          "value": 0.25,
+          "unit": "s",
+          "sim": 5,
+          "simUnit": "tick"
+        },
+        {
+          "key": "cooldown",
+          "desc": "冷却（蓄力完成后开始）",
+          "wikiRaw": "20",
+          "source": "Template:Rune data Hextech Flashtraption|cooldown",
+          "value": 20,
+          "unit": "s",
+          "sim": 400,
+          "simUnit": "tick"
+        }
+      ],
+      "requiresMechanisms": [
+        "闪现召唤师技能",
+        "引导蓄力"
+      ],
+      "notes": []
+    },
+    "magical_footwear": {
+      "id": "magical_footwear",
+      "nameEn": "Magical Footwear",
+      "nameZh": "神奇之鞋",
+      "nameZhConfirmed": true,
+      "tree": "inspiration",
+      "row": 1,
+      "released": "Season 2018",
+      "wikiPage": "https://wiki.leagueoflegends.com/en-us/Magical_Footwear",
+      "wikiDataTemplate": "https://wiki.leagueoflegends.com/en-us/Template:Rune_data_Magical_Footwear",
+      "summaryZh": "12 分钟后免费获得“略微神奇的鞋子”（每次参与击杀英雄提前 45 秒）；你的鞋子额外 +10 移速；获得前不能购买鞋子或二级鞋。",
+      "values": [
+        {
+          "key": "deliveryTime",
+          "desc": "发放时间",
+          "wikiRaw": "After 12 minutes",
+          "source": "Template:Rune data Magical Footwear|description",
+          "value": 720,
+          "unit": "s",
+          "sim": 14400,
+          "simUnit": "tick"
+        },
+        {
+          "key": "takedownReduction",
+          "desc": "每次参与击杀提前",
+          "wikiRaw": "45",
+          "source": "Template:Rune data Magical Footwear|description",
+          "value": 45,
+          "unit": "s",
+          "sim": 900,
+          "simUnit": "tick"
+        },
+        {
+          "key": "bootsFlatMs",
+          "desc": "鞋子额外移速",
+          "wikiRaw": "10",
+          "source": "Template:Rune data Magical Footwear|description2",
+          "value": 10,
+          "unit": "flat MS"
+        },
+        {
+          "key": "slightlyMagicalBootsMs",
+          "desc": "略微神奇的鞋子本体移速（=>Boots 25）",
+          "wikiRaw": "msflat = \"=>Boots\"; Boots msflat = 25",
+          "source": "Module:ItemData/data (Slightly Magical Boots, Boots)",
+          "value": 25,
+          "unit": "flat MS"
+        }
+      ],
+      "requiresMechanisms": [
+        "商店（鞋子、购买限制）",
+        "游戏时间"
+      ],
+      "notes": []
+    },
+    "cash_back": {
+      "id": "cash_back",
+      "nameEn": "Cash Back",
+      "nameZh": "现金返还（待确认）",
+      "nameZhConfirmed": false,
+      "tree": "inspiration",
+      "row": 1,
+      "released": "Season 2024",
+      "wikiPage": "https://wiki.leagueoflegends.com/en-us/Cash_Back",
+      "wikiDataTemplate": "https://wiki.leagueoflegends.com/en-us/Template:Rune_data_Cash_Back",
+      "summaryZh": "购买传说装备时返还其总价的 7.5%；出售或撤销会扣回。",
+      "values": [
+        {
+          "key": "refund",
+          "desc": "返还比例",
+          "wikiRaw": "7.5%",
+          "source": "Template:Rune data Cash Back|description",
+          "value": 7.5,
+          "unit": "%",
+          "sim": 750,
+          "simUnit": "bps"
+        }
+      ],
+      "requiresMechanisms": [
+        "商店（传说装备分级）"
+      ],
+      "notes": []
+    },
+    "triple_tonic": {
+      "id": "triple_tonic",
+      "nameEn": "Triple Tonic",
+      "nameZh": "三重药剂（待确认）",
+      "nameZhConfirmed": false,
+      "tree": "inspiration",
+      "row": 2,
+      "released": "Season 2024",
+      "wikiPage": "https://wiki.leagueoflegends.com/en-us/Triple_Tonic",
+      "wikiDataTemplate": "https://wiki.leagueoflegends.com/en-us/Template:Rune_data_Triple_Tonic",
+      "summaryZh": "3/6/9 级分别获得贪婪药剂、力量药剂、技巧药剂。",
+      "values": [
+        {
+          "key": "levels",
+          "desc": "发放等级",
+          "wikiRaw": "Level 3/6/9",
+          "source": "Template:Rune data Triple Tonic|description",
+          "value": {
+            "3": "elixir_of_avarice",
+            "6": "elixir_of_force",
+            "9": "elixir_of_skill"
+          }
+        },
+        {
+          "key": "avarice",
+          "desc": "贪婪药剂",
+          "wikiRaw": "5 bonus true damage on-hit vs minions for 60 s; +60 gold when expires",
+          "source": "Module:ItemData/data (Elixir of Avarice)",
+          "value": {
+            "minionOnHitTrue": 5,
+            "durationSec": 60,
+            "goldOnExpire": 60
+          },
+          "sim": {
+            "durationTick": 1200
+          }
+        },
+        {
+          "key": "force",
+          "desc": "力量药剂",
+          "wikiRaw": "{{adaptive|25}} for 60 s",
+          "source": "Module:ItemData/data (Elixir of Force)",
+          "value": {
+            "AP": 25,
+            "AD": 15,
+            "durationSec": 60
+          },
+          "sim": {
+            "durationTick": 1200
+          }
+        },
+        {
+          "key": "skill",
+          "desc": "技巧药剂",
+          "wikiRaw": "Grants 1 skill point",
+          "source": "Module:ItemData/data (Elixir of Skill)",
+          "value": {
+            "skillPoints": 1
+          }
+        }
+      ],
+      "requiresMechanisms": [
+        "自定义道具：三种药剂",
+        "技能点"
+      ],
+      "notes": [
+        "背包满时贪婪/力量延后发放，技巧药剂自动食用（description2）。"
+      ]
+    },
+    "time_warp_tonic": {
+      "id": "time_warp_tonic",
+      "nameEn": "Time Warp Tonic",
+      "nameZh": "时间扭曲补药",
+      "nameZhConfirmed": true,
+      "tree": "inspiration",
+      "row": 2,
+      "released": "Season 2018",
+      "wikiPage": "https://wiki.leagueoflegends.com/en-us/Time_Warp_Tonic",
+      "wikiDataTemplate": "https://wiki.leagueoflegends.com/en-us/Template:Rune_data_Time_Warp_Tonic",
+      "summaryZh": "使用生命药水/复用型药水时，额外立即治疗其总回复量的 40%。",
+      "values": [
+        {
+          "key": "instantHealRatio",
+          "desc": "立即治疗（药水总回复%）",
+          "wikiRaw": "40%",
+          "source": "Template:Rune data Time Warp Tonic|description",
+          "value": 40,
+          "unit": "%",
+          "sim": 4000,
+          "simUnit": "bps"
+        },
+        {
+          "key": "healthPotionTotal",
+          "desc": "生命药水总回复 / 立即部分",
+          "wikiRaw": "120 / 48",
+          "source": "Module:ItemData/data (Health Potion) + Time Warp Tonic|Notes",
+          "value": {
+            "total": 120,
+            "instant": 48
+          }
+        },
+        {
+          "key": "refillableTotal",
+          "desc": "复用型药水总回复 / 立即部分",
+          "wikiRaw": "100 / 40",
+          "source": "Module:ItemData/data (Refillable Potion) + Time Warp Tonic|Notes",
+          "value": {
+            "total": 100,
+            "instant": 40
+          }
+        }
+      ],
+      "requiresMechanisms": [
+        "药水道具"
+      ],
+      "notes": []
+    },
+    "biscuit_delivery": {
+      "id": "biscuit_delivery",
+      "nameEn": "Biscuit Delivery",
+      "nameZh": "饼干配送",
+      "nameZhConfirmed": true,
+      "tree": "inspiration",
+      "row": 2,
+      "released": "Season 2018",
+      "wikiPage": "https://wiki.leagueoflegends.com/en-us/Biscuit_Delivery",
+      "wikiDataTemplate": "https://wiki.leagueoflegends.com/en-us/Template:Rune_data_Biscuit_Delivery",
+      "summaryZh": "2:00、4:00、6:00 各获得一块“永恒意志的全能饼干”；食用（或以 5 金出售）永久 +30 最大生命值。",
+      "values": [
+        {
+          "key": "deliveryTimes",
+          "desc": "发放时间",
+          "wikiRaw": "2:00, 4:00, 6:00",
+          "source": "Template:Rune data Biscuit Delivery|description",
+          "value": [
+            120,
+            240,
+            360
+          ],
+          "unit": "s",
+          "sim": [
+            2400,
+            4800,
+            7200
+          ],
+          "simUnit": "tick"
+        },
+        {
+          "key": "maxHealthPerBiscuit",
+          "desc": "每块永久最大生命值",
+          "wikiRaw": "30",
+          "source": "Template:Rune data Biscuit Delivery|description2",
+          "value": 30,
+          "unit": "health"
+        },
+        {
+          "key": "sellGold",
+          "desc": "出售价格",
+          "wikiRaw": "5",
+          "source": "Template:Rune data Biscuit Delivery|description2",
+          "value": 5,
+          "unit": "gold"
+        },
+        {
+          "key": "biscuitRestore",
+          "desc": "饼干回复",
+          "wikiRaw": "20 (+1.5% max HP) over 5 s, +0–100% by missing HP (0–70%)",
+          "source": "Module:ItemData/data (Total Biscuit of Everlasting Will)",
+          "value": {
+            "base": 20,
+            "maxHpPct": 1.5,
+            "durationSec": 5,
+            "missingHpBonus": {
+              "missing%": [
+                0,
+                70
+              ],
+              "bonus%": [
+                0,
+                100
+              ]
+            },
+            "cooldownSec": 1
+          },
+          "sim": {
+            "durationTick": 100,
+            "maxHpBps": 150
+          }
+        }
+      ],
+      "requiresMechanisms": [
+        "自定义道具：饼干",
+        "游戏时间"
+      ],
+      "notes": []
+    },
+    "cosmic_insight": {
+      "id": "cosmic_insight",
+      "nameEn": "Cosmic Insight",
+      "nameZh": "宇宙洞悉",
+      "nameZhConfirmed": true,
+      "tree": "inspiration",
+      "row": 3,
+      "released": "Season 2018",
+      "wikiPage": "https://wiki.leagueoflegends.com/en-us/Cosmic_Insight",
+      "wikiDataTemplate": "https://wiki.leagueoflegends.com/en-us/Template:Rune_data_Cosmic_Insight",
+      "summaryZh": "获得召唤师技能急速和道具急速。",
+      "values": [
+        {
+          "key": "summonerHaste",
+          "desc": "召唤师技能急速",
+          "wikiRaw": "18",
+          "source": "Template:Rune data Cosmic Insight|description",
+          "value": 18,
+          "unit": "haste"
+        },
+        {
+          "key": "itemHaste",
+          "desc": "道具急速",
+          "wikiRaw": "10",
+          "source": "Template:Rune data Cosmic Insight|description",
+          "value": 10,
+          "unit": "haste"
+        }
+      ],
+      "requiresMechanisms": [
+        "召唤师技能急速",
+        "道具主动急速"
+      ],
+      "notes": []
+    },
+    "approach_velocity": {
+      "id": "approach_velocity",
+      "nameEn": "Approach Velocity",
+      "nameZh": "行近速率",
+      "nameZhConfirmed": true,
+      "tree": "inspiration",
+      "row": 3,
+      "released": "Season 2018",
+      "wikiPage": "https://wiki.leagueoflegends.com/en-us/Approach_Velocity",
+      "wikiDataTemplate": "https://wiki.leagueoflegends.com/en-us/Template:Rune_data_Approach_Velocity",
+      "summaryZh": "朝 1000 范围内可见的、被定身/禁锢移动/减速的敌方英雄移动时获得额外移速；对你自己施加移动限制的英雄翻倍且无距离与视野限制。",
+      "values": [
+        {
+          "key": "moveSpeed",
+          "desc": "额外移速（总额外）",
+          "wikiRaw": "7.5%",
+          "source": "Template:Rune data Approach Velocity|description",
+          "value": 7.5,
+          "unit": "%",
+          "sim": 750,
+          "simUnit": "bps"
+        },
+        {
+          "key": "moveSpeedOwnCc",
+          "desc": "对自己控制的目标",
+          "wikiRaw": "15%",
+          "source": "Template:Rune data Approach Velocity|description2",
+          "value": 15,
+          "unit": "%",
+          "sim": 1500,
+          "simUnit": "bps"
+        },
+        {
+          "key": "range",
+          "desc": "范围",
+          "wikiRaw": "1000",
+          "source": "Template:Rune data Approach Velocity|description",
+          "value": 1000,
+          "unit": "game unit",
+          "sim": 1000,
+          "simUnit": "unit (1:1)"
+        },
+        {
+          "key": "facingAngle",
+          "desc": "朝向夹角",
+          "wikiRaw": "180° total",
+          "source": "Approach Velocity|Notes",
+          "value": 180,
+          "unit": "deg"
+        }
+      ],
+      "requiresMechanisms": [
+        "朝向/移动方向",
+        "减速/定身/禁锢状态",
+        "视野"
+      ],
+      "notes": []
+    },
+    "jack_of_all_trades": {
+      "id": "jack_of_all_trades",
+      "nameEn": "Jack of All Trades",
+      "nameZh": "万事通（待确认）",
+      "nameZhConfirmed": false,
+      "tree": "inspiration",
+      "row": 3,
+      "released": "Season 2024",
+      "wikiPage": "https://wiki.leagueoflegends.com/en-us/Jack_of_All_Trades",
+      "wikiDataTemplate": "https://wiki.leagueoflegends.com/en-us/Template:Rune_data_Jack_of_All_Trades",
+      "summaryZh": "装备每提供一种不同属性获得 1 层：每层 1 技能急速；5 层额外自适应 8；10 层再 +12（合计 20）。",
+      "values": [
+        {
+          "key": "hastePerStack",
+          "desc": "每层技能急速",
+          "wikiRaw": "1",
+          "source": "Template:Rune data Jack of All Trades|description2",
+          "value": 1,
+          "unit": "ability haste"
+        },
+        {
+          "key": "adaptiveAt5",
+          "desc": "5 层自适应",
+          "wikiRaw": "{{adaptive|8}}",
+          "source": "Template:Rune data Jack of All Trades|description2",
+          "value": {
+            "AP": 8,
+            "AD": 4.8
+          }
+        },
+        {
+          "key": "adaptiveAt10",
+          "desc": "10 层总自适应",
+          "wikiRaw": "{{adaptive|20}}",
+          "source": "Template:Rune data Jack of All Trades|description2",
+          "value": {
+            "AP": 20,
+            "AD": 12
+          }
+        },
+        {
+          "key": "maxStacks",
+          "desc": "计数上限",
+          "wikiRaw": "10（描述只给到 10 层的奖励）",
+          "source": "Template:Rune data Jack of All Trades|description2",
+          "value": 10
+        }
+      ],
+      "requiresMechanisms": [
+        "装备属性种类统计"
+      ],
+      "notes": [
+        "V25.23 起金币收益属性也计入。"
+      ]
+    }
+  },
+  "shards": {
+    "source": "Rune|Shards table（Last updated V26.06 页；V25.22 改动见 Rune|Patch History）",
+    "rows": [
+      {
+        "row": "offense",
+        "nameZh": "进攻",
+        "options": [
+          {
+            "id": "adaptive_force",
+            "nameZh": "适应之力",
+            "wikiRaw": "{{adaptive|9}}",
+            "value": {
+              "AP": 9,
+              "AD": 5.4
+            }
+          },
+          {
+            "id": "attack_speed",
+            "nameZh": "攻击速度",
+            "wikiRaw": "10% bonus attack speed",
+            "value": 10,
+            "unit": "%",
+            "sim": 1000,
+            "simUnit": "bps"
+          },
+          {
+            "id": "ability_haste",
+            "nameZh": "技能急速",
+            "wikiRaw": "8 ability haste",
+            "value": 8,
+            "unit": "ability haste"
+          }
+        ]
+      },
+      {
+        "row": "flex",
+        "nameZh": "灵活",
+        "options": [
+          {
+            "id": "adaptive_force",
+            "nameZh": "适应之力",
+            "wikiRaw": "{{adaptive|9}}",
+            "value": {
+              "AP": 9,
+              "AD": 5.4
+            }
+          },
+          {
+            "id": "move_speed",
+            "nameZh": "移动速度",
+            "wikiRaw": "{{fd|2.5}}% bonus movement speed",
+            "value": 2.5,
+            "unit": "%",
+            "sim": 250,
+            "simUnit": "bps",
+            "changed": "V25.22: 2% → 2.5%"
+          },
+          {
+            "id": "health_scaling",
+            "nameZh": "成长生命值",
+            "wikiRaw": "{{pp|10 * x for 20|color=health}} bonus health",
+            "formula": "10*L",
+            "byLevel1to18": [
+              10,
+              20,
+              30,
+              40,
+              50,
+              60,
+              70,
+              80,
+              90,
+              100,
+              110,
+              120,
+              130,
+              140,
+              150,
+              160,
+              170,
+              180
+            ],
+            "level19to20": [
+              190,
+              200
+            ]
+          }
+        ]
+      },
+      {
+        "row": "defense",
+        "nameZh": "防御",
+        "options": [
+          {
+            "id": "health",
+            "nameZh": "生命值",
+            "wikiRaw": "65 bonus health",
+            "value": 65
+          },
+          {
+            "id": "tenacity_slow_resist",
+            "nameZh": "韧性和减速抵抗",
+            "wikiRaw": "15% tenacity and slow resist",
+            "value": 15,
+            "unit": "%",
+            "sim": 1500,
+            "simUnit": "bps",
+            "changed": "V25.22: 10% → 15%"
+          },
+          {
+            "id": "health_scaling",
+            "nameZh": "成长生命值",
+            "wikiRaw": "{{pp|10 * x for 20|color=health}} bonus health",
+            "formula": "10*L",
+            "byLevel1to18": [
+              10,
+              20,
+              30,
+              40,
+              50,
+              60,
+              70,
+              80,
+              90,
+              100,
+              110,
+              120,
+              130,
+              140,
+              150,
+              160,
+              170,
+              180
+            ],
+            "level19to20": [
+              190,
+              200
+            ]
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "自适应：AD = 0.6 × AP（Template:Adaptive；Rune|Trivia；V9.2 记录 5.4 AD 或 9 AP）。",
+      "移速碎片是“额外移速”百分比；韧性与减速抵抗同值。"
+    ]
+  },
+  "substitutions": {
+    "source": "Rune|Substitutions（Last updated: V26.06）",
+    "rules": [
+      {
+        "when": "模式无河道",
+        "from": "waterwalking",
+        "to": "scorch"
+      },
+      {
+        "when": "模式无建筑或建筑无敌",
+        "from": "demolish",
+        "to": "font_of_life"
+      },
+      {
+        "when": "模式无守卫",
+        "from": [
+          "deep_ward",
+          "sixth_sense"
+        ],
+        "to": "grisly_mementos"
+      },
+      {
+        "when": "英雄无法力",
+        "from": "manaflow_band",
+        "to": "axiom_arcanist"
+      },
+      {
+        "when": "英雄既无法力也无能量",
+        "from": "presence_of_mind",
+        "to": "triumph"
+      },
+      {
+        "when": "英雄无定身效果（约里克视为无）",
+        "from": "aftershock",
+        "to": "grasp_of_the_undying"
+      },
+      {
+        "when": "英雄无定身效果（约里克视为无）",
+        "from": "glacial_augment",
+        "to": "first_strike"
+      },
+      {
+        "when": "未携带闪现",
+        "from": "hextech_flashtraption",
+        "to": "cash_back"
+      },
+      {
+        "when": "英雄为卑尔维斯 (Bel'Veth)",
+        "from": "ultimate_hunter",
+        "to": "relentless_hunter"
+      },
+      {
+        "when": "英雄为莎弥拉 (Samira)",
+        "from": "ultimate_hunter",
+        "to": "treasure_hunter"
+      },
+      {
+        "when": "英雄为伊莉丝/杰斯/奈德丽/佐伊",
+        "from": "axiom_arcanist",
+        "to": "nimbus_cloak"
+      },
+      {
+        "when": "URF",
+        "from": "unsealed_spellbook",
+        "to": "first_strike"
+      },
+      {
+        "when": "URF",
+        "from": "manaflow_band",
+        "to": "axiom_arcanist"
+      },
+      {
+        "when": "URF",
+        "from": "presence_of_mind",
+        "to": "triumph"
+      },
+      {
+        "when": "Ultimate Spellbook 模式",
+        "from": "unsealed_spellbook",
+        "to": "first_strike"
+      }
+    ],
+    "simRelevant": [
+      "manaflow_band→axiom_arcanist（无法力英雄）",
+      "presence_of_mind→triumph（无法力无能量）",
+      "aftershock→grasp / glacial_augment→first_strike（无定身英雄）",
+      "hextech_flashtraption→cash_back（未带闪现）",
+      "若仿真缺河道/守卫机制，可按 waterwalking→scorch、deep_ward/sixth_sense→grisly_mementos 规则降级（但仓库已有河道多边形与守卫实体，原则上不必降级）"
+    ]
+  },
+  "removed": {
+    "phase_rush": {
+      "nameEn": "Phase Rush",
+      "nameZh": "相位猛冲",
+      "status": "removed",
+      "removedIn": "V26.09",
+      "replacedBy": "stormraiders_surge",
+      "source": "Phase Rush|Patch History V26.09: 'Removed from the game. Replaced by Stormraider's Surge.'; Template:Rune data Phase Rush|removed = true",
+      "finalValues": {
+        "stacks": 3,
+        "windowSec": 4,
+        "windowTick": 80,
+        "moveSpeedPct": {
+          "melee": [
+            25.0,
+            26.4706,
+            27.9412,
+            29.4118,
+            30.8824,
+            32.3529,
+            33.8235,
+            35.2941,
+            36.7647,
+            38.2353,
+            39.7059,
+            41.1765,
+            42.6471,
+            44.1176,
+            45.5882,
+            47.0588,
+            48.5294,
+            50.0
+          ],
+          "ranged": [
+            12.5,
+            13.2353,
+            13.9706,
+            14.7059,
+            15.4412,
+            16.1765,
+            16.9118,
+            17.6471,
+            18.3824,
+            19.1176,
+            19.8529,
+            20.5882,
+            21.3235,
+            22.0588,
+            22.7941,
+            23.5294,
+            24.2647,
+            25.0
+          ]
+        },
+        "slowResistPct": 50,
+        "durationSec": 3,
+        "durationTick": 60,
+        "cooldownSec": [
+          30.0,
+          28.8235,
+          27.6471,
+          26.4706,
+          25.2941,
+          24.1176,
+          22.9412,
+          21.7647,
+          20.5882,
+          19.4118,
+          18.2353,
+          17.0588,
+          15.8824,
+          14.7059,
+          13.5294,
+          12.3529,
+          11.1765,
+          10.0
+        ]
+      },
+      "legacyMapping": "旧数据/回放中的 phase_rush 建议在解析层映射为 stormraiders_surge（机制不同：改名不成立，是移除+替换）。"
+    }
+  },
+  "keystoneIdsWiki": [
+    "press_the_attack",
+    "lethal_tempo",
+    "fleet_footwork",
+    "conqueror",
+    "electrocute",
+    "dark_harvest",
+    "hail_of_blades",
+    "summon_aery",
+    "arcane_comet",
+    "stormraiders_surge",
+    "deathfire_touch",
+    "grasp_of_the_undying",
+    "aftershock",
+    "guardian",
+    "glacial_augment",
+    "unsealed_spellbook",
+    "first_strike"
+  ],
+  "keystoneIdsRepo": [
+    "press_the_attack",
+    "lethal_tempo",
+    "fleet_footwork",
+    "conqueror",
+    "electrocute",
+    "dark_harvest",
+    "hail_of_blades",
+    "summon_aery",
+    "arcane_comet",
+    "phase_rush",
+    "grasp_of_the_undying",
+    "aftershock",
+    "guardian",
+    "glacial_augment",
+    "first_strike",
+    "unsealed_spellbook"
+  ],
+  "keystoneComparison": [
+    {
+      "keystone": "press_the_attack",
+      "location": "packages/rift-sim/src/keystones.ts:234",
+      "item": "叠层窗口",
+      "repoValue": "stacksUntil = t + 81（≈4.05 s）",
+      "wikiValue": "4 s",
+      "simTarget": "80 tick",
+      "status": "ok"
+    },
+    {
+      "keystone": "press_the_attack",
+      "location": "packages/rift-sim/src/keystones.ts:237",
+      "item": "第 3 层伤害",
+      "repoValue": "40 + round((L-1)*120/17)",
+      "wikiValue": "40 + 120/17*(L-1)（40–160）",
+      "simTarget": "同",
+      "status": "ok"
+    },
+    {
+      "keystone": "press_the_attack",
+      "location": "packages/rift-sim/src/keystones.ts:236",
+      "item": "冷却",
+      "repoValue": "readyAt = t + 120",
+      "wikiValue": "6 s",
+      "simTarget": "120 tick",
+      "status": "ok"
+    },
+    {
+      "keystone": "press_the_attack",
+      "location": "packages/rift-sim/src/keystones.ts:236 + combat.ts:474",
+      "item": "增伤持续",
+      "repoValue": "activeUntil = t + 100（触发后固定 5 s）",
+      "wikiValue": "直到与该英雄脱离战斗后 5 s",
+      "simTarget": "需按“最后一次与该英雄交战 + 100 tick”刷新",
+      "status": "diff"
+    },
+    {
+      "keystone": "press_the_attack",
+      "location": "packages/rift-sim/src/combat.ts:474",
+      "item": "增伤",
+      "repoValue": "×1.08（hit !== proc）",
+      "wikiValue": "8%",
+      "simTarget": "800 bps",
+      "status": "ok"
+    },
+    {
+      "keystone": "press_the_attack",
+      "location": "packages/rift-sim/src/keystones.ts:202",
+      "item": "普攻非英雄单位清空层数",
+      "repoValue": "攻击小兵/野怪时 stacks 清零",
+      "wikiValue": "wiki 只写“攻击新英雄时清空”",
+      "simTarget": "删除非英雄清空逻辑",
+      "status": "diff"
+    },
+    {
+      "keystone": "lethal_tempo",
+      "location": "packages/rift-sim/src/keystones.ts:31",
+      "item": "每层攻速（远程）",
+      "repoValue": "400 bps",
+      "wikiValue": "4.8%",
+      "simTarget": "480 bps",
+      "status": "diff"
+    },
+    {
+      "keystone": "lethal_tempo",
+      "location": "packages/rift-sim/src/keystones.ts:31",
+      "item": "每层攻速（近战）",
+      "repoValue": "600 bps",
+      "wikiValue": "6%",
+      "simTarget": "600 bps",
+      "status": "ok"
+    },
+    {
+      "keystone": "lethal_tempo",
+      "location": "packages/rift-sim/src/keystones.ts:242",
+      "item": "层数持续/上限",
+      "repoValue": "t + 120，上限 6",
+      "wikiValue": "6 s，6 层",
+      "simTarget": "120 tick",
+      "status": "ok"
+    },
+    {
+      "keystone": "lethal_tempo",
+      "location": "packages/rift-sim/src/keystones.ts:75-77",
+      "item": "到期衰减",
+      "repoValue": "到期一次清空全部层数",
+      "wikiValue": "先掉 1 层，其余每 0.3 s 掉 1 层",
+      "simTarget": "6 tick/层",
+      "status": "diff"
+    },
+    {
+      "keystone": "lethal_tempo",
+      "location": "packages/rift-sim/src/keystones.ts:244",
+      "item": "满层弹体伤害（近战）",
+      "repoValue": "9 + 2*L（L1 11 / L18 45）",
+      "wikiValue": "9 + 21/17*(L-1)（9–30），×(1 + 额外攻速%)",
+      "simTarget": "L1 9 / L18 30 × (1 + bonusAsBps/10000)",
+      "status": "diff"
+    },
+    {
+      "keystone": "lethal_tempo",
+      "location": "packages/rift-sim/src/keystones.ts:244",
+      "item": "满层弹体伤害（远程）",
+      "repoValue": "6 + round(1.5*L)（L1 8 / L18 33）",
+      "wikiValue": "近战值 ×0.667（6.0–20.0），×(1 + 额外攻速%)",
+      "simTarget": "L1 6.003 / L18 20.01",
+      "status": "diff"
+    },
+    {
+      "keystone": "fleet_footwork",
+      "location": "packages/rift-sim/src/keystones.ts:196",
+      "item": "治疗基础值",
+      "repoValue": "10 + 7*L（L1 17 / L18 136），近远程相同",
+      "wikiValue": "近战 15→160（非线性），远程 9→96",
+      "simTarget": "见 runes-v26.json fleet_footwork.heal",
+      "status": "diff"
+    },
+    {
+      "keystone": "fleet_footwork",
+      "location": "packages/rift-sim/src/keystones.ts:26,196",
+      "item": "治疗系数（远程）",
+      "repoValue": "scaling(): 10% 额外AD + 5% AP",
+      "wikiValue": "远程 6% 额外AD + 3% AP（近战 10%/5% 一致）",
+      "simTarget": "远程 600/300 bps",
+      "status": "diff"
+    },
+    {
+      "keystone": "fleet_footwork",
+      "location": "packages/rift-sim/src/keystones.ts:197",
+      "item": "对小兵治疗效能",
+      "repoValue": "近战 50% / 远程 20%",
+      "wikiValue": "15%",
+      "simTarget": "1500 bps",
+      "status": "diff"
+    },
+    {
+      "keystone": "fleet_footwork",
+      "location": "packages/rift-sim/src/keystones.ts:49",
+      "item": "额外移速",
+      "repoValue": "2000 bps（近远程相同）",
+      "wikiValue": "近战 20% / 远程 15%",
+      "simTarget": "2000 / 1500 bps",
+      "status": "diff"
+    },
+    {
+      "keystone": "fleet_footwork",
+      "location": "packages/rift-sim/src/keystones.ts:198",
+      "item": "移速持续",
+      "repoValue": "t + 20",
+      "wikiValue": "1 s",
+      "simTarget": "20 tick",
+      "status": "ok"
+    },
+    {
+      "keystone": "fleet_footwork",
+      "location": "packages/rift-sim/src/keystones.ts:199",
+      "item": "每次普攻充能",
+      "repoValue": "+10",
+      "wikiValue": "6（V9.23 patch history）",
+      "simTarget": "6",
+      "status": "diff"
+    },
+    {
+      "keystone": "fleet_footwork",
+      "location": "packages/rift-sim/src/keystones.ts:65",
+      "item": "移动充能",
+      "repoValue": "每 25 单位 1",
+      "wikiValue": "每 25 单位 1（V9.23）",
+      "simTarget": "25",
+      "status": "ok"
+    },
+    {
+      "keystone": "conqueror",
+      "location": "packages/rift-sim/src/keystones.ts:38-40",
+      "item": "每层自适应",
+      "repoValue": "AD = 1+floor(L/6)（1/2/3/4），AP = 1.8×（1.8/3.6/5.4/7.2）",
+      "wikiValue": "AP 1.8 + 2.2/17*(L-1)（1.8–4），AD = 0.6×（1.08–2.4）",
+      "simTarget": "L18 每层 2.4 AD / 4 AP（现 4 AD / 7.2 AP，满层 48 AD 远超 wiki 28.8）",
+      "status": "diff"
+    },
+    {
+      "keystone": "conqueror",
+      "location": "packages/rift-sim/src/keystones.ts:183-184",
+      "item": "层数持续/上限",
+      "repoValue": "t + 100，上限 12",
+      "wikiValue": "5 s，12 层",
+      "simTarget": "100 tick",
+      "status": "ok"
+    },
+    {
+      "keystone": "conqueror",
+      "location": "packages/rift-sim/src/keystones.ts:248",
+      "item": "近战/远程普攻层数",
+      "repoValue": "2 / 1",
+      "wikiValue": "2 / 1",
+      "simTarget": "同",
+      "status": "ok"
+    },
+    {
+      "keystone": "conqueror",
+      "location": "packages/rift-sim/src/keystones.ts:247 (independentSpell)",
+      "item": "同施法实例叠层",
+      "repoValue": "每施法实例对每个目标永久只计一次",
+      "wikiValue": "同施法实例每 4 s 最多一次（持续伤害可再次叠层）",
+      "simTarget": "80 tick 锁定",
+      "status": "diff"
+    },
+    {
+      "keystone": "conqueror",
+      "location": "packages/rift-sim/src/keystones.ts:225",
+      "item": "满层治疗",
+      "repoValue": "8% / 5%",
+      "wikiValue": "8% / 5%",
+      "simTarget": "800 / 500 bps",
+      "status": "ok"
+    },
+    {
+      "keystone": "electrocute",
+      "location": "packages/rift-sim/src/keystones.ts:259",
+      "item": "伤害",
+      "repoValue": "50 + 8*L（L1 58 / L18 194）",
+      "wikiValue": "60 + 10*L（70–240）",
+      "simTarget": "同 wiki",
+      "status": "diff"
+    },
+    {
+      "keystone": "electrocute",
+      "location": "packages/rift-sim/src/keystones.ts:259",
+      "item": "落雷延迟",
+      "repoValue": "立即结算",
+      "wikiValue": "0.25 s",
+      "simTarget": "5 tick",
+      "status": "diff"
+    },
+    {
+      "keystone": "electrocute",
+      "location": "packages/rift-sim/src/keystones.ts:159-161",
+      "item": "3 层窗口",
+      "repoValue": "60 tick（首层起不刷新）",
+      "wikiValue": "3 s 不刷新",
+      "simTarget": "60 tick",
+      "status": "ok"
+    },
+    {
+      "keystone": "electrocute",
+      "location": "packages/rift-sim/src/keystones.ts:258",
+      "item": "冷却",
+      "repoValue": "400",
+      "wikiValue": "20 s",
+      "simTarget": "400 tick",
+      "status": "ok"
+    },
+    {
+      "keystone": "electrocute",
+      "location": "packages/rift-sim/src/keystones.ts:25",
+      "item": "可变伤害平手判定",
+      "repoValue": "bonusAP > bonusAD ? magic : physical（平手物理；且比较的是属性值而非系数贡献）",
+      "wikiValue": "比较 AD/AP 对公式的伤害贡献，平手或均为 0 默认魔法",
+      "simTarget": "按 0.10*bAD vs 0.05*AP 比较，平手 magic",
+      "status": "diff"
+    },
+    {
+      "keystone": "dark_harvest",
+      "location": "packages/rift-sim/src/keystones.ts:218",
+      "item": "每灵魂伤害",
+      "repoValue": "30 + 9*souls",
+      "wikiValue": "30 + 11*souls",
+      "simTarget": "+11",
+      "status": "diff"
+    },
+    {
+      "keystone": "dark_harvest",
+      "location": "packages/rift-sim/src/keystones.ts:219",
+      "item": "冷却",
+      "repoValue": "700",
+      "wikiValue": "35 s",
+      "simTarget": "700 tick",
+      "status": "ok"
+    },
+    {
+      "keystone": "dark_harvest",
+      "location": "packages/rift-sim/src/keystones.ts:90",
+      "item": "参与击杀后冷却",
+      "repoValue": "min(readyAt, t + 30)（1.5 s）",
+      "wikiValue": "重置为 1 s",
+      "simTarget": "20 tick",
+      "status": "diff"
+    },
+    {
+      "keystone": "dark_harvest",
+      "location": "packages/rift-sim/src/keystones.ts:219",
+      "item": "收割灵魂时机",
+      "repoValue": "立即 +1 灵魂",
+      "wikiValue": "1.75 s 后收割",
+      "simTarget": "35 tick 延迟",
+      "status": "diff"
+    },
+    {
+      "keystone": "dark_harvest",
+      "location": "—",
+      "item": "他杀记到名下收割灵魂",
+      "repoValue": "未实现",
+      "wikiValue": "冷却外，小兵/野怪/塔完成的英雄击杀记到你名下也 +1 灵魂",
+      "simTarget": "—",
+      "status": "missing"
+    },
+    {
+      "keystone": "hail_of_blades",
+      "location": "packages/rift-sim/src/keystones.ts:32",
+      "item": "额外攻速",
+      "repoValue": "近战 11000 / 远程 8000 bps",
+      "wikiValue": "近战 90% / 远程 60%",
+      "simTarget": "9000 / 6000 bps",
+      "status": "diff"
+    },
+    {
+      "keystone": "hail_of_blades",
+      "location": "packages/rift-sim/src/keystones.ts:80,94,269",
+      "item": "冷却",
+      "repoValue": "+240（12 s）",
+      "wikiValue": "10 s（V25.S1.3 起）",
+      "simTarget": "200 tick",
+      "status": "diff"
+    },
+    {
+      "keystone": "hail_of_blades",
+      "location": "packages/rift-sim/src/keystones.ts:266",
+      "item": "持续",
+      "repoValue": "t + 60",
+      "wikiValue": "3 s（普攻刷新）",
+      "simTarget": "60 tick + on-attack 刷新",
+      "status": "diff"
+    },
+    {
+      "keystone": "hail_of_blades",
+      "location": "packages/rift-sim/src/keystones.ts:266-269",
+      "item": "强化次数",
+      "repoValue": "触发时 stacks=3，此后每次普攻 -1，第 4 次攻击时才结束（触发 + 3 次）",
+      "wikiValue": "前摇完成获得 2 层 + 触发攻击本身 = 3 次；普攻重置最多再 +2",
+      "simTarget": "3（+≤2）",
+      "status": "diff"
+    },
+    {
+      "keystone": "hail_of_blades",
+      "location": "—",
+      "item": "额外真实伤害",
+      "repoValue": "未实现",
+      "wikiValue": "2→18/17 线性至 20 + 12% 额外AD + 10% AP",
+      "simTarget": "见 json",
+      "status": "missing"
+    },
+    {
+      "keystone": "summon_aery",
+      "location": "packages/rift-sim/src/keystones.ts:274",
+      "item": "伤害",
+      "repoValue": "10 + 2*L（L1 12 / L18 46）",
+      "wikiValue": "10 + 40/17*(L-1)（10–50）",
+      "simTarget": "同 wiki",
+      "status": "diff"
+    },
+    {
+      "keystone": "summon_aery",
+      "location": "packages/rift-sim/src/keystones.ts:105",
+      "item": "护盾",
+      "repoValue": "30 + 4*L + round(AP/4)（25% AP，无 AD 系数）",
+      "wikiValue": "20 + 80/17*(L-1) + 10% 额外AD + 5% AP",
+      "simTarget": "同 wiki",
+      "status": "diff"
+    },
+    {
+      "keystone": "summon_aery",
+      "location": "packages/rift-sim/src/keystones.ts:105",
+      "item": "护盾持续",
+      "repoValue": "40 tick",
+      "wikiValue": "2.5 s",
+      "simTarget": "50 tick",
+      "status": "diff"
+    },
+    {
+      "keystone": "summon_aery",
+      "location": "packages/rift-sim/src/keystones.ts:104,273",
+      "item": "再次派出",
+      "repoValue": "固定 readyAt + 50（2.5 s）",
+      "wikiValue": "无固定冷却：0.45/0.35 s 飞行 + ~2 s 停留 + 返回（初速 200/300/600，+10/51 单位，200 内 +2000/51 单位）",
+      "simTarget": "需往返模拟或另定近似",
+      "status": "approx"
+    },
+    {
+      "keystone": "arcane_comet",
+      "location": "packages/rift-sim/src/keystones.ts:280",
+      "item": "伤害",
+      "repoValue": "30 + 6*L + 10% 额外AD + 20% AP",
+      "wikiValue": "15 + 85/17*(L-1) + 10% 额外AD + 5% AP，按飞行距离 +0–100%（750 单位封顶）",
+      "simTarget": "见 json",
+      "status": "diff"
+    },
+    {
+      "keystone": "arcane_comet",
+      "location": "packages/rift-sim/src/keystones.ts:283",
+      "item": "半径",
+      "repoValue": "160",
+      "wikiValue": "140",
+      "simTarget": "140 unit",
+      "status": "diff"
+    },
+    {
+      "keystone": "arcane_comet",
+      "location": "packages/rift-sim/src/keystones.ts:282",
+      "item": "落地延迟",
+      "repoValue": "15 tick（0.75 s）",
+      "wikiValue": "0.8 s",
+      "simTarget": "16 tick",
+      "status": "diff"
+    },
+    {
+      "keystone": "arcane_comet",
+      "location": "packages/rift-sim/src/keystones.ts:281",
+      "item": "冷却",
+      "repoValue": "400 - round((L-1)*240/17)",
+      "wikiValue": "20 - 12/17*(L-1)",
+      "simTarget": "同",
+      "status": "ok"
+    },
+    {
+      "keystone": "arcane_comet",
+      "location": "packages/rift-sim/src/keystones.ts:278",
+      "item": "技能命中缩短冷却",
+      "repoValue": "冷却中命中时剩余冷却 -10%",
+      "wikiValue": "V26.09 已移除",
+      "simTarget": "删除",
+      "status": "diff"
+    },
+    {
+      "keystone": "arcane_comet",
+      "location": "packages/rift-sim/src/keystones.ts:277",
+      "item": "触发来源",
+      "repoValue": "仅 spell",
+      "wikiValue": "技能伤害或宠物伤害",
+      "simTarget": "加入 pet",
+      "status": "diff"
+    },
+    {
+      "keystone": "phase_rush",
+      "location": "packages/rift-sim/src/keystones.ts:50,253-256 + skills.ts:92 + keystones.ts:55",
+      "item": "整个基石",
+      "repoValue": "移速 3000/2000 bps、3 次命中、减速抵抗 75%",
+      "wikiValue": "V26.09 移除，由 Stormraider's Surge 取代（移除前最终值：近战 25–50%、远程 12.5–25%、减速抵抗 50%、4 s 窗口、30→10 s 冷却）",
+      "simTarget": "stormraiders_surge：25% 最大生命值伤害 / 3 s → 4800/3600 bps、5000 bps 减速抵抗、80 tick，冷却 400→200 tick",
+      "status": "removed"
+    },
+    {
+      "keystone": "grasp_of_the_undying",
+      "location": "packages/rift-sim/src/keystones.ts:70,85",
+      "item": "战斗状态窗口",
+      "repoValue": "与上次战斗间隔 > 100 tick 即重置",
+      "wikiValue": "每次战斗刷新 3 s",
+      "simTarget": "60 tick",
+      "status": "diff"
+    },
+    {
+      "keystone": "grasp_of_the_undying",
+      "location": "packages/rift-sim/src/keystones.ts:86,288",
+      "item": "叠层",
+      "repoValue": "每 20 tick 1 层，上限 4；满 80 tick 可触发",
+      "wikiValue": "每秒 1 层，上限 4",
+      "simTarget": "20 tick",
+      "status": "ok"
+    },
+    {
+      "keystone": "grasp_of_the_undying",
+      "location": "—",
+      "item": "满层强化窗口",
+      "repoValue": "无（只要仍在战斗即可）",
+      "wikiValue": "满层后 5 s 内的下一次普攻",
+      "simTarget": "100 tick",
+      "status": "diff"
+    },
+    {
+      "keystone": "grasp_of_the_undying",
+      "location": "packages/rift-sim/src/keystones.ts:293",
+      "item": "伤害（远程）",
+      "repoValue": "2.1% 最大生命值",
+      "wikiValue": "1.4%",
+      "simTarget": "140 bps",
+      "status": "diff"
+    },
+    {
+      "keystone": "grasp_of_the_undying",
+      "location": "packages/rift-sim/src/keystones.ts:293",
+      "item": "伤害（近战）",
+      "repoValue": "3.5%",
+      "wikiValue": "3.5%",
+      "simTarget": "350 bps",
+      "status": "ok"
+    },
+    {
+      "keystone": "grasp_of_the_undying",
+      "location": "packages/rift-sim/src/keystones.ts:291",
+      "item": "治疗",
+      "repoValue": "3 + 1.3% / 0.8% 最大生命值",
+      "wikiValue": "1.3% / 0.52%（无固定 3）",
+      "simTarget": "130 / 52 bps",
+      "status": "diff"
+    },
+    {
+      "keystone": "grasp_of_the_undying",
+      "location": "packages/rift-sim/src/keystones.ts:292",
+      "item": "永久生命值",
+      "repoValue": "+7 / +4",
+      "wikiValue": "+5 / +2",
+      "simTarget": "5 / 2",
+      "status": "diff"
+    },
+    {
+      "keystone": "aftershock",
+      "location": "packages/rift-sim/src/keystones.ts:45",
+      "item": "抗性",
+      "repoValue": "35 + 80% 额外抗性",
+      "wikiValue": "45 + 75% 额外抗性（V26.11）",
+      "simTarget": "45 + 7500 bps",
+      "status": "diff"
+    },
+    {
+      "keystone": "aftershock",
+      "location": "packages/rift-sim/src/keystones.ts:43",
+      "item": "额外抗性上限",
+      "repoValue": "80 + round((L-1)*70/17)",
+      "wikiValue": "80→150",
+      "simTarget": "同",
+      "status": "ok"
+    },
+    {
+      "keystone": "aftershock",
+      "location": "packages/rift-sim/src/keystones.ts:140",
+      "item": "持续/冷却",
+      "repoValue": "activeUntil t+50，readyAt t+400",
+      "wikiValue": "2.5 s / 20 s",
+      "simTarget": "50 / 400 tick",
+      "status": "ok"
+    },
+    {
+      "keystone": "aftershock",
+      "location": "packages/rift-sim/src/keystones.ts:145",
+      "item": "冲击波伤害",
+      "repoValue": "25 + 6*L + 8% 最大生命值（L18 133 + 8% maxHp）",
+      "wikiValue": "25 + 95/17*(L-1)（25–120）+ 8% 额外生命值",
+      "simTarget": "同 wiki",
+      "status": "diff"
+    },
+    {
+      "keystone": "aftershock",
+      "location": "packages/rift-sim/src/keystones.ts:146",
+      "item": "冲击波半径",
+      "repoValue": "300",
+      "wikiValue": "350",
+      "simTarget": "350 unit",
+      "status": "diff"
+    },
+    {
+      "keystone": "guardian",
+      "location": "packages/rift-sim/src/keystones.ts:124",
+      "item": "冷却",
+      "repoValue": "1200（固定 60 s）",
+      "wikiValue": "75 - 35/17*(L-1)（75→40 s）",
+      "simTarget": "1500→800 tick",
+      "status": "diff"
+    },
+    {
+      "keystone": "guardian",
+      "location": "packages/rift-sim/src/keystones.ts:125",
+      "item": "护盾",
+      "repoValue": "45 + 7*L + 15% AP + 5% 额外生命值",
+      "wikiValue": "40 + 110/17*(L-1) + 20% AP + 6% 额外生命值",
+      "simTarget": "同 wiki",
+      "status": "diff"
+    },
+    {
+      "keystone": "guardian",
+      "location": "packages/rift-sim/src/keystones.ts:116-128 + combat.ts:701",
+      "item": "触发条件",
+      "repoValue": "任意英雄伤害接触即触发",
+      "wikiValue": "2.5 s 内将承受 50→165 伤害或致命伤害（来源：英雄/野怪/防御塔）",
+      "simTarget": "需伤害累计窗口 50 tick",
+      "status": "diff"
+    },
+    {
+      "keystone": "guardian",
+      "location": "—",
+      "item": "指向技能守护 3 s",
+      "repoValue": "未实现",
+      "wikiValue": "对友军使用单体指向技能 → 守护 3 s，无视距离",
+      "simTarget": "60 tick",
+      "status": "missing"
+    },
+    {
+      "keystone": "guardian",
+      "location": "packages/rift-sim/src/keystones.ts:108,123,126",
+      "item": "半径/护盾时长",
+      "repoValue": "350 / 40 tick",
+      "wikiValue": "350 / 2 s",
+      "simTarget": "350 / 40",
+      "status": "ok"
+    },
+    {
+      "keystone": "glacial_augment",
+      "location": "packages/rift-sim/src/keystones.ts:149",
+      "item": "冷却",
+      "repoValue": "500",
+      "wikiValue": "25 s",
+      "simTarget": "500 tick",
+      "status": "ok"
+    },
+    {
+      "keystone": "glacial_augment",
+      "location": "packages/rift-sim/src/keystones.ts:133,150",
+      "item": "区域几何",
+      "repoValue": "以目标为圆心半径 320 的圆",
+      "wikiValue": "3 道射线（指向你和附近其他敌方英雄），“700 半径”、宽 80 的冰冻带",
+      "simTarget": "待第二阶段确定几何",
+      "status": "diff"
+    },
+    {
+      "keystone": "glacial_augment",
+      "location": "packages/rift-sim/src/keystones.ts:150,152",
+      "item": "区域持续",
+      "repoValue": "60 tick（固定 3 s）",
+      "wikiValue": "3 s + 100% 定身时长（受韧性修正后）",
+      "simTarget": "60 + 定身 tick",
+      "status": "diff"
+    },
+    {
+      "keystone": "glacial_augment",
+      "location": "packages/rift-sim/src/skills.ts:91",
+      "item": "减速",
+      "repoValue": "3000 bps（30%）",
+      "wikiValue": "20% + 7%/100 额外AD + 6%/100 AP + 9%/10% 治疗护盾强度",
+      "simTarget": "2000 bps 起",
+      "status": "diff"
+    },
+    {
+      "keystone": "glacial_augment",
+      "location": "packages/rift-sim/src/combat.ts:475",
+      "item": "减伤",
+      "repoValue": "×0.85，排除拥有者本人",
+      "wikiValue": "15%，不含你自己",
+      "simTarget": "1500 bps",
+      "status": "ok"
+    },
+    {
+      "keystone": "first_strike",
+      "location": "packages/rift-sim/src/keystones.ts:27",
+      "item": "冷却",
+      "repoValue": "500 - round((L-1)*200/17)",
+      "wikiValue": "25→15 s",
+      "simTarget": "同",
+      "status": "ok"
+    },
+    {
+      "keystone": "first_strike",
+      "location": "packages/rift-sim/src/keystones.ts:208-212",
+      "item": "持续/金币/真伤/返金",
+      "repoValue": "60 tick；10 金；7%；50%/35%",
+      "wikiValue": "3 s；10；7%；50%/35%",
+      "simTarget": "同",
+      "status": "ok"
+    },
+    {
+      "keystone": "first_strike",
+      "location": "packages/rift-sim/src/keystones.ts:205-210",
+      "item": "0.25 s 先手窗口",
+      "repoValue": "未显式实现（冷却就绪即触发；被先击中进入冷却）",
+      "wikiValue": "英雄战斗开始后 0.25 s 内",
+      "simTarget": "5 tick",
+      "status": "approx"
+    },
+    {
+      "keystone": "unsealed_spellbook",
+      "location": "packages/rift-sim/src/keystones.ts:20,300",
+      "item": "首次可换",
+      "repoValue": "7200 tick",
+      "wikiValue": "6:00",
+      "simTarget": "7200 tick",
+      "status": "ok"
+    },
+    {
+      "keystone": "unsealed_spellbook",
+      "location": "packages/rift-sim/src/keystones.ts:301",
+      "item": "脱战",
+      "repoValue": "100 tick",
+      "wikiValue": "5 s",
+      "simTarget": "100 tick",
+      "status": "ok"
+    },
+    {
+      "keystone": "unsealed_spellbook",
+      "location": "packages/rift-sim/src/keystones.ts:311",
+      "item": "换技能冷却",
+      "repoValue": "max(2400, 4800 - 400*n)（240 - 20n s）",
+      "wikiValue": "max(120, 270 - 25n) s",
+      "simTarget": "max(2400, 5400 - 500n) tick",
+      "status": "diff"
+    },
+    {
+      "keystone": "unsealed_spellbook",
+      "location": "packages/rift-sim/src/keystones.ts:308",
+      "item": "选中后冷却",
+      "repoValue": "cooldownTicks = 0",
+      "wikiValue": "5 s",
+      "simTarget": "100 tick",
+      "status": "diff"
+    },
+    {
+      "keystone": "unsealed_spellbook",
+      "location": "packages/rift-sim/src/keystones.ts:313-317",
+      "item": "使用后该栏冷却",
+      "repoValue": "恢复原技能并沿用原剩余冷却",
+      "wikiValue": "使用选中技能后该栏进入 10 s 冷却",
+      "simTarget": "200 tick",
+      "status": "diff"
+    },
+    {
+      "keystone": "unsealed_spellbook",
+      "location": "packages/rift-sim/src/keystones.ts:309-310",
+      "item": "3 个不同技能后才能复用",
+      "repoValue": "未实现（只禁止当前/原始技能）",
+      "wikiValue": "必须换过 3 个不同技能",
+      "simTarget": "—",
+      "status": "missing"
+    },
+    {
+      "keystone": "unsealed_spellbook",
+      "location": "packages/rift-sim/src/keystones.ts:302",
+      "item": "惩戒",
+      "repoValue": "原始未带惩戒则禁止换惩戒",
+      "wikiValue": "wiki：可换，伤害 600/600/1000（Notes）",
+      "simTarget": "—",
+      "status": "diff"
+    },
+    {
+      "keystone": "unsealed_spellbook",
+      "location": "—",
+      "item": "10:00 后传送升级",
+      "repoValue": "未实现",
+      "wikiValue": "Unleashed Teleport",
+      "simTarget": "12000 tick",
+      "status": "missing"
+    }
+  ],
+  "mechanismGaps": [
+    {
+      "mechanism": "河道区域判定",
+      "runes": [
+        "waterwalking",
+        "deep_ward"
+      ],
+      "repo": "exists-geometry",
+      "where": "packages/protocol/src/map-spec.ts:127（RIFT_MAP_SPEC.river.polygon）；rift-sim/src/hooks/qiyana.ts:14 已用 pointInPolygon 判定河道",
+      "gap": "无通用 inRiver(hero) 帮助函数；离河 1 s 移速衰减需新增"
+    },
+    {
+      "mechanism": "敌方野区区域",
+      "runes": [
+        "deep_ward"
+      ],
+      "repo": "partial",
+      "where": "map-spec.ts 有野区墙体/营地数据（需第二阶段确认是否有“野区多边形”）",
+      "gap": "“敌方野区”判定可能需由 RIFT_MAP_SPEC 派生"
+    },
+    {
+      "mechanism": "守卫实体（隐形/控制/图腾）、守卫寿命与生命值",
+      "runes": [
+        "deep_ward",
+        "sixth_sense",
+        "grisly_mementos"
+      ],
+      "repo": "exists",
+      "where": "rift-sim/src/entities.ts:184（type 'ward', kind stealth/control/beacon, expires）；combat.ts:1115/1128/1188 w.deploy(h,'stealth',aim,90,1800)",
+      "gap": "无“守卫计时追踪/标记”状态（Sixth Sense）；守卫 HP 由普攻次数（combat.ts:467）决定，Deep Ward 的 +1 HP 需映射为多 1 次普攻"
+    },
+    {
+      "mechanism": "饰品冷却/急速",
+      "runes": [
+        "grisly_mementos"
+      ],
+      "repo": "partial",
+      "where": "rift-sim/src/shop.ts:131 trinketSpec（maxCharges/cooldownTicks）；combat.ts:1310",
+      "gap": "无 trinket haste 系数"
+    },
+    {
+      "mechanism": "召唤师技能（闪现）、召唤师技能施放事件与冷却",
+      "runes": [
+        "hextech_flashtraption",
+        "nimbus_cloak",
+        "cosmic_insight",
+        "unsealed_spellbook"
+      ],
+      "repo": "exists",
+      "where": "protocol/src/ids.ts:31 SummonerSpellSchema（含 'flash'）；Hero.summoners[].cooldownTicks；combat.ts:1254 召唤师技能施放",
+      "gap": "无 Hexflash 引导蓄力；无召唤师技能急速"
+    },
+    {
+      "mechanism": "道具急速（主动道具冷却）",
+      "runes": [
+        "cosmic_insight"
+      ],
+      "repo": "partial",
+      "where": "protocol/src/items.ts:72-76 ItemActive.cooldownTicks",
+      "gap": "无 item haste 系数"
+    },
+    {
+      "mechanism": "按栏位区分的技能急速（基础技能/大招急速）",
+      "runes": [
+        "legend_haste",
+        "ultimate_hunter",
+        "transcendence",
+        "axiom_arcanist",
+        "jack_of_all_trades"
+      ],
+      "repo": "exists",
+      "where": "rift-sim/src/combat.ts:1278 冷却公式 100 + items.abilityHaste + s16ExtraAbilityHaste(h, slot, t)…（已按 slot 计算）",
+      "gap": "需新增符文急速项；“当前冷却按比例缩短”需直接改 skills[slot].cooldownTicks（combat.ts:1017 已有类似写法）"
+    },
+    {
+      "mechanism": "商店：传说装备分级、鞋子与购买限制",
+      "runes": [
+        "cash_back",
+        "magical_footwear",
+        "jack_of_all_trades"
+      ],
+      "repo": "exists",
+      "where": "protocol/src/items.ts:6 ItemTierSchema = basic/intermediate/boots/finished（finished≈传说）；items.ts:117-121 鞋子；rift-sim/src/shop.ts buyWithReason/sell",
+      "gap": "无“免费略微神奇的鞋子”与“禁止买鞋”限制；Jack 需统计装备属性种类"
+    },
+    {
+      "mechanism": "药水（生命药水/复用型药水）",
+      "runes": [
+        "time_warp_tonic"
+      ],
+      "repo": "exists",
+      "where": "protocol/src/items.ts:43 POTION_ITEM_IDS、items.ts:74-75 consume_health_potion / consume_refillable_potion",
+      "gap": "需在服用时追加 40% 立即治疗"
+    },
+    {
+      "mechanism": "自定义道具：贪婪/力量/技巧药剂",
+      "runes": [
+        "triple_tonic"
+      ],
+      "repo": "missing",
+      "where": "items.ts:40 ELIXIR_ITEM_IDS 只有 elixir_of_iron/sorcery/wrath",
+      "gap": "需新增三种发放型药剂（或直接以符文 buff 近似）；技巧药剂需“额外技能点”"
+    },
+    {
+      "mechanism": "自定义道具：永恒意志的全能饼干",
+      "runes": [
+        "biscuit_delivery"
+      ],
+      "repo": "missing",
+      "where": "grep 无 biscuit",
+      "gap": "需新增消耗品或以符文定时直接结算 +30 最大生命值与回复"
+    },
+    {
+      "mechanism": "韧性与减速抵抗",
+      "runes": [
+        "shard:tenacity_slow_resist",
+        "stormraiders_surge"
+      ],
+      "repo": "exists",
+      "where": "rift-sim/src/combat.ts:443-446 控制时长 factor（tenacity 乘算）；rift-sim/src/skills.ts:86-95 slowBps（slow_resist 0.75、云龙）；entities.ts:395；keystones.ts:55",
+      "gap": "碎片 1500 bps 需接入两处；Stormraider 5000 bps 减速抵抗替换 phaseResistsSlow"
+    },
+    {
+      "mechanism": "治疗和护盾强度",
+      "runes": [
+        "revitalize",
+        "glacial_augment"
+      ],
+      "repo": "exists",
+      "where": "rift-sim/src/combat.ts:79-84 healShieldPowerBps(source)",
+      "gap": "Revitalize 低血量 10% 与接收方增幅需新增"
+    },
+    {
+      "mechanism": "资源类型（法力/能量）",
+      "runes": [
+        "presence_of_mind",
+        "manaflow_band"
+      ],
+      "repo": "exists",
+      "where": "protocol/src/skills-and-heroes.ts:18 ResourceTypeSchema（mana/energy/…）；entities 有 mana 属性",
+      "gap": "最大法力永久增加需加入属性刷新"
+    },
+    {
+      "mechanism": "参与击杀/助攻、独特英雄击杀统计",
+      "runes": [
+        "triumph",
+        "presence_of_mind",
+        "treasure_hunter",
+        "relentless_hunter",
+        "ultimate_hunter",
+        "grisly_mementos",
+        "transcendence",
+        "axiom_arcanist",
+        "magical_footwear",
+        "dark_harvest",
+        "legend_*"
+      ],
+      "repo": "exists",
+      "where": "rift-sim/src/combat.ts:972-1021（assists、onRuneTakedown、s16OnHeroTakedown）",
+      "gap": "需按受害者记录独特击杀集合（赏金猎人）"
+    },
+    {
+      "mechanism": "传说点数（小兵/大型野怪/史诗野怪击杀）",
+      "runes": [
+        "legend_alacrity",
+        "legend_haste",
+        "legend_bloodline",
+        "overgrowth"
+      ],
+      "repo": "partial",
+      "where": "entities.ts:127 有 jungleCs 等计数；补刀计数在 battlefield/replay",
+      "gap": "需在小兵/野怪死亡钩子中累计点数；Overgrowth 需 1400 范围内阵亡单位计数"
+    },
+    {
+      "mechanism": "冲刺/闪烁/潜行退出事件",
+      "runes": [
+        "sudden_impact"
+      ],
+      "repo": "exists",
+      "where": "rift-sim/src/displacement.ts:18 forceMove、entities.ts:139 stealth/stealthBps，召唤师闪现",
+      "gap": "需统一“位移/闪烁/脱离潜行”事件钩子"
+    },
+    {
+      "mechanism": "伤害形式标签（单体技能/范围/持续/宠物/触发）",
+      "runes": [
+        "deathfire_touch",
+        "arcane_comet",
+        "dark_harvest",
+        "cheap_shot",
+        "scorch",
+        "conqueror",
+        "manaflow_band"
+      ],
+      "repo": "partial",
+      "where": "rift-sim/src/combat.ts:26 Hit = attack|spell|effect|execute|deferred|proc|smite；summon 单位可作宠物",
+      "gap": "缺 area/persistent 区分 → 死火之触持续时长 4/2/1 s 需新增标签或近似（spell→4 s，其余→1–2 s）"
+    },
+    {
+      "mechanism": "战斗状态/脱战",
+      "runes": [
+        "relentless_hunter",
+        "unsealed_spellbook",
+        "press_the_attack",
+        "grasp_of_the_undying",
+        "hextech_flashtraption"
+      ],
+      "repo": "exists",
+      "where": "entities.ts lastCombat/lastDamage/lastAttack；keystones.ts:301",
+      "gap": "PTA 需“与某个英雄”的交战时间"
+    },
+    {
+      "mechanism": "游戏时间",
+      "runes": [
+        "conditioning",
+        "gathering_storm",
+        "magical_footwear",
+        "biscuit_delivery",
+        "unsealed_spellbook"
+      ],
+      "repo": "exists",
+      "where": "w.tick（20 Hz）",
+      "gap": "无"
+    },
+    {
+      "mechanism": "防御塔普攻叠层",
+      "runes": [
+        "demolish"
+      ],
+      "repo": "exists",
+      "where": "combat.ts incomingDamage 已区分 structure kind 'turret'（combat.ts:486 起）",
+      "gap": "需每塔 3 s 锁定与 30 s 全局冷却"
+    },
+    {
+      "mechanism": "移速分类（固定/加算%/乘算%）",
+      "runes": [
+        "celerity",
+        "relentless_hunter",
+        "waterwalking",
+        "magical_footwear",
+        "approach_velocity",
+        "shard:move_speed"
+      ],
+      "repo": "partial",
+      "where": "entities.ts:403-461 属性刷新中 moveSpeed 以“当前值 × bps”乘算叠加，keystones.ts:52",
+      "gap": "Celerity 7% 需区分固定值与百分比来源；目前百分比是依次乘算"
+    },
+    {
+      "mechanism": "朝向/移动方向",
+      "runes": [
+        "approach_velocity"
+      ],
+      "repo": "partial",
+      "where": "TickAction 移动目标可推出朝向（需第二阶段确认 Hero 是否存 facing）",
+      "gap": "180° 判定"
+    },
+    {
+      "mechanism": "幽灵（无视单位碰撞）",
+      "runes": [
+        "nimbus_cloak"
+      ],
+      "repo": "exists",
+      "where": "entities ghostUntil/ghostBps（keystones.ts:47 使用）",
+      "gap": "无"
+    },
+    {
+      "mechanism": "可见性/视野",
+      "runes": [
+        "approach_velocity",
+        "sixth_sense"
+      ],
+      "repo": "exists",
+      "where": "rift-sim/src/vision.ts",
+      "gap": "无"
+    },
+    {
+      "mechanism": "艾黎往返飞行",
+      "runes": [
+        "summon_aery"
+      ],
+      "repo": "approx",
+      "where": "keystones.ts:104,273 用固定 50 tick 近似",
+      "gap": "可做轻量往返模拟或保留近似并注释"
+    },
+    {
+      "mechanism": "定身/减速事件",
+      "runes": [
+        "aftershock",
+        "glacial_augment",
+        "font_of_life",
+        "cheap_shot",
+        "unflinching",
+        "approach_velocity"
+      ],
+      "repo": "exists",
+      "where": "keystones.ts:135 onImmobilize（displacement.ts:15,24、s16-mechanics.ts:92 调用）；skills slowBps",
+      "gap": "“减速施加”事件钩子需新增（Font of Life）"
+    },
+    {
+      "mechanism": "技能点",
+      "runes": [
+        "triple_tonic"
+      ],
+      "repo": "unknown",
+      "where": "需第二阶段确认技能升级点机制",
+      "gap": "技巧药剂 +1 技能点"
+    }
+  ],
+  "unresolved": [
+    {
+      "item": "Summon Aery 冷却",
+      "reason": "wiki cooldown 字段为空；由飞行 0.45/0.35 s、停留“略少于 2 s”、返回速度模型决定，无单一数值"
+    },
+    {
+      "item": "Fleet Footwork 每次普攻/移动充能",
+      "reason": "当前 data 模板只写“Moving and basic attacking generates Charges”，数值 6/次、25 单位/层来自 V9.23 patch history（之后未见改动），非当前描述原文"
+    },
+    {
+      "item": "Glacial Augment 区域精确几何",
+      "reason": "原文同时出现 “700 unit radius” 与 “width of 80 units”，未说明射线长度/形状，需二阶段定义近似"
+    },
+    {
+      "item": "Nimbus Cloak 峡谷分档阈值",
+      "reason": "Notes 只列 ARAM/URF 等模式阈值；峡谷按模板第二参数 0/100/250 秒解读"
+    },
+    {
+      "item": "Hextech Flashtraption 2 秒蓄力对应射程",
+      "reason": "模板射程表到 2.5 秒（400），描述最长蓄力 2 秒；按 “200 + 40 every 0.3 s” 推算 2 s ≈ 320（推算值，非原文）"
+    },
+    {
+      "item": "Hextech Flashtraption 闪烁后移速持续",
+      "reason": "wiki 标注 “random, estimated” 0.25 s"
+    },
+    {
+      "item": "Jack of All Trades 层数上限",
+      "reason": "描述只给 5/10 层奖励，未明确上限（按 10 记）"
+    },
+    {
+      "item": "Deep Ward 守卫 +1 生命值在仿真中的含义",
+      "reason": "wiki 为守卫生命值（受击次数）；仓库守卫按普攻次数结算"
+    },
+    {
+      "item": "中文官方译名（待确认）",
+      "reason": "wiki 英文页不含中文名；以下按国服常见译名填写并标注：吸取生命力、传说：急速、第六感、骇人战利品、深入守卫、风暴掠夺者之涌、死火之触、公理秘术师、海克斯科技闪现罗网、现金返还、三重药剂、万事通"
+    }
+  ]
+}

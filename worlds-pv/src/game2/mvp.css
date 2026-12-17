@@ -1,0 +1,71 @@
+.g2-mvp { background: #030a20; overflow: hidden; }
+.g2-velvet { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.g2-mvp-wash { position: absolute; inset: 0; background:
+  radial-gradient(ellipse at 21% 46%,#2658c477,transparent 45%),
+  linear-gradient(100deg,#0b216491 8%,transparent 48%,#020a1d65 83%,#0b1e4a66); }
+.g2-stage-light { position: absolute; inset: 0 -32px; background:
+  linear-gradient(108deg,transparent 8%,#5d89ed13 10%,#9dcaff4a 10.4%,#2b50b12b 10.8%,transparent 12%),
+  linear-gradient(106deg,transparent 27%,#548bff22 29.3%,#a0c7ff33 29.5%,transparent 29.9%),
+  radial-gradient(ellipse at 29% 13%,#6295ff77,transparent 39%),
+  radial-gradient(ellipse at 4% 98%,#2456f280,transparent 40%); }
+.g2-stage-crest { position: absolute; left: -61px; top: 134px; width: 672px; height: 672px; object-fit: contain;
+  filter: grayscale(1) brightness(1.6); opacity: .19; mix-blend-mode: screen; }
+.g2-air { position: absolute; inset: 0; width: 100%; height: 100%; }
+.g2-talent { position: absolute; width: 1920px; height: 1080px; left: -155px; top: 39px; transform-origin: 34.5% 46%; }
+.g2-mvp-edge { position: absolute; inset: 0; pointer-events: none; background:
+  linear-gradient(90deg,transparent 45%,#030a1c30 54%,transparent 74%),
+  linear-gradient(0deg,#051235a6 1%,transparent 14%); }
+.g2-ticker { position: absolute; left: 0; right: 0; height: 40px; display: flex; align-items: center; overflow: hidden;
+  background: linear-gradient(90deg,#0a2266,#1741b2 52%,#0a246e); border-block: 1px solid #6e9bf080; }
+.g2-ticker.top { top: 0; }
+.g2-ticker.bottom { bottom: 0; }
+.g2-ticker > div { display: flex; }
+.g2-ticker span { flex: none; display: flex; align-items: center; justify-content: space-around; color: #dfebff;
+  font: 700 19px/1 var(--g2-tech); letter-spacing: .12em; white-space: nowrap; }
+.g2-ticker i { display: inline-block; width: 6px; height: 6px; background: #88caef; transform: rotate(45deg); }
+.g2-mvp-info { position: absolute; left: 976px; right: 78px; top: 83px; bottom: 82px; display: flex; flex-direction: column;
+  justify-content: space-between; color: #f0f4fc; }
+.g2-award-meta { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #718ab278; padding-bottom: 13px;
+  color: #cad9f3; font: 700 19px/1 var(--g2-tech); letter-spacing: .12em; }
+.g2-award-meta span { color: #cbbba8; }
+.g2-award-title { font: 400 72px/1.1 var(--g2-face); letter-spacing: .026em; color: #f2f5ff; white-space: nowrap; }
+.g2-award-id > div { display: flex; align-items: baseline; gap: 17px; }
+.g2-award-id span { color: #8acbff; font: 700 50px/1 var(--g2-tech); }
+.g2-award-id strong { font: 400 108px/1.02 var(--g2-face); letter-spacing: .016em; }
+.g2-award-id b { margin-left: auto; color: #e7c5a5; font: 400 62px/1 var(--g2-face); letter-spacing: .04em; }
+.g2-award-id p { margin: 12px 0 0; display: flex; align-items: center; gap: 12px; color: #d6e7ff; font: 600 24px/1.2 var(--g2-tech); letter-spacing: .075em; }
+.g2-award-id p svg { color: #9bd4ff; }
+.g2-award-kda { display: flex; align-items: center; justify-content: space-between;
+  border-block: 1px solid #728cb06b; padding: 13px 0 15px; }
+.g2-award-kda > div { display: flex; align-items: center; gap: 24px; }
+.g2-award-kda b { font: 400 101px/1.13 var(--g2-face); }
+.g2-award-kda i { color: #7e9bbc; font: 600 78px/1 var(--g2-tech); }
+.g2-award-kda > span { text-align: right; font: 700 17px/1 var(--g2-tech); letter-spacing: .15em; color: #adc3e0; }
+.g2-award-kda > span strong { display: block; font: 700 43px/1.1 var(--g2-tech); color: #e7c5a5; letter-spacing: .02em; }
+.g2-build-row { display: flex; align-items: center; gap: 19px; }
+.g2-build-label { font: 700 20px/1 var(--g2-tech); letter-spacing: .07em; color: #c5d8f2; }
+.g2-build-label span { display: block; margin-top: 7px; font: 500 15px/1 var(--g2-han); color: #b7c7e3; }
+.g2-equipment.large { flex: 1; justify-content: space-between; gap: 6px; }
+.g2-equipment.large .g2-item { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 7px; }
+.g2-equipment.large .g2-item-icon { width: 54px; height: 54px; border: 1px solid #8ba6c6; }
+.g2-equipment.large .g2-item span { font: 500 14px/1.1 var(--g2-han); color: #c8d8ee; white-space: nowrap; }
+.g2-award-metrics { display: grid; grid-template-columns: 1fr 1fr 1.15fr 1.13fr; border-block: 1px solid #728cb06b; padding: 16px 0; }
+.g2-award-metrics > div { padding-left: 19px; display: flex; flex-direction: column; gap: 6px; border-left: 1px solid #728cb04a; }
+.g2-award-metrics > div:first-child { border: 0; padding-left: 0; }
+.g2-award-metrics span { font: 600 17px/1.25 var(--g2-han); letter-spacing: .06em; color: #cbdaf3; }
+.g2-award-metrics b { font: 700 51px/.95 var(--g2-tech); letter-spacing: -.025em; }
+.g2-award-metrics em { font: 700 30px/1 var(--g2-tech); }
+.g2-award-metrics small { font: 600 15px/1.1 var(--g2-tech); letter-spacing: .075em; color: #a7bfdf; }
+.g2-award-metrics > div:last-child b { color: #f5d0ac; }
+.g2-award-honors { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.g2-award-honors > div { display: flex; align-items: center; gap: 12px; }
+.g2-award-honors b { padding: 4px 7px; color: #c2ddff; border: 1px solid #6085aa; font: 700 19px/1 var(--g2-tech); }
+.g2-award-honors span { color: #e6d5bd; font: 600 19px/1.25 var(--g2-han); }
+
+.g2-ending { align-items: center; justify-content: center; }
+.g2-ending-inner { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.g2-ending-tag { color: #9b9b9b; font: 500 17px/1.3 var(--g2-han); letter-spacing: .32em; padding-left: .32em; margin-bottom: 28px; }
+.g2-ending-inner > strong { font: 600 62px/1.28 var(--g2-han); color: #f2f2f2; letter-spacing: .2em; padding-left: .2em; }
+.g2-ending-rule { margin: 28px 0 32px; width: 68px; height: 1px; background: #747474; }
+.g2-ending-sub { color: #d2d2d2; font: 500 28px/1.45 var(--g2-han); letter-spacing: .08em; }
+.g2-ending-detail { margin-top: 15px; color: #969696; font: 400 19px/1.5 var(--g2-han); letter-spacing: .06em; }

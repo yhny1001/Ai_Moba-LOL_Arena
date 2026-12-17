@@ -1,0 +1,31 @@
+{
+  "name": "@arena/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "development": "./src/index.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "dev": "node --conditions=development --import tsx src/main.ts",
+    "build": "tsc -b",
+    "typecheck": "tsc -b && tsc -p test/tsconfig.json",
+    "start": "node dist/main.js",
+    "test": "vitest run --root ../.. apps/arena-server/test --no-file-parallelism"
+  },
+  "dependencies": {
+    "@arena/protocol": "workspace:*",
+    "@arena/rift-sim": "workspace:*",
+    "@arena/hero-catalog": "workspace:*",
+    "@arena/sandbox": "workspace:*",
+    "@arena/scrim-runner": "workspace:*",
+    "ws": "8.23.1"
+  },
+  "devDependencies": {
+    "@types/ws": "8.18.2"
+  }
+}

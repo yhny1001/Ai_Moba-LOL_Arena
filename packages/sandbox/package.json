@@ -1,0 +1,22 @@
+{
+  "name": "@arena/sandbox",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "development": "./src/index.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "test": "vitest run --root ../.. packages/sandbox/test --maxWorkers=4",
+    "typecheck": "tsc -b && tsc -p test/tsconfig.json"
+  },
+  "dependencies": {
+    "@arena/protocol": "workspace:*",
+    "@arena/rift-sim": "workspace:*"
+  }
+}

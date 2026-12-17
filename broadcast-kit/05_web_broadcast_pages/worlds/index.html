@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#030714">
+  <title>WORLDS 2026 · 2:2 决胜局赛事 UI 面板系统 (模块化可替换插槽)</title>
+  <link rel="icon" type="image/png" href="../assets/ui/favicon.png">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <div id="viewport" class="viewport">
+    <main id="stage" class="stage" data-skin="light" data-view-mode="render" aria-live="polite">
+      <!-- LAYER 1: Modular Broadcast Backdrop (Midjourney Spatial Plate / Alpha Grid) -->
+      <div id="backdrop-rig" class="backdrop-rig" aria-hidden="true">
+        <img id="bg-plate" class="bg-plate" src="./plates/mj_light.webp" alt="">
+        <div class="bg-tint"></div>
+        <svg class="bg-s16-waves" viewBox="0 0 1600 900" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="s16WaveStroke" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#0a2aff" stop-opacity="0"/>
+              <stop offset="28%" stop-color="#2563ff" stop-opacity="0.72"/>
+              <stop offset="52%" stop-color="#00f0ff" stop-opacity="0.98"/>
+              <stop offset="76%" stop-color="#2563ff" stop-opacity="0.68"/>
+              <stop offset="100%" stop-color="#0a2aff" stop-opacity="0"/>
+            </linearGradient>
+          </defs>
+          <path d="M-100 842 Q 460 718 820 792 T 1700 758" fill="none" stroke="url(#s16WaveStroke)" stroke-width="3.2" opacity="0.88"/>
+          <path d="M-100 878 Q 520 752 900 828 T 1700 802" fill="none" stroke="url(#s16WaveStroke)" stroke-width="1.6" opacity="0.52"/>
+        </svg>
+        <div class="bg-micro-grid"></div>
+      </div>
+
+      <!-- LAYER 2: Subtle Ambient Dust / Gold Foil Particles -->
+      <canvas id="fx-canvas" class="fx-canvas" width="1600" height="900" aria-hidden="true"></canvas>
+
+      <!-- LAYER 3: Precision Broadcast Micro-Typography Trim Frame -->
+      <header id="live-bug" class="live-bug" aria-hidden="true">
+        <div class="bug-left">
+          <span class="live-pill"><i class="live-dot"></i>LIVE</span>
+          <span class="bug-brand"><b>WORLDS 2026</b> GRAND FINALS</span>
+          <span class="bug-sep">//</span>
+          <span id="bug-stage-tag" class="bug-stage">GAME 5 · SERIES TIED 2 - 2</span>
+        </div>
+
+        <div id="bug-series-pill" class="bug-series">
+          <span class="bs-team blue">AML</span>
+          <b id="bug-score-blue" class="bs-score">2</b>
+          <span class="bs-mid">BO5</span>
+          <b id="bug-score-red" class="bs-score">2</b>
+          <span class="bs-team red">CNL</span>
+        </div>
+
+        <div class="bug-right">
+          <span id="bug-panel-code" class="bug-cam">PANEL 01 // SERIES OVERVIEW</span>
+        </div>
+      </header>
+
+      <div class="corner-mark cm-tl" aria-hidden="true"></div>
+      <div class="corner-mark cm-tr" aria-hidden="true"></div>
+      <div class="corner-mark cm-bl" aria-hidden="true"></div>
+      <div class="corner-mark cm-br" aria-hidden="true"></div>
+
+      <!-- LAYER 4: Primary Broadcast UI Panel Mount -->
+      <section id="scene" class="scene"></section>
+
+      <!-- LAYER 5: Broadcast Diagonal Stinger Wipe -->
+      <div id="wipe" class="slash-wipe" aria-hidden="true">
+        <div class="wipe-blade blade-primary"></div>
+        <div class="wipe-blade blade-cyan"></div>
+      </div>
+    </main>
+
+    <button id="restore-hud" class="restore-hud" type="button" hidden title="显示导播控台 (H)">显示控台 (H)</button>
+  </div>
+
+  <!-- Hidden File Input for Click-to-Replace Any Portrait / Video / Logo Slot -->
+  <input id="slot-file-input" type="file" accept="image/*,video/*" hidden>
+
+  <!-- Director & Modular UI Panel Console -->
+  <nav id="director" class="director" aria-label="赛事 UI 面板控制台">
+    <div class="dir-row dir-top">
+      <div class="act-tabs" role="group" aria-label="赛段快速切换">
+        <button type="button" class="act-btn" data-act="pre">赛前面板 PRE</button>
+        <button type="button" class="act-btn" data-act="bp">BP 面板 DRAFT</button>
+        <button type="button" class="act-btn" data-act="post">赛后面板 POST</button>
+      </div>
+
+      <div id="board-strip" class="board-strip" role="tablist" aria-label="UI 面板列表"></div>
+
+      <div id="sub-controls" class="sub-controls"></div>
+    </div>
+
+    <div class="dir-row dir-bottom">
+      <button id="btn-play" type="button" class="ctrl-btn primary">▶ 连播面板</button>
+      <button id="btn-replay" type="button" class="ctrl-btn">↻ 重播本页</button>
+
+      <div class="timeline-wrap">
+        <output id="time-now" class="mono-clock">00:00</output>
+        <input id="scrubber" type="range" min="0" max="78" step="0.05" value="0" aria-label="演播总时间轴">
+        <span id="time-total" class="mono-clock dim">01:18</span>
+      </div>
+
+      <!-- 3-Way Modular Slot / Alpha Mode Switcher ("其他东西只是为了我方便替换") -->
+      <div class="mode-pills" role="group" aria-label="槽位与抠像视图切换">
+        <button type="button" class="mode-btn active" data-vmode="render" title="完整面板 + MJ 演播底板 + 默认立绘">✨ 成品态</button>
+        <button type="button" class="mode-btn" data-vmode="slots" title="显示所有可替换立绘/视频槽位边界（点击槽位可直接传入本地图片或MP4）">📐 替换槽位态</button>
+        <button type="button" class="mode-btn" data-vmode="alpha" title="纯透明棋盘格底，方便直接导出挂底条与叠加 UI">🟩 Alpha 透明态</button>
+      </div>
+
+      <button id="btn-reset-slots" type="button" class="ctrl-btn" hidden title="恢复默认槽位素材">↺ 还原槽位</button>
+
+      <label class="ctrl-btn music-btn" title="挂载本地世界赛 MP3/WAV 配乐同步预览">
+        <input id="bgm-input" type="file" accept="audio/*" hidden>
+        <span id="bgm-label">🎵 载入配乐</span>
+      </label>
+
+      <button id="btn-sfx" type="button" class="ctrl-btn" aria-pressed="true" title="开关转场与锁人音效">🔊 音效</button>
+      <button id="btn-clean" type="button" class="ctrl-btn" title="隐藏控台进入纯净 16:9 画面 (H)">纯净画面 (H)</button>
+    </div>
+  </nav>
+
+  <audio id="bgm-player" preload="auto"></audio>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

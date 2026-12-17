@@ -1,0 +1,632 @@
+const {max, min, ceil, floor, round, hypot} = Math;
+const towerSafety = require('./tower-safety');
+const towerState = towerSafety.state;
+const exitDistance = towerSafety.exitDistance;
+const pathTo = target => ({mode:'path_to',target});
+const stop = () => ({mode:'stop'});
+const attack = (target,intentTag) => ({move:stop(),cast:{slot:'AA',targetUnitId:target.id},intentTag});
+const dist = (a,b) => hypot(a.x-b.x,a.y-b.y);
+const point = (x,y) => ({x:round(max(0,min(16000,x))),y:round(max(0,min(16000,y)))});
+function toward(a,b,length) {
+  const gap = dist(a,b) || 1;
+  return point(a.x+(b.x-a.x)*length/gap,a.y+(b.y-a.y)*length/gap);
+}
+function segmentGap(a,b,c) {
+  const dx = b.x-a.x, dy = b.y-a.y;
+  const k = max(0,min(1,((c.x-a.x)*dx+(c.y-a.y)*dy)/(dx*dx+dy*dy || 1)));
+  return hypot(a.x+k*dx-c.x,a.y+k*dy-c.y);
+}
+const minionShotBps = {"meleeBps":4500,"rangedBps":7000,"siegeBps":1400,"superBps":500};
+const hasDamage = spec => spec && Object.entries(spec).some(([key,v]) =>
+  key!=='critScaleBps' && (typeof v==='number' ? v!==0 : Array.isArray(v) && v.some(n => n!==0)));
+const heroRadius=43, aaProjectileSpeed=105;
+const rng = unit => unit.attackRange || 450;
+const heavyMinion = unit => unit.kind==='siege' || unit.kind==='super';
+const towerShot = m => round(m.maxHp*minionShotBps[m.kind+'Bps']/10000);
+const towerRate = m => m.incomingTowerDamagePerTick || 0;
+const minionRate = m => m.incomingMinionDamagePerTick || 0;
+const incRate = m => towerRate(m)+minionRate(m);
+const defaultWindup = period => max(2,min(period-1,round(period*0.25)));
+let supportThreat, measW=0, measP=0, curW=0, farmLane, farmLaneUntil=0, empTarget, pulling=[];
+exports.publicTurrets = towerSafety.publicTurrets;
+exports.towers = towerSafety.towers;
+exports.reset = () => { towerSafety.reset(); supportThreat = farmLane = empTarget = undefined; measW = measP = curW = farmLaneUntil = 0; pulling = []; };
+exports.dodgeLane=(ctx,o,threatens)=>{
+  const h=ctx.self, here=h.position;
+  if (!o.lanePhase || o.atShop || o.defense || o.epic || h.attackWindupTicks || h.rootedTicks || h.castLockTicksRemaining) return;
+  const shots=ctx.sense.activeSkillshots, shot=shots.find(s=>threatens(s,o.side,here,10));
+  if (!shot) return;
+  const g=shot.geometry, v=g.direction && (shot.velocity.x || shot.velocity.y ? shot.velocity : g.direction);
+  const dx=v ? -v.y : here.x-g.center.x, dy=v ? v.x : here.y-g.center.y;
+  const len=hypot(dx,dy), step=min(280,h.stats.moveSpeed);
+  if (!len) return;
+  let safe;
+  for (const sign of [1,-1]) {
+    const p=point(here.x+sign*step*dx/len,here.y+sign*step*dy/len);
+    if (!ctx.nav.isWalkable(p) || !o.safeLanding(p) || shots.some(s=>threatens(s,o.side,p,10)) ||
+        o.enemies.some(e=>dist(p,e.position)<min(dist(here,e.position),rng(e)+50))) continue;
+    if (!safe || dist(p,o.fountain)<dist(safe,o.fountain)) safe=p;
+  }
+  if (safe) {
+    o.laneDisengage=true;
+    return {move:pathTo(safe),intentTag:'躲避技能'};
+  }
+};
+const epic = m => ['voidgrubs','herald','baron','elder_dragon','elemental_dragon'].includes(m.kind);
+exports.lane = (ctx,order,outer) => {
+  const h = ctx.self, here = h.position;
+  order.lanePhase = ctx.tick<16800 && order.role!=='jungle';
+  if (!order.lanePhase) return;
+  const lane = order.lane;
+  const wave = order.wave;
+  const pressure = outer && wave.filter(m => dist(m.position,outer)<=1100).length || 0;
+  const front = order.front?.lane===lane ? order.front.position : undefined;
+  order.waveToCollect = wave.filter(m => dist(m.position,here)<=1350 || front && dist(front,m.position)<=1350 ||
+    outer && dist(m.position,outer)<=1100).length>=2;
+  const c = ctx.comms.activeContract, req = c?.request;
+  const weakest = ctx.sense.monsters.reduce((a,m) => m.kind==='voidgrubs' && m.hp>0 &&
+    (!a || m.hp<a.hp || m.hp===a.hp && m.id<a.id) ? m : a,undefined);
+  const named = req?.targetId && ctx.sense.monsters.find(m => m.id===req.targetId && epic(m));
+  const boss = named ? (named.kind==='voidgrubs' ? weakest : named) :
+    req?.intent==='START_BARON' && weakest || req && ctx.sense.monsters.find(m => epic(m) && m.hp>0 &&
+      (req.intent==='CONTEST_DRAGON' ? m.kind.endsWith('dragon') : req.intent==='START_BARON' && ['baron','herald'].includes(m.kind)));
+  const invited = order.request && c?.status==='LOCKED_CONTRACT' && req.invitedSeats.includes(h.seatId);
+  const nearbyGrub = weakest && ['top','mid','support'].includes(order.role) && dist(here,weakest.position)<=1800 &&
+    !(order.waveToCollect && weakest.hp>=weakest.maxHp*0.95);
+  const help = boss || nearbyGrub && weakest;
+  const contested=radius=>help && ctx.sense.visibleEnemies.some(e=>e.hp && dist(e.position,help.position)<=radius);
+  const earlyWaveLock = order.role!=='support' && (order.waveToCollect || order.waveState==='BOUNCE_IN') &&
+    !(help && dist(here,help.position)<=1650 && help.hp<help.maxHp*0.65 && contested(850));
+  const inContest=contested(1300);
+  const pushed=order.waveCrashed && !order.waveToCollect;
+  const prio=order.role==='support' || pushed || invited && !wave.length || help && dist(here,help.position)<=1750 && (inContest || help.hp<help.maxHp*0.85);
+  order.pitInvitation = pressure<3 && !earlyWaveLock && prio && help?.hp>0 && (invited || nearbyGrub) &&
+    (ctx.allies.some(a => a.seatId[1]==='2' && a.hp>0 && dist(a.position,help.position)<=1800) ||
+      nearbyGrub && weakest.hp < weakest.maxHp && contested(700)) ? help.id : undefined;
+  order.longGank = req?.intent==='GANK' && order.role==='bot' && (dist(here,req.rallyPos)>1800 ||
+    order.clash && dist(order.clash,req.rallyPos)>1800);
+  if (order.longGank || (boss || ['START_BARON','CONTEST_DRAGON','CONTEST_HERALD'].includes(req?.intent)) && !order.pitInvitation)
+    order.request = undefined;
+  if (order.role==='support' && pressure<3 && wave.length) {
+    const adc = ctx.allies.find(a => a.seatId[1]==='4');
+    if (adc?.hp) {
+      const front = order.clash || wave[0].position, gap = dist(adc.position,front);
+      const closing = (front.x-adc.position.x)*adc.velocity.x+(front.y-adc.position.y)*adc.velocity.y;
+      order.holdWave = gap<=1250 || gap<=3200 && closing>=0;
+      order.yieldLastHit = gap<=1250;
+    }
+  }
+};
+function canShoveBlocker(o,m,d,range) {
+  return d<=range+200 && dist(m.position,o.front.position)<=850;
+}
+exports.canShoveBlocker=canShoveBlocker;
+function knownHp(m,arrival,fallback,hp=m.hp) {
+  if (!m.alliedHits?.length) return fallback;
+  for (const hit of m.alliedHits) if (hit.delay<arrival) hp-=hit.damage;
+  return arrival<=21 ? hp : min(fallback,hp);
+}
+function scheduledWindow(m,auto,fallback) {
+  const hits=m.alliedHits;
+  if (!hits || hits.length<2 || m.hp-hits.reduce((sum,hit)=>sum+hit.damage,0)>auto) return fallback;
+  let hp=m.hp;
+  for (const hit of hits.slice().sort((a,b)=>a.delay-b.delay)) {
+    hp-=hit.damage;
+    if (hp<=auto) return hit.delay;
+  }
+  return fallback;
+}
+function healthWindow(m,early,late,hp,auto) {
+  const twrRate=towerRate(m), minRate=minionRate(m), incoming=twrRate+minRate;
+  const hasNext=m.nextHitDamage>0 && Number.isFinite(m.nextHitTicks) && m.nextHitTicks>=0;
+  const before=t=>hasNext && m.nextHitTicks<t;
+  const elapsed=t=>max(0,t-1-m.nextHitTicks);
+  const turretFirst=auto && twrRate>0 && m.nextHitDamage>=towerShot(m);
+  function afterHit(t,rate,window) {
+    if (!before(t)) return hp;
+    const rem=elapsed(window), tower=turretFirst ? floor(rem/20)*towerShot(m) : twrRate*rem;
+    return hp-(m.nextHitDamage+tower+rate*rem);
+  }
+  const hpHigh=knownHp(m,early,hasNext ? afterHit(early,0,auto ? early : late) : hp-incoming*late,hp);
+  const rate=max(0,minRate-(auto && minRate>=5 ? 0 : 0.5));
+  const hpLow=knownHp(m,late,hasNext ? afterHit(auto ? late : early,rate,late) : hpHigh,hp);
+  // Inside the published hit horizon, the later windup estimate already includes every scheduled hit.
+  const focused=minRate>=1.8 || m.alliedHits?.length>=2;
+  const hpEst=auto && focused ? (m.alliedHits?.length && late<=21 ? hpLow : hpHigh-(hpHigh-hpLow)*0.8) : hpHigh;
+  return {twrRate,minRate,incoming,hasNext,hpHigh,hpLow,hpEst};
+}
+function autoForecast(h,m,gap,period,windup) {
+  const range=h.stats.attackRange, melee=range<400;
+  const estWindup=windup || defaultWindup(period);
+  const minWindup=windup || max(1,floor(period*0.16));
+  const travel=max(0,ceil((gap-range-27)/max(1,h.stats.moveSpeed/10)));
+  const flight=melee ? 0 : max(0,ceil((min(gap,range+27)-27)/aaProjectileSpeed)-1);
+  const delayBase=max(1,travel+1,h.attackCooldownTicks || 0)+flight;
+  const impactHigh=delayBase+minWindup;
+  const impactLow=delayBase+estWindup;
+  return {travel,flight,impactHigh,impactLow,...healthWindow(m,impactHigh,impactLow,m.hp,true)};
+}
+exports.autoForecast=autoForecast;
+exports.laneAction = (ctx,o) => {
+  const h=ctx.self, here=h.position, sense=ctx.sense, est=ctx.math.estimateDamage, focus=o.focus;
+  const gapTo = unit => dist(here,unit.position);
+  const windupTicks=h.attackWindupTicks, maxHp=h.maxHp, speed=h.stats.moveSpeed/10;
+  const matched=o.alliesNear>=o.enemiesNear, support=o.role==='support';
+  const bouncing=o.waveState==='BOUNCE_IN', crashing=o.waveState==='FAST_CRASH';
+  const enemyClose=distance=>o.enemies.some(e=>gapTo(e)<distance);
+  const passable=p=>ctx.nav.isWalkable(p) && o.safeLanding(p);
+  const firstLeg=p=>ctx.nav.findPath(here,p)[0];
+  const advanceAlong=leg=>toward(here,leg,min(speed,dist(here,leg)));
+  const nextStep=p=>advanceAlong(firstLeg(p) || p);
+  const setFarmTarget=m=>{o.target=m; o.holdForFarm=true;};
+  const farmAttack=(m,tag)=>{setFarmTarget(m); return attack(m,tag);};
+  if (!h.hp || o.nearFountain || o.defense || o.epic || o.pitInvitation || h.recallTicksRemaining) return;
+  const trailingBot = o.role==='bot' && ctx.allies.some(a => (a.seatId[1]==='1' || a.seatId[1]==='3') && a.level>=h.level+2 ||
+    a.seatId[1]==='5' && a.level>h.level);
+  const range=h.stats.attackRange;
+  const woundedMelee=range<350 && h.hp<maxHp*0.72;
+  const pursuing=woundedMelee && o.minionAggro>=2;
+  if (pursuing) pulling=sense.minions.filter(m=>m.hp && m.side!==o.side && m.targetId===h.id).map(m=>m.id);
+  if (!woundedMelee) pulling=[];
+  const pack=pulling.length ? sense.minions.filter(m=>m.hp && pulling.includes(m.id) &&
+    (!m.targetId || m.targetId===h.id)) : [];
+  if (!pack.length) pulling=[];
+  const breakAggro=pursuing || pack.length>=2;
+  const bot=o.role==='bot';
+  const lanePad=bot ? (o.holdWave ? 110 : h.hp<maxHp*0.45 ? 60 : 35) : o.holdWave ? 140 : h.hp<maxHp*0.45 ? 85 : 55;
+  o.farmThreatPad=lanePad;
+  // A wave that still targets us remains dangerous one step beyond sight of the siege turret.
+  const siegeTurret = o.structure?.kind==='turret' || !o.structure && breakAggro &&
+    o.knownTurrets.some(t => t.position.x===o.anchor.x && t.position.y===o.anchor.y && !o.safeCover(t));
+  const uncoveredPush = o.siege && siegeTurret && !o.structureCover &&
+    !o.baseOpen && (o.wave.some(m => gapTo(m)<=range+180 || breakAggro && m.targetId===h.id) ||
+      o.enemies.some(e => gapTo(e)<=rng(e)+lanePad &&
+        o.wave.some(m => dist(e.position,m.position)<=rng(e))));
+  const inBaseSiege = p => o.baseOpen && !trailingBot && dist(p,o.anchor)<2400;
+  const catchUp = !o.lanePhase && (o.role==='top' || o.role==='mid' || o.role==='bot') &&
+    (!(o.siege && !uncoveredPush && (o.structure?.kind!=='turret' || o.structureCover) && dist(here,o.anchor)<1200) ||
+      o.wave.some(m=>gapTo(m)<=range+120 && m.hp<=est('AA',m.id)*1.6)) && !inBaseSiege(here) &&
+    !o.pushContractTarget &&
+    !(o.request && (o.request.intent!=='PUSH_TOWER' || !o.request.targetId && !uncoveredPush) && dist(here,o.request.rallyPos)<1800 &&
+      (o.request.intent!=='GANK' || o.request.targetId===focus?.id || o.request.targetId===o.reinforce?.id ||
+        !sense.visibleEnemies.some(e => e.hp && e.id===o.request.targetId))) &&
+    !o.enemies.some(e => gapTo(e)<range+350 &&
+      ctx.allies.some(a => a.hp && dist(a.position,e.position)<a.stats.attackRange+220));
+  if (!o.lanePhase && !catchUp) return;
+  const melee=range<400, back=o.retreat || o.fountain;
+  const execute = focus && (focus.hp<focus.maxHp*0.30 || focus.hp<=h.stats.attackDamage*3) &&
+    gapTo(focus)<=range+220 && matched;
+  if (execute) return;
+  const safeFromTower = o.safeFarm;
+  let wave=o.wave;
+  if (catchUp) {
+    // Match the team push when escorting a contested wave against siege/super blockers with a healthy ally.
+    if (o.front && gapTo(o.front)<=1250 &&
+        o.wave.some(m => heavyMinion(m) && safeFromTower(m) && canShoveBlocker(o,m,gapTo(m),range)) &&
+        ctx.allies.some(a => a.hp>a.maxHp*0.35 && dist(a.position,o.front.position)<=1100)) return;
+    const canFarm = m => {
+      const stand=toward(m.position,back,max(125,range-40));
+      return o.safeLanding(stand) && (gapTo(m)<=range+27 || !inBaseSiege(stand));
+    };
+    const reach=o.farmFirst ? Infinity : o.collectLane ? 5000 : o.split || trailingBot ? 2400 : 1600;
+    const same=o.wave.filter(m=>gapTo(m)<=reach && !o.coveredWave?.(m) && canFarm(m));
+    if (same.length || o.collectLane || o.laneDuty) wave=same;
+    else {
+      const available=sense.minions.filter(m=>m.hp && m.side!==o.side && gapTo(m)<=(o.split || trailingBot ? 5200 : 3000) &&
+        !o.coveredWave?.(m) && canFarm(m));
+      if (ctx.tick>=farmLaneUntil || !available.some(m=>m.lane===farmLane)) {
+        const nearest=available.reduce((a,b)=>!a || gapTo(b)<gapTo(a) ? b : a,undefined);
+        farmLane=nearest?.lane; farmLaneUntil=ctx.tick+60;
+      }
+      wave=available.filter(m=>m.lane===farmLane);
+    }
+  }
+  const besideFocus=m=>dist(m.position,focus.position)<=700;
+  const crowded = focus && wave.filter(besideFocus).length>=(melee ? 3 : 4) && (melee || ctx.tick<12000 && h.hp<maxHp*0.78);
+  const alliedWave = crowded && sense.minions.filter(m => m.hp && m.side===o.side && besideFocus(m)).length;
+  o.avoidTrade = crowded && !(alliedWave>=(melee ? 3 : 4) && h.hp/maxHp>focus.hp/focus.maxHp+0.20 && matched);
+  if (o.avoidTrade) o.focus=undefined;
+  function dropAggro() {
+    // Once the wave drops us or an enemy closes in after de-aggro, release tracking instead of freezing in place.
+    const clear=!pursuing && pack.every(m=>gapTo(m)>550);
+    if (clear || !pursuing && enemyClose(500)) { pulling=[]; return; }
+    const center=pack.reduce((p,m) => ({x:p.x+m.position.x,y:p.y+m.position.y}),{x:0,y:0});
+    const away=pack.length && toward({x:center.x/pack.length,y:center.y/pack.length},here,780);
+    const dest=away && dist(away,here)>60 && passable(away) ? away : toward(here,back,420);
+    o.laneDisengage = o.hold = true;
+    return {move:pathTo(dest),intentTag:'脱离兵线仇恨'};
+  }
+  if (breakAggro && (h.hp<maxHp*0.38 || support)) return dropAggro();
+  const fragile=h.hp<maxHp*0.30;
+  if (fragile && !support && o.lanePhase) o.avoidTrade=true;
+  if (o.role==='jungle' || (support && !o.holdWave) || fragile && (!o.lanePhase || support || h.hp<maxHp*0.15 ||
+      o.enemies.some(e=>gapTo(e)<=rng(e)+heroRadius))) return;
+  if (fragile) wave=wave.filter(m=>gapTo(m)<=range+27);
+  wave=wave.filter(safeFromTower);
+  if (!wave.length) return breakAggro ? dropAggro() : undefined;
+  const shared=o.holdWave && h.supportQuestCharges>0 && (h.supportQuestGold || 0)<800 && h.inventory.some(i=>i && (i.itemId==='world_atlas' || i.itemId==='runic_compass')) && !h.attackCooldownTicks && !windupTicks &&
+    ctx.allies.some(a => a.hp && a.seatId[1]==='4' && gapTo(a)<=1050) &&
+    wave.filter(m => gapTo(m)<=range+27 && (m.kind==='siege' || m.kind==='melee' && (m.hp<=m.maxHp*0.20 || h.supportQuestCharges>=2 || o.levelRace)) &&
+      m.hp-est('AA',m.id)<=m.maxHp*(melee ? 0.5 : 0.3)).sort((a,b) => Number(b.kind==='siege')-Number(a.kind==='siege') || a.hp-b.hp)[0];
+  if (shared && (!o.threatened || matched && !o.enemies.some(e=>gapTo(e)<=rng(e)+45))) {
+    return farmAttack(shared,shared.kind==='siege' ? '共享炮车赏金' : '共享近战兵赏金');
+  }
+  const closer=(a,b)=>gapTo(a)<gapTo(b) ? a : b;
+  const nearest=wave.reduce(closer);
+  // A distant wave can still lead a laner back into a nearby opponent's range.
+  const spacingPad=o.holdWave ? 165 : (h.hp<maxHp*0.55 ? 115 : 85);
+  const laneReach = bot && o.lanePhase ? (o.waveToCollect ? 3000 : 2200) : 1500;
+  const distantWave=gapTo(nearest)>(catchUp ? 4800 : laneReach);
+  if (distantWave && o.farmFirst && !breakAggro && !o.threatened && !windupTicks &&
+      (!bot || h.hp>=maxHp*0.38 && gapTo(nearest)<=4800)) {
+    const stand=toward(nearest.position,back,max(45,range-35));
+    if (passable(stand) && (!bot || o.safeFarmPath(stand,lanePad))) {
+      o.holdForFarm=true;
+      return {move:pathTo(stand),intentTag:'接线过河'};
+    }
+  }
+  if (distantWave && (breakAggro || o.role!=='bot') && (catchUp || !o.enemies.some(e => gapTo(e)<=rng(e)+spacingPad+speed))) return breakAggro ? dropAggro() : undefined;
+  const opps=o.enemies.filter(e => dist(e.position,nearest.position)<=1400 || gapTo(e)<=1100);
+  const period=max(1,floor(1000/max(1,h.stats.attacksPerThousandTicks)));
+  if (windupTicks>0) {
+    if (windupTicks>curW) curW=windupTicks;
+    if (!measW) { measW=curW; measP=period; }
+  } else if (curW) {
+    if (measP!==period || curW<measW) { measW=curW; measP=period; }
+    curW=0;
+  }
+  const scaledWindup=measW ? max(1,min(period-1,round(measW*period/(measP || period)))) : 0;
+  o.measuredWindup=scaledWindup;
+  const estWindup=scaledWindup || defaultWindup(period);
+  const ready=h.attackCooldownTicks<=1 && !windupTicks && !(h.castLockTicksRemaining>1) && (h.resourceType!=='ammo' || h.resource>0);
+  const manaPool=h.resourceType==='ammo' ? h.mana : (h.resource ?? h.mana);
+  const usesMana=!h.resourceType || h.resourceType==='mana' || h.resourceType==='ammo';
+  const earlySpend=ctx.tick<14400 && (!usesMana || manaPool>h.maxMana*0.35);
+  const pickFarmSpell = s => {
+    const st=h.skills[s], sp=ctx.myHeroSpec?.[s];
+    const empower=sp?.targeting==='self' && sp.resetsAutoAttack && sp.primitives.find(x=>x.id==='P29');
+    const part=empower || sp?.primitives?.find(x => !x.heroesOnly && (x.damage || x.stages) &&
+      (['P01','P02','P03','P04','P05','P06','P24'].includes(x.id) || x.id==='P19' && sp.targeting==='point' && !x.followCaster && hasDamage(x.damage)));
+    const cost=st?.rank ? (sp?.manaCostByRank?.[st.rank-1] || 0) : 0;
+    const selfBlast=sp?.targeting==='self' && sp.primitives.length===1 &&
+      (part?.id==='P05' || part?.id==='P04' && !part.range && part.radius>0);
+    const ok=h.lolRules && !o.holdWave && !o.yieldLastHit && part && !sp.passiveOnly && !h.castLockTicksRemaining && sp.targetTeam!=='ally' && (sp.targeting!=='self' || selfBlast || empower && h.attackCooldownTicks>2) &&
+      (empower || !sp.primitives.some(x => x.id==='P29')) &&
+      !sp.primitives.some(x => x.dashDistance || x.vaultDistance) &&
+      !windupTicks && !h.silencedTicks && !h.polymorphedTicks && !h.suppressedTicks &&
+      st.rank && !st.charging && !(st.recastUntil>ctx.tick) && !st.cooldownTicks && st.charges!==0 &&
+      (cost===0 || h.resourceType==='none' || manaPool-cost>=(usesMana ? h.maxMana*(opps.length ? 0.22 : 0.12) : 0));
+    if (!ok) return;
+    // These Q hooks replace the catalog projectile with immediate line hits or a three-nail volley.
+    const nails=s==='Q' && h.championId==='locke', blade=s==='Q' && h.championId==='qiyana';
+    const pulses=sp.primitives.length>1 && sp.primitives.every(p=>p.id===part.id && p.damage) ? sp.primitives.length : 1;
+    return {s,st,sp,part,selfBlast,empower,nails,blade,pulses};
+  };
+  const candidates=['Q','W','E'].map(pickFarmSpell).filter(Boolean);
+  let finisher, finishArrival=Infinity, finishAim, doubleFinish, clearSlot, clearAim;
+  function impactPosition(m,t) {
+    const v=m.velocity, speed=hypot(v.x,v.y);
+    if (!speed) return m.position;
+    const target=m.targetId && sense.minions.find(u=>u.id===m.targetId);
+    if (target) t=min(t,max(0,dist(m.position,target.position)-({melee:110,ranged:550,siege:300,super:170}[m.kind]+27))/speed);
+    return point(m.position.x+t*v.x,m.position.y+t*v.y);
+  }
+  let last, urgency=Infinity, rescue, rescueHp=Infinity, spellTarget, spellScore=-Infinity, clearSpell, clearScore=-Infinity, prep, fastHit, twrPrep, soonest, soonestEta=Infinity, nextWindow=Infinity, soonCount=0, holdAuto=false;
+  for (const m of wave) {
+    const inc=incRate(m);
+    if (inc<=0 && !(m.nextHitDamage>0)) continue;
+    const a=est('AA',m.id);
+    if (wave.length>1 && inc>0 && m.hp<=a+inc*(period+2)) soonCount++;
+    if (inc>0 && m.hp<=a+inc*(period+8) || m.nextHitDamage>0 && m.hp-m.nextHitDamage<=a*1.35) holdAuto=true;
+  }
+  for (const m of wave) {
+    const gap=gapTo(m);
+    const auto=est('AA',m.id);
+    const shot=towerState.flyingAttacks.find(a=>a.targetId===m.id);
+    // A released basic will land before the next attack. Spend that attack or a spell on a different minion.
+    if (shot && m.hp<=auto) continue;
+    const {travel,twrRate,minRate,incoming,flight,impactHigh,impactLow,hasNext,hpHigh,hpLow,hpEst}=autoForecast(h,shot ? {...m,hp:m.hp-auto} : m,gap,period,scaledWindup);
+    const exposed=travel>0 && opps.some(e=>dist(m.position,e.position)<=rng(e)+85);
+    const safeAuto=ready && soonCount<2 && !twrRate && (!incoming && !hasNext && m.hp<=auto && (!exposed || !m.targetId) ||
+      !exposed && !travel && hasNext && m.nextHitTicks>=impactLow && m.nextHitDamage<m.hp && m.hp-m.nextHitDamage<=auto && !(m.alliedHits?.length>1));
+    for (const fSpell of candidates) {
+      const {s:fSlot,st:q,sp:skill,part:qp}=fSpell;
+      const castDelay=fSpell.blade ? 0 : qp.castDelayTicks || 0;
+      const geometry=qp.stages?.[q.stage || 0]?.geometry;
+      const reach=fSpell.blade ? (h.stacks?.element ? 850 : 500)+27 : fSpell.empower ? range+27 : fSpell.selfBlast ? qp.radius : skill.castRangeByRank?.[q.rank-1] || qp.range ||
+        geometry?.range || (geometry?.radius || 0)+(geometry?.forwardOffset || 0);
+      if (!reach || gap>reach+(skill.targeting==='unit' ? 27 : 0)) continue;
+      const incomingLethal=hasNext && hpHigh>auto && m.nextHitDamage>=hpHigh && m.nextHitTicks<impactHigh+period;
+      const wantSnipe=!safeAuto && (earlySpend && (!ready || twrRate || exposed || auto<70 && incoming>0) ||
+        soonCount>=2 || incomingLethal || hpHigh>auto && hasNext && m.nextHitTicks<=impactHigh+period && hpHigh<=auto*1.9 || !ready && h.attackCooldownTicks>=3 || travel>0 && castDelay<8 || hpLow<=0 && m.hp>0 ||
+        m.kind==='siege' && opps.length>0 && castDelay<12 ||
+        auto<62 && opps.length>0 && minRate>=2 && castDelay<12 && hpHigh<=auto+32 || auto<60 && minRate>=3 && castDelay<8 && hpHigh<=auto+28 || catchUp);
+      const circle=qp.id==='P04' || qp.id==='P19', area=circle || qp.id==='P02' && !qp.blockedByMinions;
+      const wantClear=!fSpell.empower && !fSpell.selfBlast && (ctx.tick>=14400 || crashing || earlySpend && area && (exposed || !ready) && wave.length>=3) &&
+        wave.length>=2 && !bouncing && m.hp>auto*1.5 && castDelay<12;
+      if (wantSnipe || wantClear) {
+        const mover=skill.primitives.find(p=>p.id==='P27' && p.command.kind==='move');
+        const spellOrigin=mover && sense.companions?.find(c=>c.owner===h.seatId && c.kind===mover.companionKind)?.position || here;
+        const shotDistance=dist(spellOrigin,m.position), edge=shotDistance-27-(qp.width || 0)/2;
+        const arrival=fSpell.nails ? 2 : (fSpell.empower ? 2+estWindup+flight : 1)+castDelay+(qp.detonationTicks || 0)+(qp.projectileSpeed && !fSpell.blade ? floor(max(0,edge)/qp.projectileSpeed) : 0);
+        const early=fSpell.selfBlast && qp.detonationTicks===1 ? arrival-1 : arrival;
+        const hpAtCast=m.hp-(shot && shot.pendingAttackImpactTick<=ctx.tick+arrival ? auto : 0);
+        const {hpHigh:qHigh,hpLow:qLow}=healthWindow(m,early,arrival,hpAtCast,false);
+        let qDmg=(fSpell.empower ? auto : 0)+est(fSlot,m.id)/fSpell.pulses*(qp.id==='P05' && gap<qp.innerRadius ? qp.innerDamageBps/10000 : 1);
+        if (qLow<=0 || qDmg<=0) continue;
+        let aim=circle ? impactPosition(m,arrival) : m.position, paired=false;
+        if (circle && !fSpell.selfBlast) {
+          const radius=qp.radius+27;
+          if (qHigh<=qDmg && soonCount>=2) {
+            const twin=wave.find(n=>{
+              if (n===m || dist(aim,impactPosition(n,arrival))>=radius*2-4) return false;
+              const hp=knownHp(n,arrival,n.hp-incRate(n)*(arrival-1));
+              return hp>0 && hp<=qDmg;
+            });
+            if (twin) {
+              const pos=impactPosition(twin,arrival), center=point((aim.x+pos.x)/2,(aim.y+pos.y)/2);
+              if (dist(here,center)<=reach) { aim=center; paired=true; }
+            }
+          }
+          if (h.championId==='karthus' && fSlot==='Q' && !paired && qHigh>qDmg && qHigh<=2*qDmg &&
+              !sense.minions.some(n=>n!==m && n.side!==o.side && dist(impactPosition(n,arrival),aim)<=radius) &&
+              !opps.some(e=>dist(e.position,aim)<=qp.radius+43) &&
+              !sense.monsters.some(n=>n.hp && dist(n.position,aim)<=qp.radius+100) &&
+              !sense.companions?.some(n=>n.side!==o.side && dist(n.position,aim)<=qp.radius+100) &&
+              !sense.wards.some(n=>n.side!==o.side && dist(n.position,aim)<=qp.radius+36)) qDmg*=2;
+        }
+        if (dist(here,aim)>reach+(skill.targeting==='unit' ? 27 : 0)) continue;
+        const unblocked=!qp.blockedByMinions || gap<=32+qp.width/2 ||
+          !ctx.math.isBlockedByMinion(spellOrigin,toward(spellOrigin,m.position,max(0,edge-6)),qp.width);
+        let lethal=qHigh<=qDmg, impact=arrival;
+        const count=fSpell.nails ? 3 : min(4,qp.pulseIntervalTicks ? ceil(qp.durationTicks/qp.pulseIntervalTicks) : fSpell.pulses);
+        for (let i=1; !lethal && i<count && !m.velocity.x && !m.velocity.y; i++) {
+          impact+=fSpell.nails ? 3 : qp.pulseIntervalTicks || skill.primitives[i].castDelayTicks;
+          const hp=knownHp(m,impact,hpAtCast-incoming*(impact-1))-qDmg*i;
+          if (hp<=0) break;
+          lethal=hp<=qDmg;
+        }
+        if (wantSnipe && lethal && unblocked) {
+          const s=(heavyMinion(m) ? 10000 : 0)+(paired ? 900 : 0)+(hpHigh>auto || travel>0 ? 400 : 0)-qHigh-impact;
+          if (spellTarget===m ? paired && !doubleFinish || paired===doubleFinish && impact<finishArrival : s>spellScore) {
+            spellTarget=m; spellScore=s; finisher=fSpell; finishArrival=impact; finishAim=aim; doubleFinish=paired;
+          }
+        } else if (wantClear && unblocked && (lethal || m.hp-qDmg*count>max(18,incoming*(period+6)))) {
+          const cluster=wave.filter(n => dist(n.position,aim)<=(qp.radius || 225)+27).length;
+          if (qDmg*count*(area ? cluster : 1)<auto*0.75) continue;
+          const s=cluster*1000+(heavyMinion(m) ? 500 : 0)+m.hp*0.1;
+          if (s>clearScore) { clearSpell=m; clearScore=s; clearSlot=fSlot; clearAim=aim; }
+        }
+      }
+    }
+    if (hpLow<=0) {
+      // Keep an in-range executable minion eligible as a fallback if it survives until hit resolution.
+      if (!travel && m.hp<=auto && (!hasNext || m.nextHitTicks>=max(2,estWindup+flight-2) || m.hp>m.nextHitDamage) && m.hp<rescueHp) {
+        rescue=m; rescueHp=m.hp;
+      }
+      continue;
+    }
+    if (hpEst<=auto) {
+      const score=(ready && travel ? period : 0)+travel+min(hpHigh,hpEst)/max(1,incoming)-(m.kind==='siege' ? period : 0);
+      if (score<urgency) { last=m; urgency=score; }
+    } else {
+      const effRate=incoming>0 ? max(0.5,incoming-(hasNext ? 0.5 : 0)) : 0;
+      const eta=hasNext && m.hp-m.nextHitDamage<=auto ? m.nextHitTicks :
+        scheduledWindow(m,auto,effRate>0 ? impactHigh+(hpEst-auto)/effRate : 999+m.hp/100);
+      if (effRate>0 || hasNext) nextWindow=min(nextWindow,max(0,eta-impactHigh));
+      if (eta<soonestEta) { soonest=m; soonestEta=eta; }
+      if (!travel && twrRate>0 && hasNext && m.nextHitDamage>=towerShot(m) &&
+          m.hp>m.nextHitDamage+auto && m.hp<=m.nextHitDamage+2*auto &&
+          impactLow+period<=m.nextHitTicks+20 && !twrPrep) twrPrep=m;
+      if (!travel && hpHigh>2.6*auto+incoming*(period+8) && (!prep || hpHigh>prep.hp)) prep=m;
+      if ((catchUp || !o.holdWave && (o.levelRace || crashing)) && !travel && hpHigh>auto+max(15,incoming*(period+4)) && (!fastHit || heavyMinion(m) && !heavyMinion(fastHit) || hpHigh>fastHit.hp)) fastHit=m;
+    }
+  }
+  if (empTarget) {
+    const pick=wave.find(m=>m.id===empTarget.id);
+    if (!pick || ctx.tick>empTarget.until) empTarget=undefined;
+    else if (ready && gapTo(pick)<=range+27) last=pick;
+  }
+  function farmSpell(target,slot,selfCast,aim) {
+    setFarmTarget(target);
+    const cast=selfCast ? {slot} : {slot,targetUnitId:target.id,targetPos:aim};
+    return {move:stop(),cast,intentTag:'技能补刀'};
+  }
+  function castFinisher() {
+    if (finisher.empower) empTarget={id:spellTarget.id,until:ctx.tick+4};
+    return farmSpell(spellTarget,finisher.s,finisher.selfBlast || finisher.empower,finishAim);
+  }
+  if (!last && rescue) last=rescue;
+  const canLh=last && !o.yieldLastHit && gapTo(last)<=range+27 && ready;
+  const imm=!support && !o.yieldLastHit && (last || soonest && soonestEta<=period+estWindup+12);
+  if (imm) o.holdForFarm=true;
+  o.finishBeforeRetreat=!support && h.hp>=maxHp*0.38 && (canLh || soonestEta<=10 ||
+    windupTicks && wave.some(m=>m.id===towerState.pendingAa));
+  if (breakAggro && !o.finishBeforeRetreat) return dropAggro();
+  const fm=last || soonest || nearest;
+  const frontTanks=o.front && dist(o.front.position,fm.position)<=520;
+  const kiteWave=!last && !o.finishBeforeRetreat && !frontTanks && (melee ? o.minionAggro>=3 && h.hp<maxHp*0.78 : o.minionAggro>=2);
+  const sr=max(125,range-40);
+  const closeStand=toward(fm.position,back,min(sr,305));
+  const duoPressure=o.role==='bot' && opps.length>=2;
+  const safeClose=!duoPressure && frontTanks && o.minionAggro===0 && h.hp>=maxHp*0.52 && !opps.some(e => dist(closeStand,e.position)<rng(e)+55);
+  const rangedGap=kiteWave ? max(480,range+160) : (o.minionAggro>0 || !frontTanks) ? max(125,range-20) : (!opps.length || safeClose) ? min(sr,opps.length ? 305 : 340) : sr;
+  const standGap=melee ? (kiteWave ? 260 : max(40,range-25)) : rangedGap;
+  let stand=toward(fm.position,back,standGap);
+  if (!last && !o.holdWave && nextWindow>26 && h.hp<maxHp*0.46 && opps.length>0) {
+    const poker=opps.find(e => dist(stand,e.position)<rng(e)+40);
+    if (poker) {
+      const pull=toward(poker.position,back,max(dist(poker.position,stand),rng(poker)+55));
+      const tether=dist(pull,fm.position)<=range+150 ? pull : toward(fm.position,back,min(range+140,standGap+120));
+      if (passable(tether)) stand=tether;
+    }
+  }
+  if (o.tower && !o.cover && dist(stand,o.tower.position)<912) {
+    const rim=toward(o.tower.position,fm.position,914);
+    if (dist(rim,fm.position)<=range+24 && ctx.nav.isWalkable(rim) && o.threatTurrets.every(t => dist(rim,t.position)>902)) stand=rim;
+  }
+  const walkTicks=ceil(max(0,gapTo(fm)-range-20)/max(1,speed));
+  const due=!o.holdWave && h.hp>=maxHp*0.38 && (last || soonestEta<=walkTicks+estWindup+5);
+  const singlePoke=due && frontTanks && h.hp>=maxHp*0.52 &&
+    opps.filter(e=>min(gapTo(e),dist(stand,e.position))<=rng(e)+heroRadius).length<=1;
+  const enterWave=due && (melee || singlePoke);
+  const rangeThreat=e => rng(e)>=range+(melee ? 135 : (h.hp<maxHp*0.46 ? 65 : 150));
+  const atThreatEdge=e => gapTo(e)<rng(e)+lanePad+speed+1;
+  let approachAllies=o.alliesNear;
+  if (opps.some(atThreatEdge) && ctx.allies.some(a=>a.hp && gapTo(a)<=1350 && gapTo(a)>=1350-speed-1)) {
+    const next=nextStep(stand);
+    approachAllies=min(approachAllies,1+ctx.allies.filter(a=>a.hp && dist(next,a.position)<=1350).length);
+  }
+  const bullied=o.avoidTrade && !canLh && !enterWave && (melee && (h.hp<maxHp*0.62 || opps.some(e=>e.hp/e.maxHp>h.hp/maxHp+0.15)) || h.hp<maxHp*0.45);
+  const threats=opps.filter(e => (!bot || gapTo(e)<=rng(e)+lanePad+speed) && (
+    duoPressure && !canLh && !enterWave && (rng(e)>=range || h.hp<maxHp*0.68) ||
+    bullied && gapTo(e)<=rng(e)+(melee ? 160 : 120) || (o.holdWave ? opps.length>=2 || rng(e)>range :
+    h.hp<maxHp*0.36 || o.enemiesNear>approachAllies && !(enterWave && singlePoke) || (!enterWave && o.enemiesNear>=approachAllies && rangeThreat(e) && (h.hp<maxHp*(bot ? 0.38 : 0.52) || !last && nextWindow>(bot ? 40 : 28))))));
+  // A wave-holding support yields the approach until it clears the same opponent's attack perimeter.
+  const watched=o.holdWave && opps.find(e=>e.id===supportThreat);
+  const blocked=watched && !canLh && !o.spikeLead &&
+    segmentGap(here,stand,watched.position)<rng(watched)+spacingPad+2*speed;
+  if (!blocked) supportThreat=undefined;
+  else if (!threats.includes(watched)) threats.push(watched);
+  const unsafe=(p,pad=lanePad) => threats.some(e => dist(p,e.position)<rng(e)+pad);
+  function badStep(p) {
+    if (!threats.some(e=>gapTo(e)<=rng(e)+lanePad+speed+1)) return false;
+    const leg=firstLeg(p);
+    return leg && unsafe(advanceAlong(leg));
+  }
+  function keepSpacing(move=stop(),intentTag='保持补刀距离') {
+    if (bot && canLh && matched && h.hp>=maxHp*0.35 && o.safeLanding(here) && !enemyClose(260))
+      return farmAttack(last,'补刀');
+    o.laneDisengage=o.hold=true;
+    return {move,intentTag};
+  }
+  const quickLh=!o.holdWave && (
+    canLh && h.hp>=maxHp*(matched ? 0.34 : 0.42) &&
+      (!unsafe(here,matched ? -25 : 10) || frontTanks && h.hp>=maxHp*0.52 &&
+        opps.filter(e=>gapTo(e)<=rng(e)+heroRadius).length<=1) ||
+    last && gapTo(last)<=range+27+4*speed && (ready || h.attackCooldownTicks<=4) &&
+      h.hp>=maxHp*0.42 && matched &&
+      !unsafe(stand,melee ? 0 : 15)
+  );
+  if (!quickLh && (blocked || unsafe(here) || !canLh && unsafe(stand))) {
+    if (!o.holdWave && !unsafe(here) && spellTarget && !enemyClose(360) && o.safeLanding(here)) {
+      return castFinisher();
+    }
+    // Leave overlapping attack ranges on the allied side without walking through either opponent.
+    let spacing;
+    const nearestFoe=threats.reduce(closer);
+    if (o.holdWave) supportThreat=nearestFoe.id;
+    const away=toward(nearestFoe.position,here,gapTo(nearestFoe)+900);
+    function spPt(origin,dx,dy) {
+      const length=hypot(dx,dy);
+      if (!length) return;
+      let step=0;
+      for (const e of threats) step=max(step,exitDistance(origin,e.position,dx,dy,rng(e)+spacingPad,length));
+      const p=point(origin.x+dx*step/length,origin.y+dy*step/length);
+      if (unsafe(p) || !passable(p)) return;
+      const leg=firstLeg(p) || p;
+      if (threats.every(e => segmentGap(here,leg,e.position)>=min(gapTo(e),rng(e)+lanePad)-2)) return p;
+    }
+    const exposed=unsafe(here);
+    for (const anchor of exposed ? [back,o.fountain,away] : [back,o.fountain]) {
+      spacing=spPt(stand,anchor.x-stand.x,anchor.y-stand.y);
+      if (spacing) break;
+    }
+    if (!spacing && exposed) {
+      const bearing=Math.atan2(here.y-nearestFoe.position.y,here.x-nearestFoe.position.x);
+      for (const turn of [0,60,-60,90,-90,120,-120,150,-150,180]) {
+        const a=bearing+turn*Math.PI/180;
+        spacing=spPt(here,Math.cos(a),Math.sin(a));
+        if (spacing) break;
+      }
+    }
+    return keepSpacing(spacing && (exposed || dist(here,spacing)>2) ? pathTo(spacing) : stop(),o.holdWave ? '控线安全距离' : '保持补刀距离');
+  }
+  if (distantWave && !o.holdWave) {
+    if (badStep(stand)) return keepSpacing();
+    if (!bot || gapTo(nearest)>4800 || (o.request || o.siege || o.waveCrashed) && !o.farmFirst && !o.waveToCollect) return;
+    if (!passable(stand) || !o.safeFarmPath(stand,lanePad)) return keepSpacing();
+    o.holdForFarm=true;
+    return {move:!windupTicks && dist(here,stand)>25 ? pathTo(stand) : stop(),intentTag:'接线过河'};
+  }
+  const pairedFinish=canLh && spellTarget && (doubleFinish || spellTarget.id!==last.id &&
+    (finisher.part.castDelayTicks || 0)+(finisher.part.detonationTicks || 0)<=3 &&
+    (last.nextHitTicks>estWindup+3 || incRate(last)===0));
+  if (canLh && !pairedFinish) {
+    return farmAttack(last,'补刀');
+  }
+  if (spellTarget && (pairedFinish || !enemyClose((melee ? 175 : 300))) && o.safeLanding(here)) {
+    return castFinisher();
+  }
+  // A wave-holding support should not start a solo gank step that immediately triggers wave spacing.
+  if (o.holdWave && o.request?.intent==='GANK' && focus && focus.id===o.request.targetId &&
+      gapTo(focus)>range+43 && !ctx.allies.some(a=>a.hp && dist(a.position,focus.position)<=a.stats.attackRange+43)) {
+    if (badStep(focus.position)) return keepSpacing(stop(),'控线安全距离');
+  }
+  if (!imm && (support || o.role==='bot') && ready && focus && !o.avoidTrade &&
+      h.hp>=maxHp*0.66 && gapTo(focus)<=range+27 && matched && o.minionAggro<2 &&
+      ctx.allies.some(a => a.hp>a.maxHp*0.5 && a.seatId[1]===(support ? '4' : '5') && dist(a.position,focus.position)<=a.stats.attackRange+120) &&
+      (o.spikeLead || o.waveAdvantage>=1 || focus.observedCasts.some(c=>c.slot==='AA'))) {
+    o.target=focus;
+    return attack(focus,'下路换血');
+  }
+  const closeRetreat=melee ? 175 : 260;
+  const avoidRetreat=!melee || !imm || h.hp<maxHp*0.45;
+  const closeEnemy=opps.some(e=>gapTo(e)<(melee && o.avoidTrade ? max(220,rng(e)+65) : closeRetreat));
+  if (avoidRetreat && closeEnemy || o.enemiesNear>o.alliesNear && !(enterWave && singlePoke) && (!catchUp || !o.safeFarmPath(stand,lanePad)))
+    return imm ? keepSpacing(pathTo(toward(here,back,min(160,dist(here,back))))) : undefined;
+  if (!catchUp && o.request && !imm) return;
+  if (!imm && !catchUp && !last && nextWindow>period+20 && !clearSpell && !fastHit && (crashing || o.structureCover && dist(here,o.anchor)<1100)) return;
+  if (!imm && !last && !o.holdWave && !catchUp && !o.waveToCollect) return;
+  if (!last && clearSpell && !o.holdWave && !bouncing && nextWindow>period+4 &&
+      !enemyClose(460) && o.safeLanding(here)) {
+    return farmSpell(clearSpell,clearSlot,false,clearAim);
+  }
+  if (!last && ready) {
+    let target;
+    if (!holdAuto && fastHit && nextWindow>period+8) target=fastHit;
+    else if (!o.holdWave) {
+      if (twrPrep && (soonest===twrPrep || nextWindow>period+2)) target=twrPrep;
+      else if (!holdAuto && prep && !bouncing && nextWindow>period+16 && (o.waveAdvantage || 0)<2 &&
+        (!focus || gapTo(focus)>range+160) && opps.length) target=prep;
+    }
+    if (target) return farmAttack(target,target===twrPrep ? '塔下垫刀' : '推线');
+  }
+  if (catchUp && !kiteWave && !o.obj && o.farmSiegeStand && gapTo(nearest)>range+27 &&
+      dist(here,o.farmSiegeStand)<dist(here,stand)) {
+    if (gapTo(o.structure)<=range+100) return;
+    return {move:pathTo(o.farmSiegeStand),intentTag:'集中拆建筑'};
+  }
+  if (catchUp && !kiteWave && !o.epic && o.obj?.hp>0 && gapTo(nearest)>range+27 &&
+      gapTo(o.obj)<dist(here,stand)) return;
+  if (!passable(stand)) return imm ? keepSpacing() : undefined;
+  const blockedSupportStand=o.holdWave && !last && dist(here,stand)<=60 && ctx.allies.some(a => a.hp && dist(a.position,stand)<60);
+  const crossesRetreat=avoidRetreat &&
+    opps.some(e => gapTo(e)<=closeRetreat+speed+1 && segmentGap(here,stand,e.position)<closeRetreat);
+  const checkNumbers=o.enemiesNear===o.alliesNear && opps.some(atThreatEdge) &&
+    o.enemies.some(e => gapTo(e)>1350 && gapTo(e)<=1350+speed);
+  let unsafeFarmStep=false;
+  if (!quickLh && (threats.some(atThreatEdge) || checkNumbers)) {
+    const next=nextStep(stand);
+    unsafeFarmStep=threats.some(e => segmentGap(here,next,e.position)<rng(e)+lanePad);
+    if (!unsafeFarmStep && checkNumbers) {
+      const enemies=o.enemies.filter(e => dist(next,e.position)<=1350).length;
+      const allies=1+ctx.allies.filter(a => a.hp && dist(next,a.position)<=1350).length;
+      unsafeFarmStep=enemies>allies && opps.some(e => dist(next,e.position)<rng(e)+lanePad);
+    }
+  }
+  const stopTol=last ? (melee ? 18 : 25) : (melee ? 24 : 50);
+  const waiting = last || soonestEta<=period+estWindup+12 || holdAuto || nextWindow<=period+4;
+  if (bot && !waiting && !unsafeFarmStep && !crossesRetreat && !kiteWave) {
+    if (windupTicks) return {move:stop(),intentTag:'普攻前摇'};
+    if (ready && !bouncing && (fastHit || prep)) return farmAttack(fastHit || prep,'推线');
+    if (gapTo(nearest)>range+27 && dist(here,stand)>stopTol && o.safeFarmPath(stand,lanePad)) {
+      setFarmTarget(fm);
+      return {move:pathTo(stand),intentTag:'接线过河'};
+    }
+    return;
+  }
+  o.holdForFarm=true;
+  return {move:!unsafeFarmStep && !crossesRetreat && !blockedSupportStand && !windupTicks && dist(here,stand)>stopTol ? pathTo(stand) : stop(),
+    intentTag:o.holdWave ? '为射手控线' : '等待补刀'};
+};

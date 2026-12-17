@@ -1,0 +1,40 @@
+{
+  "name": "ai-moba-worlds-pv",
+  "version": "1.0.0",
+  "private": true,
+  "description": "WORLDS 2026 Game 5 (2:2 Silver Scrapes Decider) 60fps Broadcast PV powered by Remotion",
+  "scripts": {
+    "studio": "remotion studio src/index.ts --port 3030",
+    "studio:cast": "node scripts/stage-cast.mjs && remotion studio src/index.ts --port 3030 --public-dir=out/live-work/public",
+    "capture:cast": "cd .. && node --conditions=development --import tsx worlds-pv/scripts/capture-pulse.mts",
+    "score:cast": "python3 scripts/score-cast.py",
+    "share:cast": "node scripts/package-pulse.mjs --cast --share",
+    "render:pulse": "mkdir -p out/pulse-work out/pulse && remotion render src/index.ts ArenaPulse out/pulse-work/master.mp4 --muted --gl=angle --concurrency=4 --image-format=jpeg --jpeg-quality=99 --codec=h264 --crf=14 --pixel-format=yuv420p --color-space=bt709 && ffmpeg -nostdin -v error -y -i out/pulse-work/master.mp4 -i public/pulse/theme.m4a -map 0:v:0 -map 1:a:0 -t 150 -c copy -movflags +faststart out/pulse/AI-MOBA-Pulse.mp4 && node scripts/package-pulse.mjs",
+    "render": "remotion render src/index.ts WorldsGame5PV out/worlds-game5-pv.mp4 --port=3188 --concurrency=6",
+    "render:game2-intro": "remotion render src/index.ts Game2IntroPV out/game2-intro-1080p60.mp4 --concurrency=5 --codec=h264 --crf=14 --pixel-format=yuv420p --image-format=png --color-space=bt709 --audio-codec=aac --audio-bitrate=256k && node scripts/game2-master-audio.mjs out/game2-intro-1080p60.mp4 public/game2/audio/s16_intro_orchestral_65s.wav",
+    "render:game2-outro": "remotion render src/index.ts Game2OutroPV out/game2-outro-1080p60.mp4 --concurrency=5 --codec=h264 --crf=14 --pixel-format=yuv420p --image-format=png --color-space=bt709 --audio-codec=aac --audio-bitrate=256k && node scripts/game2-master-audio.mjs out/game2-outro-1080p60.mp4 public/game2/audio/s16_outro_mvp_32s.wav",
+    "typecheck": "tsc --noEmit",
+    "render:cast": "node scripts/stage-cast.mjs && remotion render src/index.ts ArenaCast out/live-work/cast-master.mp4 --public-dir=out/live-work/public --muted --gl=angle --concurrency=4 --image-format=jpeg --jpeg-quality=99 --codec=h264 --crf=14 --pixel-format=yuv420p --color-space=bt709 && ffmpeg -nostdin -v error -y -i out/live-work/cast-master.mp4 -i out/live-work/mix.m4a -map 0:v:0 -map 1:a:0 -t 150 -c copy -movflags +faststart -metadata title=\"国模 VS 美模 · AI MOBA ARENA\" -metadata comment=\"EN commentary / 中文字幕 · AI MOBA Arena\" out/cast/AI-MOBA-Cast.mp4 && node scripts/package-pulse.mjs --cast",
+    "capture:clash": "cd .. && node --conditions=development --import tsx worlds-pv/scripts/capture-pulse.mts --clash",
+    "score:clash": "python3 scripts/score-clash.py && python3 scripts/score-clash.py --alternate",
+    "studio:clash": "node scripts/stage-clash.mjs && remotion studio src/index.ts --port 3030 --public-dir=out/clash-work/public",
+    "render:clash": "node scripts/stage-clash.mjs && remotion render src/index.ts AmlVsCnl out/clash-work/picture-v8.mp4 --public-dir=out/clash-work/public --muted --gl=angle --concurrency=4 --image-format=jpeg --jpeg-quality=99 --codec=h264 --crf=14 --pixel-format=yuv420p --color-space=bt709 && npm run mux:clash",
+    "mux:clash": "ffmpeg -v error -nostdin -y -i out/clash-work/picture-v8.mp4 -i out/clash-work/mix.m4a -map 0:v:0 -map 1:a:0 -t 179 -c copy -metadata title=\"AML VS CNL | AI MOBA ARENA\" -movflags +faststart out/clash-v8/AML-VS-CNL.mp4",
+    "package:clash": "cd .. && node --import tsx worlds-pv/scripts/package-clash.mts --paper --encode --viewer --zip"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.436",
+    "@remotion/player": "4.0.436",
+    "@remotion/transitions": "4.0.436",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "remotion": "4.0.436",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/react": "18.3.12",
+    "@types/react-dom": "18.3.1",
+    "@types/three": "0.187.0",
+    "typescript": "5.7.3"
+  }
+}

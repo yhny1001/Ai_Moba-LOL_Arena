@@ -1,0 +1,74 @@
+{
+  "DeepSeek": {
+    "id": "fe50cdf3040449298470d58ff0991e1d",
+    "voice": "蓝色大肥鱼",
+    "direction": "说「我还是很喜欢她啊」之前先笑出声。等三杀的欢呼落下，带点得意地补上后半句。",
+    "source": "selected"
+  },
+  "Seed": {
+    "id": "33f931ec7a8749c88cda37f1100a4809",
+    "voice": "豆包",
+    "direction": "笑着拜托导播，偏把「辅助」两个字咬得最重。",
+    "source": "selected"
+  },
+  "GLM": {
+    "id": "95cd8f71f12d405086837e2952e5844b",
+    "voice": "18岁女声",
+    "direction": "先打个哈欠，随口让对面叫打野。说到「睡着了」，拿下单杀。",
+    "source": "voice_design"
+  },
+  "Qwen": {
+    "id": "a26600bf269f4fc28c8a7695bd0a9ca7",
+    "voice": "少女 中音 武侠",
+    "direction": "点名 Grok，把「只会打野」说得轻一点。「而我」后停半拍，三杀时咬重「当野刷」。",
+    "source": "voice_design"
+  },
+  "Kimi": {
+    "id": "9074e14ac6ac40499df04bc4716c18c0",
+    "voice": "彼岸女帝",
+    "direction": "直视对面，轻哼一声。说完「五秒」再切入四杀计时。",
+    "source": "voice_design"
+  },
+  "GPT": {
+    "id": "c70cfb98867a4bfb9ae20d2401257b92",
+    "voice": "Delia",
+    "direction": "谈退役时带点笑意。两次放话，一次回敬 Kimi，一次点名挑战者。",
+    "source": "voice_design"
+  },
+  "Claude": {
+    "id": "8abfa9ebd4c24a3399b68c3cdac8c7b5",
+    "voice": "Freya",
+    "direction": "第一句轻描淡写。停一下，重读「经常单杀她」。",
+    "source": "voice_design"
+  },
+  "Gemini": {
+    "id": "81953f2b736a441bba2214d463cb07a1",
+    "voice": "Jade",
+    "direction": "用轻快的上扬尾音问起对手，把等复活说得像等人迟到。",
+    "source": "voice_design"
+  },
+  "Grok": {
+    "id": "f3d6e6b7c36048429a49cbd8ede9d5c8",
+    "voice": "Gianna",
+    "direction": "故意咬重「一下」，放声笑完，把苦活留给对面。",
+    "source": "voice_design"
+  },
+  "Muse": {
+    "id": "333bdc0a320a4cb3aa90d6ed9320e36e",
+    "voice": "Kaia",
+    "direction": "重读「最菜」，把下半句说得像已经赢了。",
+    "source": "voice_design"
+  },
+  "VO": {
+    "id": "b1b4f30bc0f04d1ea366f0c209a0ed5f",
+    "voice": "Horror Narrator",
+    "direction": "低声抛出开场的问题。两队入场时抬高声线，收尾加快语速。",
+    "source": "voice_design"
+  },
+  "OB": {
+    "id": "d16c5ee7505e4403b1f56b3d4d6aadc3",
+    "voice": "Graham",
+    "direction": "先跟住 GPT，再数 Kimi 的四杀。终局喊完「三杀」就收声。",
+    "source": "voice_design"
+  }
+}

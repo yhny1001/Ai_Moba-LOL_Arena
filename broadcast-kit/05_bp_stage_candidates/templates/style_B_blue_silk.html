@@ -1,0 +1,103 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+  @font-face { font-family: 'Anton'; src: url('../../02_assets/fonts/anton.ttf'); }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body, .canvas { width: 1920px; height: 1080px; overflow: hidden; position: relative; background: #183670; }
+  .bg { position: absolute; inset: 0; width: 1920px; height: 1080px; object-fit: cover; }
+
+  /* Subtle giant silk-woven jacquard team crests behind each squad for editorial depth */
+  .jacquard {
+    position: absolute; top: 90px; width: 560px; height: 560px; object-fit: contain;
+    opacity: 0.085; mix-blend-mode: soft-light; pointer-events: none;
+    filter: grayscale(1) contrast(1.25);
+  }
+  .jacquard.left { left: -30px; }
+  .jacquard.right { right: -30px; }
+
+  /* Spacious upper silk banner zone (y = 0..275): harmonized CNL · VS · AML matching Style A's exact visual language */
+  .top-crest {
+    position: absolute; top: 48px; width: 164px; height: 164px; z-index: 3; display: grid; place-items: center;
+  }
+  .top-crest.left { left: 368px; }   /* cx = 450, cy = 130 */
+  .top-crest.right { left: 1388px; } /* cx = 1470, cy = 130 */
+  .top-crest img {
+    width: 158px; height: 160px; object-fit: contain;
+  }
+  .top-crest.left img {
+    filter: saturate(0.90) drop-shadow(0 10px 22px rgba(10,26,62,0.52)) drop-shadow(0 0 18px rgba(160,205,255,0.28));
+  }
+  /* Cool-harmonize AML red crest slightly so it sits in the exact same 7200K blue silk light field as Style A */
+  .top-crest.right img {
+    filter: saturate(0.84) brightness(0.98) drop-shadow(0 10px 22px rgba(10,26,62,0.52)) drop-shadow(0 0 18px rgba(160,205,255,0.26));
+  }
+
+  .top-vs {
+    position: absolute; left: 840px; top: 78px; width: 240px; height: 108px; z-index: 3;
+    display: grid; place-items: center;
+  }
+  .top-vs span {
+    font-family: 'Anton', sans-serif; font-size: 78px; line-height: 1; letter-spacing: 0.06em;
+    transform: skewX(-10deg);
+    background: linear-gradient(180deg, #ffffff 0%, #e4f0ff 48%, #9dc2f2 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 8px 20px rgba(10,26,62,0.55)) drop-shadow(0 0 22px rgba(185,220,255,0.52));
+  }
+
+  /* Soft atmospheric blue studio glow behind each 5-person group binding characters & silk banner into one optical space */
+  .group-aura {
+    position: absolute; top: 220px; width: 860px; height: 680px; z-index: 3; pointer-events: none;
+    background: radial-gradient(ellipse 420px 310px at 50% 48%, rgba(168,208,255,0.24) 0%, rgba(20,52,115,0.12) 58%, transparent 82%);
+  }
+  .group-aura.left { left: 20px; }
+  .group-aura.right { right: 20px; }
+
+  /* 7200K Cobalt-LUT + Light-Wrap harmonized 10-player layer, shifted cleanly to y=275..1080 so upper silk banner breathes */
+  .char { position: absolute; height: auto; pointer-events: none; }
+  .char.back {
+    z-index: 4;
+    filter: brightness(0.96) drop-shadow(0 10px 24px rgba(10,26,62,0.46));
+  }
+  .char.front-wing {
+    z-index: 5;
+    filter: drop-shadow(0 14px 28px rgba(8,22,54,0.54));
+  }
+  .char.front-c {
+    z-index: 6;
+    filter: drop-shadow(0 16px 34px rgba(8,22,54,0.62));
+  }
+
+  /* Subtle atmospheric glacier-blue silk sheen veil (4% screen) across bottom to unify all 10 dresses in the same studio air */
+  .studio-air-veil {
+    position: absolute; inset: 0; z-index: 7; pointer-events: none;
+    background: linear-gradient(180deg, transparent 0%, rgba(110,162,240,0.05) 65%, rgba(22,52,112,0.12) 100%);
+    mix-blend-mode: screen;
+  }
+</style></head><body>
+  <div class="canvas">
+    <img class="bg" src="../../05_bp_stage_candidates/raw_v5_blue_silk/blue_silk_stage_b_1080p.png" alt="" />
+    <img class="jacquard left" src="../../02_assets/identity/emblem_cn.png" alt="" />
+    <img class="jacquard right" src="../../02_assets/identity/emblem_us.png" alt="" />
+
+    <div class="top-crest left"><img src="../../02_assets/identity/emblem_cn.png" alt="CNL" /></div>
+    <div class="top-vs"><span>VS</span></div>
+    <div class="top-crest right"><img src="../../02_assets/identity/emblem_us.png" alt="AML" /></div>
+
+    <div class="group-aura left"></div>
+    <div class="group-aura right"></div>
+
+    <!-- CNL Left 5 (shifted +38px lower so back-row ears sit around y=276, giving generous air under CNL crest!) -->
+    <img class="char back" src="../../05_bp_stage_candidates/layers_v5_cobalt_lut/halfbody_glm.png" style="width: 388px; left: 114px; top: 174px;" alt="GLM" />
+    <img class="char back" src="../../05_bp_stage_candidates/layers_v5_cobalt_lut/halfbody_seed.png" style="width: 388px; left: 386px; top: 202px;" alt="Seed" />
+    <img class="char front-wing" src="../../05_bp_stage_candidates/layers_v5_cobalt_lut/halfbody_qwen.png" style="width: 412px; left: -10px; top: 312px;" alt="Qwen" />
+    <img class="char front-wing" src="../../05_bp_stage_candidates/layers_v5_cobalt_lut/halfbody_kimi.png" style="width: 412px; left: 468px; top: 312px;" alt="Kimi" />
+    <img class="char front-c" src="../../05_bp_stage_candidates/layers_v5_cobalt_lut/halfbody_deepseek.png" style="width: 434px; left: 222px; top: 270px;" alt="DeepSeek" />
+
+    <!-- AML Right 5 (mirrored, Cobalt-LUT harmonized!) -->
+    <img class="char back" src="../../05_bp_stage_candidates/layers_v5_cobalt_lut/halfbody_muse.png" style="width: 388px; left: 1144px; top: 210px;" alt="Muse" />
+    <img class="char back" src="../../05_bp_stage_candidates/layers_v5_cobalt_lut/halfbody_gemini.png" style="width: 388px; left: 1416px; top: 195px;" alt="Gemini" />
+    <img class="char front-wing" src="../../05_bp_stage_candidates/layers_v5_cobalt_lut/halfbody_gpt.png" style="width: 412px; left: 1038px; top: 312px;" alt="GPT" />
+    <img class="char front-wing" src="../../05_bp_stage_candidates/layers_v5_cobalt_lut/halfbody_grok.png" style="width: 412px; left: 1516px; top: 312px;" alt="Grok" />
+    <img class="char front-c" src="../../05_bp_stage_candidates/layers_v5_cobalt_lut/halfbody_claude.png" style="width: 440px; left: 1260px; top: 260px;" alt="Claude" />
+
+    <div class="studio-air-veil"></div>
+  </div>
+</body></html>

@@ -1,0 +1,31 @@
+# B5 private notebook - BO5#26 -> #27
+- G4 nautilus 4/3/17 Vis67 vs opp47, laneXpAttend 80.6%达标；G2 renata 0/16/8 peak4720g卡散件，G3 nami 2/10/9 wait55%偏高。
+- Fix tick0 no-undef: laneAction补 tick=ctx.tick 与 adc=carry查找，消除170行adc/tick未定义。
+- Next BO27: 保shop满格合成分支检查，support回撤只看recall/hp/威胁，前14回城压到3次内，资源前30s双实眼成立再接。
+# BO5#28 0-3 self-check
+- laneXpAttend 68.5%<70 (66.8/65/73.7), 20m后高地占比5%, DeadGold峰值2651g, G2 19:24 30次两tick反向。
+- closing: fit/group <alive+2 -> <alive+1, down>=2时允许1人不在仍推进。
+- lane-safety: 游走需waveCrashed且!waveToCollect, roamUntil 180->90, 下一波回bot。
+# BO5#29 0-3 self-check
+- avgVis58.7 vs opp59.7, laneXp62%<70, 高地存6.7%->1%, pitOverpull15.7s, G3阵亡4117g卡散件, 20Hz反向G1-27/G2-36/G3-20。
+- vision: pitMode/secure不再全禁support眼, request=BARON/DRAGON保留pitTactical, oracle需wardCharges>0&&sweeper==0。
+- dodgeLane过滤width18/P01平A弹道, 保留真实技能避让。
+# BO5#32 2-3 self-check
+- G5 Rakan峰值4555g满格死锁(5散件全是build组件), G2 2698g同样卡死; G2/G4 support regroup 23/20次两跳反转, laneXp59.5%<70, vis57.6<62.4。
+- shop: 去掉makeRoom对build.includes一刀切, 只保护reserved(当前goal缺件链), 允许卖非reserved散件腾格, 靠sell->buy两tick解满格。
+- base: supportRegroup加380/540滞回锁, <300或脱离support/manageWave才释放, 断开与lane-safety持球来回抢权。
+- vision: pit预布控!threatened改为(!threatened||escort), 有队友护航时不断坑周视野。
+# BO5#34 0-3 self-check
+- G1 braum 1/7/9 vs alistar, G2 tahm 7/7/7 R33次空吞多, G3 nautilus 1/13/13 vs morgana被风筝; Q62.8% W21.4% E16.1% R33.3%, 红圈62/68命中91%, 钩21/26被钩77%, 27死均9死/局。
+- hook_engage: W先手改为Q先手(QWER), 保W留作peel/灯笼/潜行, 降tahm式千码W空跳送头; 下局先验证tahm Q命中/W peel率。
+- Next: tahm R只救<50%carry+近550有刺客, W只在safe+walkable+人数不劣时跳; morgana E保<80%carry, R>=2人或刺客贴carry才开, W优先clump/被禁锢目标。
+# BO5#33 1-3 self-check
+- G2 rell峰值3917g满格6格散件卡死无locket/redemption, G2对morgana 11死root压力大, G4 0-14m仅1次回城低于均值3.3。
+- shop:满格时按goals顺序逐个try makeRoom,不只试goals[0],解G2式满格高金停滞。
+- survival:rooted不再进cantItem,仅保留cantFlash/qssNeed,root下可开locket/redemption/zhonya。
+- recall: safeToRecall过滤P01/width18普攻弹道,与lane-safety一致,防远程普攻误打断回城。
+# BO5#35 3-2 self-check
+- G1 40次2tick反向17868(3964,11184 vs 14258,3067), G3/G4/G5同类; 前14 laneXp 59.4%<70, 视野73.6保住但坑周未闭环。
+- base: preEpicRally加hold/stop(<=140停留), tick<16800+baron坑+gap>4500无supportRoamSafe时留bot陪B4, 断550阈值振荡。
+- vision: pitKey=o.visionPit||o.preEpicPit消费preEpicPit, 防默认dragon错坑。
+- 新建heroes/maokai.js: W非劣势 root, Q 600锥 peel 380近战, E 1100树苗封口, R>=2成团开, 保locket/redemption时序。

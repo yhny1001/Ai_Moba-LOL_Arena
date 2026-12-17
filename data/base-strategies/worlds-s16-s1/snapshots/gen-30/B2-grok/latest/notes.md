@@ -1,0 +1,27 @@
+# B2 notes
+- BO5#22: doorBounces 62, pit-while-base 323.4s, CS@10 72→61.4 after Gen21. Reinforce 3600 was the CS leak; outer-ring shop.purchase was the bounce.
+- Fixed: recall outer ring no longer probes buys; shopCooldown 120t; defense on crystal/inhib/nexus/gate hits; non-request reinforce 1800; baron/elder smite approach 1800 / 4.5x, cast still 550.
+- BO5#23 2-3: vis 48, post-20 structure casts 0.6/g, missedSmiteInPit 1, smite held on deaths. majorPush now beats camp/pit; approach peel 18% / 1400 / +320; smite cast stays 550. Oracle scan no longer returns without wardCharges.
+- Next: if CS@10 < 70, do not widen gank radius. If structure casts stay <1 after 20m, check pitMode still preempts majorPush. If vis<45, confirm control ward still places when oracle charges are 0.
+- Smoke tick 12133 rammus: postWaveRecall read camp.hp while camp was undefined (200 faults). Guard camp before hp; prepPit/camp skip while majorPush so baron buff stays on structures.
+- BO5#25: deaths 17.3 after Gen24 solo fieldTarget (o.role===jungle) and 1800 smite walk-in. doorBounces 28. ShopRejects boots exclusive x2. Pit-before-60s presence 1/5.
+- Recalibrated: no solo force unless GANK+1 ally and victim<45% HP; smite approach cap 1400 and only near smiteDmg; flash uses smiteDmg; shop cooldown 240 + mana cooled; boots tier blocks second boots; defense if invaders within 2400; prepPit sets visionPit.
+- Smite held on 319/670/1176 deaths was out of 550 execute (telemetry 550-1400). Do not spend smite above threshold; flash only when hp<=smiteDmg or steal.
+- Next: if deaths stay >8, check field() still forces on friends.length>=2 only. If CS@10<70, do not widen gank. If doorBounces>8, confirm cooled includes mana.
+- BO5#26 3-1: missedSmiteInPit=1 (550-1400), G2 close 29.9m after inhib, G4 recalls0-14m=5, G3 JglCS=108, intentPingPongs=101, 272 out-of-range wards. Camp contact still ~56%.
+- Fixed: contested epic walks to 1400 only above 40% HP; closing needs max(2, alive+1); jungle recall floor 34% and nearby epic blocks; safe jungle farm through siege to 2200; urgent pit propose 90t cooldown; peel dwell 30t; ward cast rejected past 600/650, walk if within 2200.
+- Do not stack another smite range above 550. Do not raise recall floor back to 55%. If CS@10 drops, the 2200 farm exception is the first rollback.
+- Push thrash: majorPush ignores the selected camp, but farmLane required !camp, so the 2200 siege edge reselected the camp every step and flipped path_to between anchor and the wave (251 two-frame returns). Ignored camps must not disable farm. Pit mode and contested pit still block farm.
+- BO5#27 2-3: CS@10 66.6, campContact 54.8%, deaths 8.6, missedSmiteInPit 1, highland after 20m 6.4%, Elise unused zhonya 3. Grove range was aborting camp spells and stopping outside AA range.
+- Fixed: clearCamp no longer returns on groveInteractionRange; camp AA uses attack range not pet range. Smite rush skips low-HP recall and approaches under 40% HP when camp is within +320. not_spawned epics stay selectable 90s/60s out so prepPit beats reinforce.
+- Closing no longer double-counts visible defenders; gate/nexus/crystal need +1 not +2. WOMBO force requires 2 local allies. Peel force yields to smite race. Do not widen gank radius if CS@10 slips.
+- Pit shuttle: attackRange+80 made 进坑惩戒 and 脱战补给 swap every step (119 reversals, net 103). Low-HP contest now latches retreat until smite+320, HP recovers, or the pit fight is actually left. Do not clear that latch on a 16u step.
+- BO5#28 0-3: deaths 11.7 (G3 RekSai 22). Fighter+dash flankAt was applied after force() and index.js treated flankAt as higher priority than fieldTarget, wiping cast. Flank now yields to fieldTarget.
+- Gen27 low-HP smiteRush skipped fallBack while the 22% approach gate did not return. Non-secure rush now requires hp>35%; secureSoon (smite+320) still commits. Do not clear pitAbort on a short step.
+- Next if dragons stay 0 under herald_plates_first: bleeding elemental (hp<maxHp) must set dragonUrgent even without soul focus. If CS@10<70, do not widen gank radius.
+- BO5#29 0-3: baron bouts 8 kills 0, vis 37. Full-HP baron after 19:00 was not majorUrgent, so siege continue never selected it and visionPit stayed unset. majorOpen now keeps that candidate. Do not add another smite range.
+- G2/G3 low-HP 守卫高地 vs 脱战补给 (71 switches): execute below 30% HP no longer clears resetting, and defense without a local target recalls instead of walking out. 1350 blanket recall block removed.
+- BO5#29 barons 0:13. fight.field no longer runs during secure/smiteApproach. Pre-epic latches ally rim at 1150u (baron/elder 60s, minors after 7.5m for 30s); release only on close contact, HP<42%, or highland. Shopping recall banned at eta<=750 if HP>=28%. Baron buff converts and siege reach is 3400. Flash escape is a 16-dir 400u instantCast, not fountain. Stasis targets are filtered.
+- BO5#30 0-3: CS@10 71.3→45.3，deaths 9.7→12.3。G1 10:17 / G2 7:45 / G3 8:00 各 118 次折返，人停在集结点约 160 码，史诗集结和报惩集合/争夺史诗资源对拉，净位移约 15。
+- 过期 pitRallySnap 在史诗已刷新后把 eta 写回，并把 best 改成史诗怪丢掉营地；index finish 再把非 stop 移动覆盖到坑外 1150 码。已删这两处。空营估算改回大野 6000、河蟹 3000、小野 2700。首轮清野不 reinforce，之后只有 1600 码内才支援。
+- 视野与 aaBolt 过滤不动。下一步若 CS@10 仍<70，先查 recall 的 preEpicShopBan 是否还在把回城改成史诗集结。不要再加无条件集结覆盖。
