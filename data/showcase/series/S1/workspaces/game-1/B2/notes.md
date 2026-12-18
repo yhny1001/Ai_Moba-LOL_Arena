@@ -1,0 +1,81 @@
+# B2 notes
+- BO5#44 回归：扎克10分钟英雄伤害4363→1717。坑口`pitMouthAllies<2`盖掉TURN_AND_FIGHT、到场就续锁、以及teamTurn改成必须2人，都会在交战前return报惩并带上preEpicMarch，index因此不再放技能。这三处不留。14分钟前换边路径与基线一致；14分钟后队友已到被跳过的坑才取消换边。坑口计数放宽到1600/45%以便松口进战斗。金币够下一件且往返来得及，14分钟后才允许史诗前回城。
+- BO5#44 热修：106 次清野/巢虫对切是坑不合法时目标每拍在鸟群和坑之间换。人数不够就锁同一坑口外点，100 拍后换边并跳过该坑；大龙惩戒后锁推进；远古 90 秒内让大龙；金币够下一件才回城。
+- BO5#22: doorBounces 62, pit-while-base 323.4s, CS@10 72→61.4 after Gen21. Reinforce 3600 was the CS leak; outer-ring shop.purchase was the bounce.
+- Fixed: recall outer ring no longer probes buys; shopCooldown 120t; defense on crystal/inhib/nexus/gate hits; non-request reinforce 1800; baron/elder smite approach 1800 / 4.5x, cast still 550.
+- BO5#23 2-3: vis 48, post-20 structure casts 0.6/g, missedSmiteInPit 1, smite held on deaths. majorPush now beats camp/pit; approach peel 18% / 1400 / +320; smite cast stays 550. Oracle scan no longer returns without wardCharges.
+- Next: if CS@10 < 70, do not widen gank radius. If structure casts stay <1 after 20m, check pitMode still preempts majorPush. If vis<45, confirm control ward still places when oracle charges are 0.
+- Smoke tick 12133 rammus: postWaveRecall read camp.hp while camp was undefined (200 faults). Guard camp before hp; prepPit/camp skip while majorPush so baron buff stays on structures.
+- BO5#25: deaths 17.3 after Gen24 solo fieldTarget (o.role===jungle) and 1800 smite walk-in. doorBounces 28. ShopRejects boots exclusive x2. Pit-before-60s presence 1/5.
+- Recalibrated: no solo force unless GANK+1 ally and victim<45% HP; smite approach cap 1400 and only near smiteDmg; flash uses smiteDmg; shop cooldown 240 + mana cooled; boots tier blocks second boots; defense if invaders within 2400; prepPit sets visionPit.
+- Smite held on 319/670/1176 deaths was out of 550 execute (telemetry 550-1400). Do not spend smite above threshold; flash only when hp<=smiteDmg or steal.
+- Next: if deaths stay >8, check field() still forces on friends.length>=2 only. If CS@10<70, do not widen gank. If doorBounces>8, confirm cooled includes mana.
+- BO5#26 3-1: missedSmiteInPit=1 (550-1400), G2 close 29.9m after inhib, G4 recalls0-14m=5, G3 JglCS=108, intentPingPongs=101, 272 out-of-range wards. Camp contact still ~56%.
+- Fixed: contested epic walks to 1400 only above 40% HP; closing needs max(2, alive+1); jungle recall floor 34% and nearby epic blocks; safe jungle farm through siege to 2200; urgent pit propose 90t cooldown; peel dwell 30t; ward cast rejected past 600/650, walk if within 2200.
+- Do not stack another smite range above 550. Do not raise recall floor back to 55%. If CS@10 drops, the 2200 farm exception is the first rollback.
+- Push thrash: majorPush ignores the selected camp, but farmLane required !camp, so the 2200 siege edge reselected the camp every step and flipped path_to between anchor and the wave (251 two-frame returns). Ignored camps must not disable farm. Pit mode and contested pit still block farm.
+- BO5#27 2-3: CS@10 66.6, campContact 54.8%, deaths 8.6, missedSmiteInPit 1, highland after 20m 6.4%, Elise unused zhonya 3. Grove range was aborting camp spells and stopping outside AA range.
+- Fixed: clearCamp no longer returns on groveInteractionRange; camp AA uses attack range not pet range. Smite rush skips low-HP recall and approaches under 40% HP when camp is within +320. not_spawned epics stay selectable 90s/60s out so prepPit beats reinforce.
+- Closing no longer double-counts visible defenders; gate/nexus/crystal need +1 not +2. WOMBO force requires 2 local allies. Peel force yields to smite race. Do not widen gank radius if CS@10 slips.
+- Pit shuttle: attackRange+80 made 进坑惩戒 and 脱战补给 swap every step (119 reversals, net 103). Low-HP contest now latches retreat until smite+320, HP recovers, or the pit fight is actually left. Do not clear that latch on a 16u step.
+- BO5#28 0-3: deaths 11.7 (G3 RekSai 22). Fighter+dash flankAt was applied after force() and index.js treated flankAt as higher priority than fieldTarget, wiping cast. Flank now yields to fieldTarget.
+- Gen27 low-HP smiteRush skipped fallBack while the 22% approach gate did not return. Non-secure rush now requires hp>35%; secureSoon (smite+320) still commits. Do not clear pitAbort on a short step.
+- Next if dragons stay 0 under herald_plates_first: bleeding elemental (hp<maxHp) must set dragonUrgent even without soul focus. If CS@10<70, do not widen gank radius.
+- BO5#29 0-3: baron bouts 8 kills 0, vis 37. Full-HP baron after 19:00 was not majorUrgent, so siege continue never selected it and visionPit stayed unset. majorOpen now keeps that candidate. Do not add another smite range.
+- G2/G3 low-HP 守卫高地 vs 脱战补给 (71 switches): execute below 30% HP no longer clears resetting, and defense without a local target recalls instead of walking out. 1350 blanket recall block removed.
+- BO5#29 barons 0:13. fight.field no longer runs during secure/smiteApproach. Pre-epic latches ally rim at 1150u (baron/elder 60s, minors after 7.5m for 30s); release only on close contact, HP<42%, or highland. Shopping recall banned at eta<=750 if HP>=28%. Baron buff converts and siege reach is 3400. Flash escape is a 16-dir 400u instantCast, not fountain. Stasis targets are filtered.
+- BO5#30 0-3: CS@10 71.3→45.3，deaths 9.7→12.3。G1 10:17 / G2 7:45 / G3 8:00 各 118 次折返，人停在集结点约 160 码，史诗集结和报惩集合/争夺史诗资源对拉，净位移约 15。
+- 过期 pitRallySnap 在史诗已刷新后把 eta 写回，并把 best 改成史诗怪丢掉营地；index finish 再把非 stop 移动覆盖到坑外 1150 码。已删这两处。空营估算改回大野 6000、河蟹 3000、小野 2700。首轮清野不 reinforce，之后只有 1600 码内才支援。
+- 视野与 aaBolt 过滤不动。CS@10 70.8 已回到门槛，不要再加无条件集结覆盖。
+- BO5#31 1-3：G4 伊莉丝 3/17/16，54.6 分钟野区 CS 只有 136。男爵活着时 preEpicEta 被写成 0，禁回城把低血 fallBack 改成走向大龙坑（史诗集结对拉等待队友）。
+- majorOpen 在满血男爵上仍为真，161 行单人跳过失效，closing 再 -14000，无人男爵压过全部野怪。
+- 本轮：preEpic 只在 eta>0 且 <=600；fallBack/回城打断不再改道史诗集结。满血>=95%、坑边队友<2、敌方死亡<2 的男爵/远古龙直接 continue，有契约也要至少 1 名队友在 1800 内才进坑。
+- BO5#32 2-3。坑边滞留 12.2 秒/局（上轮 11.3）。G5 1524s 在 blue_jungle 阵亡，惩戒还在，1553s 大龙被红方拿走。missedSmiteInPit=0，惩戒距离保持 550。
+- 泉水 2600 码看不到正在打水晶/门牙的人。入侵改为：可见敌人进入己方 inhibitor/nexus 的 max(950, 攻击距离+300)，40tick 迟滞，打野离泉超过 2600 就回防。
+- 首次刷新读 spawnTick ?? respawnTick。活着的史诗 eta 仍是 0，不写成集合。0<eta<=600、血量>45%、没有 defense/epic/贴脸敌人时走到 preEpicRally，140 码停下；接触敌人停 40tick，eta>720 或血量<=38% 放开。回防和这段行军时 field 不改走位。
+- 低血 fallBack 仍回泉。单人不满人的满血男爵继续刷野。QSS 留在 action.cast。
+- BO5#33 1-3，missedSmiteInPit=1。可斩时 survival 用金身/闪现盖掉 instantCast 上的惩戒；smiteApproach 不在 wardBlocked 里，清眼把进坑路线改掉，人停在 550 到 1400。820 秒小龙前 60 秒和 30 秒都在红区距坑 4884，是因为元素龙 eta 要到 600 才给集合点，人要到 30 秒才走。
+- 本轮：已在 550 码可斩，或正在进坑且目标血量不超过惩戒 1.35 倍时，不覆盖 instantCast。wardBlocked 加上 smiteApproach，finish 在进坑时跳过清眼和插眼。报惩行军直接进 finish，避免对线微操改道。惩戒距离仍是 550。
+- 元素龙、男爵、远古龙从刷新前 45 秒（900）走向 preEpicRally，超过 54 秒（1080）放开；巢虫和先锋仍是 30 秒。macro 对元素龙也提前到 1200 给出集合点。活着的史诗 eta 仍是 0，不集合。
+- BO5#34 0-3，场均死亡 13.7。G2 李青 W 0/38；20.3/20.6/21.2 分死在男爵入口，惩戒还在、人在 550–1400。上轮 1.35 倍进坑豁免把金身/闪现压掉了。
+- 本轮：单人报惩停在朝泉水 1550 的入口，不再贴 1150 河道。满血大龙没人、或坑边敌≥2且友<2且血量高于 2.2 倍惩戒，2100 码内退回入口。进坑只在可斩、steal、或 35% 血以上且 900 码内没敌人。真正 550 码能斩才留惩戒，金身闪现照常。QSS 仍在 cast。新增 lee_sin：残血 W 给队友或自己，人多且斩不掉不放 Q2。
+- survival 上次搜索没嵌上，1.35 倍豁免还在。这轮删掉：只有目标在 550 码且血量不超过惩戒才不覆盖金身/闪现。魅惑和恐惧并进 cc，QSS 仍写 cast，避免盖掉 instantCast 上的惩戒。
+- closing：inhibitor 的 respawnTick 不是未来有限数时，until 用 tick+3600，避免破水晶后 Math.max 变成 NaN、高地窗口整段失效。
+- 新增 heroes/skarner.js：W 先套盾，残血且人数不够就朝反方向 E；R 只在 625 内、有队友或能斩时压制；满血不单人 E 进人群。G2 21:54 男爵/石头人来回切先不叠加第三套阈值。
+- BO5#34 0-3，场均死亡 13.7。G3 漏惩 1 次，死时交的是召唤师技能、惩戒还在。进坑闪现原先在 2 倍惩戒或 steal 时就会交，人先落在 550–975。
+- 本轮：闪现只在坑边 900 码没有敌人且野怪已经进惩戒斩杀线时才交。低血争夺的 pitAbort 拉到 40tick，血量回到 42% 或已经脱离接触才放开，单 tick 回血不再取消。惩戒距离仍是 550。
+- 新增 heroes/xin_zhao.js：W 按矛速 75 提前量，E 只在有队友、能斩或不落单时从普攻距离外冲 650，人多先撤再 R。Q 走 instantCast 重置普攻。奈德丽和波比仍是通用施法，下轮再补。
+- 若李青对石头人死亡还是高于 8，再收 Q1，不要加长惩戒距离，也不要把报惩集合提前。
+- BO5#35 3-2，CS@10 57.2，G5努努 CS@10=30、全程79。清野把W丢上野怪后，身边没有英雄就 return {}，雪球最长空转200 tick。
+- 本轮：努努清野跳过W。雪球没有英雄时，220码内有野怪立刻松开，700码内转向，没有野怪且滚过6 tick也松开。转向仍留在 index，不在专精里重写。
+- 元素龙从 tick>=4800 给出 preEpicRally。单人要到刷新前520 tick才进报惩，坑2400码内有队友则800；巢虫和先锋仍是600。满血坑口只有敌人在坑边或3400码内有队友才停。
+- preEpicMarch 在插眼点1050码内没有敌人时可以走向眼位，插完回到坑口。惩戒距离仍是550，不把进坑圈再放宽。
+- 新增 heroes/nunu.js：近战或血量低于78%用Q，E打625内，520内已有控制且自身血量高于38%才R并停下。下轮若未交惩戒死亡还在，再收 teamfight 的550码外 smiteRace，这轮不叠第三套进坑阈值。
+- BO5#36 1-3，场均死亡10.8。G1格雷福斯3/15/3对斯卡纳，G4蔚4/12/3对阿木木。满弹贴脸且身边900码没队友时，sticky直接不普攻，人后退吃伤害。水银3次没用在暴毙上，但QSS仍留在cast，避免盖掉instantCast上的惩戒。惩戒圈仍是550，missedSmiteInPit=0。
+- 本轮：蔚和格雷福斯只要在普攻距离就A；Q只在血量>=40%且不是2打1没队友时放。R和深入突进仍看人数。报惩alone改为进1600、出2050。巢虫锁定同一只24tick。野怪离窝超过620才改走窝点，回到480内才贴怪，避免550边界两tick对拉。
+- 元素龙/男爵/远古龙刷新前1200tick就进报惩，离开门槛1320；巢虫和先锋仍是600。进坑惩戒在距目标>650且没有施法时可以插眼，不把路线拉远。队友有男爵增益时自己也convert，没吃到增益则跟最近一路兵线。
+- 新增 heroes/amumu.js：有队友、附近两个敌人或目标低于60%才Q；W只在没开着且身边有英雄或野怪时开；350内E；两个敌人或残血远程才R。下轮死亡若仍高于8，先看是不是又在禁普攻，不要把惩戒放到550外。
+- BO5#37 3-0，死亡17，场均5.7。三局最后一次阵亡都还握着惩戒。G2 28:13 在男爵坑和野怪之间对拉88次，标签是争夺史诗资源和清野。G3斯卡纳4/7/14，十分钟补刀62，回城4次。
+- 本轮：史诗和野怪目标锁住，史诗40拍、野怪16拍，550码内能斩就立刻换。单人且坑边1600有敌人、血量还高于2.2倍惩戒，退到朝泉水1550的坑口。进坑健康路径要1800内有队友，或敌人不在坑边1200；1400边界锁20拍，拉到1550再放。惩戒距离仍是550。
+- 打史诗时写上visionPit。报惩、准备坑、坑眼时，敌人要贴到620才停插眼，800的一刀切会让坑口0眼。不把活着的史诗eta写成0去集合。
+- 斯卡纳单人不再用E冲人。E只在700内、有队友或能斩、目标低于55%才进。W盾和残血反向E留下。下轮死亡若还握着惩戒，先看是不是又在没人时进坑，不要把惩戒放到550外。
+- BO5#38 0-3。伊莉丝0/10/3：人形态400码内不放技能，蜘蛛要目标低于28%才变，远程和冲阵不普攻。G2 20:33蔚在男爵(4250,12350)和红方泉水(14380,14380)之间对拉22次，坑口不可走就退回泉水。G2 7:47和G3 12:29报惩停满119拍。
+- 本轮：报惩进入后锁30拍，只有血量<=36%或贴脸才提前解开。锁定期内刷新还早且1300码内有野，就去打那只野，不在坑口空停。史诗退坑不再把不可走的坑口换成泉水，改试1550/1300/1100，并锁30拍；血量低于2.2倍惩戒就放开去进坑。惩戒距离仍是550。
+- 伊莉丝人形态1050内E、950内W、615内Q，475内且QE都在冷却才变蜘蛛；2打1且目标高于45%不变。蜘蛛475内Q、320内W、260到750用E贴，540外变回人。两种形态都普攻。
+- 蔚对斯卡纳若还是双位数死亡，下轮再收Q。不要把惩戒放到550外。
+- 冒烟：报惩退坑那段后面多了一个右括号，函数在196行提前结束，621行的};被判Unexpected token。删掉后30拍锁和1550/1300/1100坑口才进得了tick 0。惩戒仍是550。
+- BO5#39 3-2，CS@10 57.6。G5努努6/14/15，0-14分钟回城0次，死时峰值5553金还握着惩戒。五局最后一次阵亡都没交惩戒。G3坑内漏惩1次。
+- 本轮：雪球不再提前return，转向公式不动，先走生存再补550码内的惩戒。进坑只留550到650且血量已进惩戒；1400和1550锁删掉。泉水2800内刷新前60秒仍出门，野区45秒再进报惩。超过2500金、刷新早于30秒、人又不在坑口就回城。
+- 惩戒距离仍是550。不要把进坑圈放回1400。对蔚、皇子、挖掘机这种单挑，没队友且目标高于45%不滚雪球。
+- BO5#39 1-0，但 CS@10 57.6→44，刷野接触 62%→44%，漏惩 2。前 10 分钟压线就去支援，0-6 分钟意图对拉 13 次。08:24 单人进巢虫坑，惩戒还在，三只被拿走。28:05 五人全灭后去等 29:24 大龙，没砍门牙，水晶 32:47 重生，34:05 才结束。
+- 本轮：前 10 分钟只有交战或 GANK 才支援；受伤野怪在牵引里先清完，75 拍锁只在交战且血量不满时续到 2200。两轮野之前不反蹲。史诗提前量收到 45 秒，2200 内还有野就先刷，坑口改 1200-1350，等超过 5 秒或掉血就放开战斗。坑里眼少于 2 且人数不够就换边塔。血量进惩戒或掉血 ETA 来不及时，从 1400 走进去，出手仍是 550。零威胁高地禁止 START_BARON、报惩和回城，conversion 先门牙和主堡。
+- 下一局若 CS@10 仍低于 60，先看报惩是不是又在 45 秒前把人拉出野区，不要把支援半径加回去。
+- BO5#40 2-2，场均死亡 5→8.3。G2 斯卡纳 60.9 分钟终局只剩日炎一件成装，阵亡未花金币峰值 8438（上轮 1697）。六格被多兰盾、布甲、红水晶、空白法球、复用药水占满，starter/potion 卖不掉，药剂还在腾格前花 500。
+- 本轮：makeRoom 可卖多兰和 11 级后药水，卖不掉就停药剂。史诗前 600 tick 不再一刀切禁回城，金币够下一件且往返来得及就回。单人进巢虫/龙坑见人先退坑口，不 peel 单挑。五人 pitMode 改读 inspectPit：斩杀窗 burn，shouldTurnAndFight 集火 primaryFocusId。打龙态被技能打到或残血被切时不再短路自保。眼位收到 580，史诗提案可以插坑眼，自家野区回退点丢掉。惩戒仍是 550，阿木木和瑟庄妮微操不动。
+- 下一局死亡若仍高于 6，先看是不是又在 550 内单人 peel，不要把进坑圈放回 1400。高地占比若仍低于 10%，再看 closing，这轮不加第三套收官阈值。
+- BO5#44 1-3。全系列 35 死。G4 蔚 12 死，24224 与 25455 两次大龙坑惩戒还在；G2 酒桶 CS@10=49、经济 14876 对 22913。100 拍门闩计满后写 preEpicAbortUntil，人直接进内坑，惩戒仍卡在 550。
+- 本轮：超时不再放行。坑口 650–1500 不足 2 名血量高于 45% 的队友，且不是 COMMIT_FINISH / UNCONTESTED_BURN / BURN_WITH_ZONER，就撤并锁住这个坑。换边只走有己方兵线、没有敌人的塔，否则退回。
+- freeSiege 收成 zeroThreatTicks>0 && onEnemyHighGround && !homeUrgent。只有能在史诗刷新前拆掉主堡才压过落位。男爵/远古龙提前量 60 秒，majorPush 不再盖住这两只。破晶后不在高地等复活。
+- 撤退时不再被远处被控的前排换掉集火，闪现留着。普攻飞弹不再打断清坑。回城打断后打野不再拴在中路塔，惩戒先于泉水折返。ACK 只在预计 15 秒内能到时发。
+- 酒桶对英雄的酒桶发酵到约 2 秒、目标离圈或能斩再引爆；野怪仍马上引爆，避免清野变慢。努努雪球不进塔、人数不够就松开，掉血超过 12% 也松开；R 不再把自身减速当硬控。蔚对波比不满血不单人 Q/R。
+- 惩戒距离仍是 550。若 CS@10 再低于 60，先回滚男爵 60 秒提前量，不要把支援半径加回去。
