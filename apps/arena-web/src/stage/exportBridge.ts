@@ -46,7 +46,7 @@ declare global {
 function nonnegative(n: number) { return Number.isFinite(n) && n >= 0; }
 
 export async function prepareExportAssets(field: Battlefield, champions: Champions) {
-  // The sky and ten rigs are constructed synchronously. These two maps, fonts and
+  // The sky and ten rigs are constructed synchronously. The map and skill textures, fonts and
   // CSS background atlases have separate browser loading lifecycles.
   const backgrounds = new Set(['/assets/ui/surface_tile.webp']);
   for (const hero of Object.values(champions)) {
@@ -58,7 +58,7 @@ export async function prepareExportAssets(field: Battlefield, champions: Champio
     image.src = url;
     return image.decode();
   })]);
-  if (!terrain) throw Error('战场地形纹理载入失败');
+  if (!terrain) throw Error('战场地形或技能贴图载入失败');
 }
 
 export function createExportBridge(index: ReplayIndex, champions: Champions, field: Battlefield, settings: ExportSettings,

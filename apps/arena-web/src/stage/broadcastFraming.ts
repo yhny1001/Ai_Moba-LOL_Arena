@@ -488,16 +488,18 @@ export class BroadcastFraming {
     const impact = broadcast ? cameraImpact(this.index, t, center) : { age: 0, strength: 0 };
     const punch = Math.max(broadcast ? clock?.cinematicStrength ?? 0 : 0,
       impact.strength * Math.min(1, .15 + impact.age * 1.5));
-    const pitch = baseRollout ? T.MathUtils.lerp(47, broadcastPitchDegrees, sweep) : broadcastPitchDegrees;
+    const crowd = automatic && !nexusShot && !baseRollout && !reducedMotion && hasBlue && hasRed && localActiveCount >= 2
+      ? T.MathUtils.smoothstep(localFighters.length, 2, 7) : 0;
+    const pitch = baseRollout ? T.MathUtils.lerp(47, broadcastPitchDegrees, sweep) : T.MathUtils.lerp(broadcastPitchDegrees, 65, crowd);
     const yaw = baseRollout ? (phase === 'blue_base' ? 1 : -1) * (-9 + 14 * sweep) : 0;
-    if (baseRollout || jumped || change) { this.pitch = pitch; this.yaw = yaw; }
+    if (baseRollout || jumped || change || cut) { this.pitch = pitch; this.yaw = yaw; }
     else {
       this.pitch = T.MathUtils.damp(this.pitch, pitch, 5, dt);
       this.yaw = T.MathUtils.damp(this.yaw, yaw, 5, dt);
     }
     const punchPull = T.MathUtils.lerp(0.145, 0.065, this.teamfightCalm);
     const orbit = nexusShot ? nexusOrbit(shattered ? this.finaleSeconds : -1, this.dist, this.losingSide)
-      : { pitch: T.MathUtils.degToRad(this.pitch - 6 * punch), yaw: T.MathUtils.degToRad(this.yaw),
+      : { pitch: T.MathUtils.degToRad(this.pitch - (6 - 5 * this.teamfightCalm) * punch), yaw: T.MathUtils.degToRad(this.yaw),
         distance: this.dist * (1 - punchPull * punch) };
     const cameraDist = Math.max(MIN_CAMERA_DISTANCE, orbit.distance), horizontal = Math.cos(orbit.pitch) * cameraDist;
     this.lastCameraDist = cameraDist;
@@ -511,7 +513,7 @@ export class BroadcastFraming {
     this.camera.lookAt(this.focus);
     if (broadcast) {
       const { age, strength } = impact;
-      const shakeScale = 1 - 0.55 * this.teamfightCalm;
+      const shakeScale = 1 - 0.85 * this.teamfightCalm;
       this.camera.translateX(Math.cos(age * 2.4 + punch) * strength * .088 * shakeScale);
       this.camera.translateY(Math.sin(age * 2.9 + punch) * strength * .052 * shakeScale);
     }
@@ -531,11 +533,33 @@ export class BroadcastFraming {
       }
     }
     const vignette = Math.max(baseVignette, ultSpotlight);
+    // Nearby bodies share a small amount of screen space. A second fight across the river stays independent.
+    const heat = viewportCombatHeat(this.index, t, this.heatImpacts(t, hits), projectViewport);
+    const clusters = fighters.flatMap(f => {
+      if (heat < .35 || !projectViewport(f).inView) return [];
+      let count = 0, enemy = false;
+      for (const other of fighters) {
+        const gap = Math.hypot(other.x - f.x, other.y - f.y);
+        if (gap >= 1550) continue;
+        count += 1 - T.MathUtils.smoothstep(gap, 620, 1550);
+        if (sideOf(other.id) !== sideOf(f.id)) enemy = true;
+      }
+      const pressure = T.MathUtils.smoothstep(count, 2, 5) * T.MathUtils.smoothstep(heat, .35, .82);
+      return enemy && pressure > 0 ? [{ ...world(f), pressure }] : [];
+    });
+    const pressureAt = (x: number, z: number) => {
+      let weight = 0;
+      for (const p of clusters) {
+        const d2 = (x - p.x) ** 2 + (z - p.z) ** 2;
+        if (d2 < 1.69) weight = Math.max(weight, p.pressure * (1 - T.MathUtils.smoothstep(d2, .16, 1.69)));
+      }
+      return weight;
+    };
     this.lastTime = t;
     this.view = mode;
     const rolloutSide = phase === 'blue_base' ? 'blue' : phase === 'red_base' ? 'red' : undefined;
     return { states, rolloutSide, terminal, shattered, jumped, change, startCut, vignette, cutOpacity: 1 - .06 * (this.settleRemaining / cutSettleMs) ** 2,
       cameraDist, cameraMode: mode, projectViewport, impacts: hits, spells, transitions, turretShots,
-      viewportCombatHeat: viewportCombatHeat(this.index, t, this.heatImpacts(t, hits), projectViewport) };
+      viewportCombatHeat: heat, pressureAt };
   }
 }

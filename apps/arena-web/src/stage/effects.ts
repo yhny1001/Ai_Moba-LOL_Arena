@@ -2,7 +2,7 @@ import type { ChampionProfile } from '../data/champion-profile.js';
 import * as T from 'three';
 import { replayCinematics } from './timeline.js';
 import type { ChampionClass, CombatProcEvent, DragonElement, ReplayFrameState, SeatId, Side, SkillPrimitiveSpecV2, Vec2, VfxTheme } from '@arena/protocol';
-import { HERO_STATUS_BITS as B, RANGED_ATTACK_MIN_RANGE, readReplaySnapshot, RIFT_MAP_SPEC, RUNE_VALUES, SEAT_IDS, sideOf, SKILL_SLOTS } from '@arena/protocol';
+import { HERO_STATUS_BITS as B, RIFT_MAP_SPEC, RUNE_VALUES, SEAT_IDS, sideOf, SKILL_SLOTS } from '@arena/protocol';
 import { bySeat, clamp } from '../data/catalog.js';
 import { damageLedgers, upper, type Entity } from '../data/demo-replay.js';
 import { waveMinions } from '../data/demo-lanes.js';
@@ -11,7 +11,7 @@ import { alignedTurretDistance2, CombatCues, fieldCue, inTurretRange, isBurst, r
   type SummonerCue, type TurretShot } from './combatCues.js';
 import { elementThemes } from './elementThemes.js';
 import { drawSignature, signatureForCast, signatureStyles, type FxBrush, type SignatureId } from './signatureVfx.js';
-import { castAnchor, castMaterial, condemnAt, missileBindings, skillSlot, stageOfCast } from './skillPresentation.js';
+import { blastAreas, castAnchor, castMaterial, condemnAt, hasControlPrimitive, missileBindings, rangedAttack, skillSlot, stageOfCast, type ActiveSkill, type Cast } from './skillPresentation.js';
 import { projectileImpact } from './starUltimates.js';
 import { markKind, type WorldMarks } from './worldLabels.js';
 import { disposeTree, walkingSurfaceAt, world } from './island.js';
@@ -44,14 +44,12 @@ export const skillPalette = (role: ChampionClass, seat: SeatId) => palettes[seat
 type Palette = ReturnType<typeof skillPalette>;
 type Tint = T.ColorRepresentation;
 type States = readonly (ReplayFrameState | undefined)[];
-type Cast = ReplayIndex['casts'][SeatId][number];
 const castTick = (cast: Cast) => cast.tick;
 const epicReachSquared = 950 ** 2;
 const markPreviousTarget = (_target: number, epic: number, targets: Map<number, number>) => targets.set(epic, -1);
 const dropInactiveTarget = (target: number, epic: number, targets: Map<number, number>) => {
   if (target < 0) targets.delete(epic);
 };
-type ActiveSkill = ChampionProfile['kit']['Q' | 'W' | 'E' | 'R'];
 type ScorchMark = { position: Vec2; tick: number; life: number; radius: number };
 const sites = new Map(RIFT_MAP_SPEC.structures.map(site => [site.id, site]));
 const elementColors: Record<DragonElement, number> = { infernal: 0xff793e, mountain: 0xeab65d, ocean: 0x59e1c9, cloud: 0xafe9ff, hextech: 0x5deaff, chemtech: 0xbced48 };
@@ -158,6 +156,7 @@ export interface LivingView {
   transitions?: readonly import('./combatCues.js').CombatTransition[];
   turretShots?: ReadonlyMap<number, TurretShot>;
   combatHeat?: number;
+  pressureAt?: (x: number, z: number) => number;
 }
 export interface VfxHeatDucking {
   duck: number;
@@ -174,58 +173,30 @@ export interface VfxHeatDucking {
 export function vfxHeatDucking(combatHeat: number): VfxHeatDucking {
   const heat = clamp(Number.isFinite(combatHeat) ? combatHeat : 0, 0, 1);
   const duck = T.MathUtils.smoothstep(heat, 0.35, 0.82);
-  const out = {
+  return {
     duck,
     minionOpacityScale: 1 - 0.68 * duck,
     aaOpacityScale: 1 - 0.52 * duck,
     scorchOpacityScale: 1 - 0.42 * duck,
-    ultCastScale: T.MathUtils.lerp(1.5, 1.26, duck),
-    minorCastScale: T.MathUtils.lerp(1, 0.86, duck),
+    ultCastScale: T.MathUtils.lerp(1, .86, duck),
+    minorCastScale: T.MathUtils.lerp(.9, .74, duck),
     suppressCommsLines: heat >= 0.52,
-  } as VfxHeatDucking;
-  Object.defineProperties(out, {
-    signatureScale: { value: T.MathUtils.lerp(1, 0.85, duck), enumerable: false },
-    volumetricOpacityScale: { value: 1 - 0.36 * duck, enumerable: false },
-  });
-  return out;
-}
-function hasControlPrimitive(skill: ActiveSkill, stage = 0): boolean {
-  return skill.primitives.some((p) => {
-    switch (p.id) {
-      case 'P03':
-      case 'P12':
-      case 'P13':
-      case 'P20':
-      case 'P21':
-      case 'P25':
-      case 'P26':
-        return true;
-      case 'P04':
-        return p.knockupTicks > 0 || !!p.control;
-      case 'P06':
-        return p.control.kind !== 'slow';
-      case 'P07':
-        return !!p.control;
-      case 'P16':
-        return p.effect.kind === 'ally_arrival' && p.effect.knockupTicks > 0;
-      case 'P19':
-        return p.grounding;
-      case 'P22':
-        return p.effect.kind !== 'damage' && p.effect.kind !== 'heal' && p.effect.kind !== 'buff';
-      case 'P24': {
-        const st = p.stages[stage % p.stages.length];
-        return (st?.knockupTicks ?? 0) > 0 || (st?.sweetSpot?.knockupTicks ?? 0) > 0;
-      }
-      case 'P29':
-        return !!p.control && p.control.kind !== 'slow';
-      default:
-        return false;
-    }
-  });
+    signatureScale: T.MathUtils.lerp(1, 0.85, duck),
+    volumetricOpacityScale: 1 - 0.36 * duck,
+  };
 }
 const coreOpacity = .78;
+const decals = { blade: .97, ice: .94, flame: .85, smoke: .53, sigil: .78 };
+type Decal = keyof typeof decals;
+const crowdFade: Record<string, number> = {
+  shockwave: .87, arc: .74, rimArc: .78, ring: .6, rimRing: .62, pixel: .72, spark: .58, crystal: .46,
+  disc: .58, cone: .4, slamArc: .65, dome: .5, hexDome: .5, afterimage: .68, aaBeam: .42, minionBolt: .68,
+  sigil: .42, smoke: .65, flame: .42, blade: .25, ice: .32, factionRing: .56, ribbonSpine: .35,
+};
 export class TacticalCommsFx {
   readonly root = new T.Scene();
+  readonly texturesReady: Promise<boolean>;
+  private pressureAt?: LivingView['pressureAt'];
   private readonly mesh: Record<string, T.InstancedMesh> = {};
   private readonly baseOpacity: Record<string, number> = {};
   private readonly batches: T.InstancedMesh[] = [];
@@ -256,7 +227,6 @@ export class TacticalCommsFx {
   private readonly scratchC = new T.Vector3();
   private readonly scratchDir = new T.Vector3();
   private readonly scratchPerp = new T.Vector3();
-  private readonly blockedEndpoint = new T.Vector3();
   private readonly ash = new T.Color(0x30242e);
   private readonly paper = new T.Color(0xffffff);
   private readonly ashTint = new T.Color();
@@ -267,6 +237,7 @@ export class TacticalCommsFx {
   private contacts?: { index: ReplayIndex; cues: CombatCues };
   private faction?: Side;
   private castScale = 1;
+  private castFade = 1;
   constructor() {
     // When rendered on its own this scene supplies only the luminous effects to bloom.
     this.root.background = new T.Color(0);
@@ -290,14 +261,14 @@ export class TacticalCommsFx {
       spark: new T.OctahedronGeometry(1),
       wall: new T.BoxGeometry(1, 1, 1),
       disc: new T.CircleGeometry(1, 40),
-      cone: new T.CircleGeometry(1, 24, -0.62, 1.24),
+      cone: new T.CircleGeometry(1, 48, -.5, 1),
       arc: new T.TorusGeometry(1, 0.052, 5, 24, 1.7),
       chain: new T.TorusGeometry(1, 0.25, 4, 9),
       crystal: new T.OctahedronGeometry(1),
       star: new T.ShapeGeometry(star),
       hexDome: new T.SphereGeometry(1, 6, 3, 0, TAU, 0, Math.PI / 2).toNonIndexed(),
       afterimage: new T.IcosahedronGeometry(1),
-      aaArc: new T.TorusGeometry(1, .054, 4, 20, 1.62),
+      aaBolt: new T.SphereGeometry(1, 10, 6),
       aaBeam: new T.CylinderGeometry(1, 1, 1, 5),
       aaSpark: new T.OctahedronGeometry(1),
       rimRing: new T.TorusGeometry(1, .038, 5, 56),
@@ -313,10 +284,14 @@ export class TacticalCommsFx {
       breathPlume: breathGeometry(),
       voidSpit: new T.IcosahedronGeometry(1),
       corruptionPool: new T.RingGeometry(.62, 1, 36),
-      slamArc: new T.TorusGeometry(1, .085, 5, 28, 2.55),
+      slamArc: new T.TorusGeometry(1, .035, 5, 28, 2.55),
       turretLaser: new T.CylinderGeometry(1, 1, 1, 5),
       scorch: scorchGeometry(),
     };
+    const loading: Promise<boolean>[] = [];
+    const loader = typeof Image === 'function' && typeof document !== 'undefined'
+      ? new T.TextureLoader().setPath('/assets/vfx/') : undefined;
+    for (const id of Object.keys(decals)) shapes[id] = new T.PlaneGeometry(2, 2);
     for (const [id, g] of Object.entries(shapes)) {
       const faceted = id === 'crystal' || id === 'hexDome';
       if (faceted) {
@@ -332,11 +307,12 @@ export class TacticalCommsFx {
       const rim = id.startsWith('rim'), aa = id.startsWith('aa');
       const ambient = id === 'minionBolt' || id === 'turretLaser' || id === 'corruptionPool' || id === 'factionRing';
       const scorch = id === 'scorch', ribbon = g.name === 'tapered-ribbon';
-      const translucent = ambient || scorch || id === 'breathPlume' || ['dome', 'hexDome', 'afterimage', 'disc', 'wall', 'cone'].includes(id);
+      const decal = Object.hasOwn(decals, id);
+      const translucent = decal || ambient || scorch || id === 'breathPlume' || ['dome', 'hexDome', 'afterimage', 'disc', 'wall', 'cone'].includes(id);
       const core = !rim && !aa && !translucent;
       const luminous = core;
       const additive = luminous || id === 'minionBolt';
-      const initialOpacity = rim ? .76 : scorch ? .62 : ambient ? .55 : aa ? .6 : id === 'breathPlume' ? .66 :
+      const initialOpacity = decal ? decals[id as Decal] : rim ? .76 : scorch ? .62 : ambient ? .55 : aa ? .6 : id === 'breathPlume' ? .66 :
         translucent ? (id === 'disc' || id === 'cone' ? .16 : id === 'dome' || id === 'hexDome' || id === 'wall' ? .14 : .23) :
         id === 'ring' || id === 'arc' ? .44 : coreOpacity;
       const m = new T.InstancedMesh(
@@ -361,12 +337,42 @@ export class TacticalCommsFx {
           stencilZFail: T.KeepStencilOp,
           stencilZPass: T.KeepStencilOp,
         }),
-        poolSize,
+        decal ? 96 : poolSize,
       );
+      if (decal) {
+        m.visible = false;
+        if (loader) loading.push(new Promise<boolean>(resolve => {
+          const texture = loader.load(id + '.png', () => { m.visible = true; resolve(true); }, undefined, () => resolve(false));
+          texture.colorSpace = T.SRGBColorSpace;
+          m.material.map = texture;
+          m.material.addEventListener('dispose', () => texture.dispose());
+        }));
+      }
+      if (crowdFade[id]) {
+        // Opacity belongs to this impact, not the entire batch of spells across the map.
+        g.setAttribute('fxFade', new T.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count), 1).setUsage(T.DynamicDrawUsage));
+        m.material.onBeforeCompile = shader => {
+          shader.vertexShader = 'attribute float fxFade; varying float vFade;\n' +
+            shader.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n vFade = fxFade;');
+          shader.fragmentShader = 'varying float vFade;\n' +
+            shader.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.a *= vFade;');
+        };
+      }
+      if (id === 'cone') {
+        // Stretch the unit-radian sector to the replay's opening angle, leaving radius fixed.
+        g.setAttribute('sweep', new T.InstancedBufferAttribute(new Float32Array(poolSize), 1).setUsage(T.DynamicDrawUsage));
+        const fade = m.material.onBeforeCompile;
+        m.material.onBeforeCompile = (shader, renderer) => {
+          fade(shader, renderer);
+          shader.vertexShader = 'attribute float sweep;\n' + shader.vertexShader.replace('#include <begin_vertex>', `
+            float angle = position.x > 0. ? atan(position.y, position.x) * sweep : 0.;
+            vec3 transformed = vec3(vec2(cos(angle), sin(angle)) * length(position.xy), 0.);`);
+        };
+      }
       m.name = id;
       m.count = 0;
       m.frustumCulled = false;
-      m.renderOrder = scorch ? 1 : rim ? 4 : translucent ? 3 : id === 'ribbonSpine' ? 6 : 5;
+      m.renderOrder = scorch ? 1 : decal || rim ? 4 : translucent ? 3 : id === 'ribbonSpine' ? 6 : 5;
       if (luminous) m.layers.enable(1);
       m.instanceMatrix.setUsage(T.DynamicDrawUsage);
       m.setColorAt(0, this.tint);
@@ -376,21 +382,39 @@ export class TacticalCommsFx {
       this.batches.push(m);
       this.root.add(m);
     }
+    this.texturesReady = Promise.all(loading).then(loaded => loaded.every(Boolean));
   }
-  private write(type: string, matrix: T.Matrix4, color: Tint) {
+  private write(type: string, matrix: T.Matrix4, color: Tint, fade = 1) {
     const m = this.mesh[type]!, i = m.count;
     if (i >= m.instanceMatrix.count) return;
+    const attr = m.geometry.getAttribute('fxFade');
+    if (attr) {
+      const pressure = this.pressureAt?.(matrix.elements[12], matrix.elements[14]) ?? 0;
+      attr.setX(i, fade * this.castFade * (1 - pressure * crowdFade[type]!));
+    }
     m.setMatrixAt(i, matrix);
     m.setColorAt(i, this.tint.set(color));
     m.count++;
+  }
+  private decal(id: Decal, p: T.Vector3, r: number, yaw: number, fade: number, color: Tint = 0xffffff) {
+    if (fade <= 0) return;
+    const upright = id === 'flame' || id === 'smoke';
+    this.obj.position.copy(p);
+    if (upright) this.obj.position.y += r * .38;
+    this.obj.rotation.set(upright ? -.79 : -Math.PI / 2, 0, yaw);
+    this.obj.scale.set(r, r, 1);
+    this.obj.updateMatrix();
+    this.write(id, this.obj.matrix, color, fade);
   }
   private put(type: string, pos: T.Vector3, scale: T.Vector3, color: Tint, rotation?: T.Quaternion) {
     this.obj.position.copy(pos);
     this.obj.scale.copy(scale);
     this.obj.quaternion.copy(rotation ?? this.identity);
-    this.obj.scale.x *= this.castScale;
-    this.obj.scale.y *= type === 'shaft' ? 1 : this.castScale;
-    this.obj.scale.z *= this.castScale;
+    if (type !== 'cone' && type !== 'ring' && type !== 'disc' && type !== 'wall' && type !== 'factionRing') {
+      this.obj.scale.x *= this.castScale;
+      this.obj.scale.y *= type === 'shaft' ? 1 : this.castScale;
+      this.obj.scale.z *= this.castScale;
+    }
     this.obj.updateMatrix();
     this.write(type, this.obj.matrix, color);
     const rim = type === 'ring' ? 'rimRing' : type === 'arc' ? 'rimArc' : type === 'shaft' ? 'rimBeam' : undefined;
@@ -409,7 +433,11 @@ export class TacticalCommsFx {
     this.put(shape, this.point.lerpVectors(a, b, .5), this.size.set(w, diff.length(), w), c,
       this.rotation.setFromUnitVectors(this.up, diff.normalize()));
   }
-  private circle(p: T.Vector3, r: number, c: Tint, shape = 'ring', angle = 0) {
+  private circle(p: T.Vector3, r: number, c: Tint, shape = 'ring', angle = 0, sweep = 1.24) {
+    if (shape === 'cone') {
+      const cone = this.mesh.cone!;
+      cone.geometry.getAttribute('sweep').setX(cone.count, sweep);
+    }
     this.put(shape, p, this.size.setScalar(r), c, this.rotation.setFromEuler(this.euler.set(-Math.PI / 2, 0, angle)));
   }
   private ribbon(a: T.Vector3, b: T.Vector3, from: number, to: number, lift: number, width: number, palette: Palette) {
@@ -586,93 +614,16 @@ export class TacticalCommsFx {
       this.line(anchor, this.scratchA.copy(anchor).addScaledVector(this.up, 1.8 * (1 - u * 0.6)), 0.09 * (1 - u * 0.8), '#FFF2B2');
     }
   }
-  private controlField(p: T.Vector3, t: number, radius: number, palette: Palette) {
-    this.circle(p, radius, palette.core);
-    this.circle(p, radius * (0.9 + 0.08 * Math.sin(t * 0.12)), palette.core, 'disc');
-    for (let i = 0; i < 5; i++) {
-      const angle = i * TAU / 5;
-      const rune = p.clone().add(new T.Vector3(radius * 0.72 * Math.cos(angle),
-        0.18 + 0.07 * Math.sin(t / 6 + i), radius * 0.72 * Math.sin(angle)));
-      const tip = rune.clone().addScaledVector(this.up, -0.09);
-      for (const sign of [-1, 1]) this.line(tip, rune.clone().add(new T.Vector3(
-        sign * 0.07 * Math.sin(angle), 0, sign * 0.07 * Math.cos(angle))), 0.016, palette.accent);
-    }
+  private controlField(p: T.Vector3, radius: number, palette: Palette) {
+    this.circle(p, radius, palette.edge, 'factionRing');
+    this.circle(p, radius, palette.core, 'disc');
   }
-  private basicAttack(
-    a: T.Vector3,
-    b: T.Vector3,
-    age: number,
-    blue: boolean,
-    melee: boolean,
-    empoweredPalette?: Palette,
-    blockedPoint?: T.Vector3,
-  ) {
-    const limit = melee ? 5 : 7;
-    if (age >= limit) return;
-    const coreColor = empoweredPalette ? empoweredPalette.core : blue ? '#4AD8F0' : '#F26B7A';
-    const spineColor = empoweredPalette ? empoweredPalette.accent : blue ? '#E4FCFF' : '#FFE8EC';
-    const sparkColor = '#FFF0B8';
-    const f = age / limit;
-    a.y += 0.24;
-    b.y += 0.23;
-    if (melee) {
-      const sweep = Math.atan2(a.z - b.z, b.x - a.x) - 1.5 + f * 1.65;
-      const mid = this.scratchA.lerpVectors(a, b, 0.52);
-      this.circle(mid, 0.36, coreColor, 'aaArc', sweep);
-      this.circle(this.scratchB.copy(mid).addScaledVector(this.up, 0.016), 0.30, spineColor, 'aaArc', sweep + 0.08);
-      const contact = this.scratchC.lerpVectors(a, b, 0.78);
-      this.put('aaSpark', contact, this.size.set(0.058, 0.044, 0.058).multiplyScalar(1 - 0.35 * f), sparkColor);
-      if (f > 0.32) {
-        this.circle(contact, 0.085 + 0.11 * f, sparkColor, 'aaArc', f * TAU);
-      }
-      if (empoweredPalette) {
-        this.circle(mid, 0.44 + 0.06 * f, empoweredPalette.accent, 'slamArc', sweep - 0.45);
-        this.circle(this.scratchB.set(contact.x, contact.y - 0.17, contact.z), 0.14 + 0.2 * f, empoweredPalette.accent, 'shockwave');
-      }
-    } else {
-      const headF = Math.min(1, f * 1.22);
-      if (blockedPoint) {
-        blockedPoint.y += 0.23;
-        const totalDist = Math.hypot(b.x - a.x, b.z - a.z) || 1;
-        const maxF = clamp(Math.hypot(blockedPoint.x - a.x, blockedPoint.z - a.z) / totalDist, 0.05, 1);
-        const clampedHead = Math.min(headF, maxF);
-        const clampedTail = Math.min(Math.max(0, headF - 0.34), maxF);
-        const clampedSpine = Math.min(Math.max(0, headF - 0.23), maxF);
-        if (clampedHead - clampedTail > 0.005) {
-          const tip = this.scratchA.lerpVectors(a, blockedPoint, clampedHead / maxF);
-          const tail = this.scratchB.lerpVectors(a, blockedPoint, clampedTail / maxF);
-          const spineTail = this.scratchC.lerpVectors(a, blockedPoint, clampedSpine / maxF);
-          this.line(tail, tip, 0.036, coreColor, 'aaBeam');
-          this.line(spineTail, tip, 0.018, spineColor, 'aaBeam');
-          const dir = this.scratchDir.subVectors(blockedPoint, a);
-          const boltRot = dir.lengthSq() > 1e-6 ? this.rotation.setFromUnitVectors(this.up, dir.normalize()) : this.identity;
-          this.put('aaSpark', tip, this.size.set(0.05, 0.095, 0.05), sparkColor, boltRot);
-        }
-        return;
-      }
-      const tip = this.scratchA.lerpVectors(a, b, headF);
-      const tail = this.scratchB.lerpVectors(a, b, Math.max(0, headF - 0.34));
-      const spineTail = this.scratchC.lerpVectors(a, b, Math.max(0, headF - 0.23));
-      this.line(tail, tip, 0.036, coreColor, 'aaBeam');
-      this.line(spineTail, tip, 0.018, spineColor, 'aaBeam');
-      const dir = this.scratchDir.subVectors(b, a);
-      const boltRot = dir.lengthSq() > 1e-6 ? this.rotation.setFromUnitVectors(this.up, dir.normalize()) : this.identity;
-      this.put('aaSpark', tip, this.size.set(0.05, 0.095, 0.05), sparkColor, boltRot);
-      if (f > 0.72) {
-        const hitF = (f - 0.72) / 0.28;
-        const groundHit = this.scratchB.set(b.x, b.y - 0.17, b.z);
-        this.circle(groundHit, 0.09 + 0.16 * hitF, empoweredPalette ? empoweredPalette.accent : sparkColor, 'shockwave');
-        for (let i = 0; i < 3; i++) {
-          const ang = (i * TAU) / 3 + hitF * 1.4;
-          const chip = this.scratchC.set(
-            b.x + Math.cos(ang) * (0.04 + 0.11 * hitF),
-            b.y + 0.04 * (1 - hitF),
-            b.z + Math.sin(ang) * (0.04 + 0.11 * hitF),
-          );
-          this.put('aaSpark', chip, this.size.setScalar(0.036 * (1 - 0.55 * hitF)), sparkColor);
-        }
-      }
-    }
+  private attackBolt(p: T.Vector3, seat: SeatId) {
+    p.y += .23;
+    this.put('aaBolt', p, this.size.setScalar(.034), sideOf(seat) === 'blue' ? 0x92eeff : 0xffaa91);
+  }
+  private attackSpark(p: T.Vector3, progress: number) {
+    this.put('aaSpark', p, this.size.set(.038, .064, .038).multiplyScalar(1 - progress), 0xffebaa);
   }
   private shards(p: T.Vector3, f: number, color: string, count: number, direction?: number, scale = 1) {
     for (let i = 0; i < count; i++) {
@@ -707,10 +658,9 @@ export class TacticalCommsFx {
     const lift = air && u < 1 ? .72 * air.heightBps / 10000 * 4 * u * (1 - u) : 0;
     const body = lift ? p.clone().addScaledVector(this.up, lift) : p;
     if (bits & B.IGNITED) {
-      this.circle(p, .28 + .038 * Math.cos(beat * TAU), '#E84118');
-      if (beat < .4) this.circle(p, .3 + .55 * beat, '#FF8844', 'shockwave');
-      for (let j = 0; j < 7; j++) {
-        const phase = (t / 15 + j / 7) % 1, a = turn + j * TAU / 7;
+      for (let j = 0; j < 3; j++) {
+        const phase = (t / 15 + j / 3) % 1, a = turn + j * TAU / 3;
+        this.decal('flame', this.orbit(body, a, .24, .04), .18 + .07 * Math.sin(Math.PI * phase), .14 * Math.cos(a), .9);
         const height = .15 + .16 * (1 - phase) + .13 * (1 - beat) ** 4;
         this.chip('crystal', this.orbit(body, a, .19, height * .6), .048, height, .047, '#FF3B1F', .22);
         this.chip('crystal', this.orbit(body, a + .24, .17, height * 1.26), .029, height * .63, .03, '#FFB833', -.3);
@@ -1135,30 +1085,33 @@ export class TacticalCommsFx {
       }
       case 'P04':
         this.circle(b, radius, c);
-        this.circle(b, radius * .96 * f, c, 'disc');
+        if (f < .72) this.circle(b, radius * .96 * f, c, 'disc');
         if (f > 0.72) {
           const burst = (f - 0.72) / 0.28;
-          this.circle(b, radius * (.47 + burst * .85), light);
-          for (let j = 0; j < 6; j++) {
-            const p = b.clone(),
-              angle = (j * TAU) / 6;
-            p.x += Math.cos(angle) * burst * 0.4;
-            p.z += Math.sin(angle) * burst * 0.4;
+          if (prim?.id === 'P04' && prim.knockupTicks) {
+            this.decal('smoke', b, radius * (.7 + burst * .6), yaw, 1 - burst);
+          }
+          const count = Math.round(6 - 4 * (this.pressureAt?.(b.x, b.z) ?? 0));
+          for (let j = 0; j < count; j++) {
+            const p = b.clone(), angle = (j * TAU) / count;
+            p.x += Math.cos(angle) * burst * radius;
+            p.z += Math.sin(angle) * burst * radius;
             p.y += 0.09 + Math.sin(burst * Math.PI) * 0.32;
             this.put('pixel', p, this.size.set(.065, .13, .065), light);
           }
         }
         break;
       case 'P05':
-        this.circle(a, 0.72, light);
-        this.circle(a, 0.52, c);
-        this.circle(a, 0.67, light, 'arc', f * TAU);
-        this.circle(a, 0.6, c, 'arc', f * TAU + Math.PI);
+        this.circle(a, radius, light);
+        if (prim?.id === 'P05') this.circle(a, prim.innerRadius / 1000, c, 'factionRing');
+        this.decal('blade', a, radius, yaw + f * TAU, Math.sin(f * Math.PI), light);
         break;
-      case 'P06':
-        this.circle(a, 0.45 + f * 0.6, c, 'cone', yaw);
-        this.circle(a, 0.45 + f * 0.6, light, 'arc', yaw - 0.7);
+      case 'P06': {
+        const sweep = prim?.id === 'P06' ? T.MathUtils.degToRad(prim.angleDeg) : 1.24;
+        this.circle(a, radius, c, 'cone', yaw, sweep);
+        if (sweep > 1.8) this.decal('blade', a, radius * .91, yaw, 1 - f ** 2, light);
         break;
+      }
       case 'P08': {
         q.copy(a).addScaledVector(dir, -radius);
         this.ribbon(a, q, Math.max(0, f - .75), f, .23, .095, palette);
@@ -1289,8 +1242,8 @@ export class TacticalCommsFx {
         this.circle(a, .21 + .14 * f, light, 'arc', f * TAU + Math.PI);
         break;
       case 'P19':
-        this.circle(b, radius * (.24 + .76 * f), c, 'arc', -f * TAU);
-        this.circle(b, radius * (.24 + .76 * f), light, 'arc', Math.PI - f * TAU);
+        this.circle(b, radius, palette.edge, 'factionRing');
+        this.circle(b, radius, c, 'disc');
         break;
       case 'P20': {
         const rushReach = prim?.id === 'P20' ? prim.range / 1000 : 0.78;
@@ -1432,25 +1385,18 @@ export class TacticalCommsFx {
           this.put('crystal', this.scratchC.set(tip.x, tip.y + 0.24, tip.z), this.size.set(0.058, 0.15, 0.058), 0xffffff,
             this.rotation.setFromUnitVectors(this.up, dir));
         } else if (stage === 1) {
-          const cleaveR = Math.max(0.52, baseReach) * 1.25;
-          this.circle(a, cleaveR * 0.84, c, 'cone', yaw);
-          this.circle(a, cleaveR * 0.88, light, 'slamArc', yaw - 1.275);
-          this.circle(this.scratchA.set(a.x, a.y + 0.15, a.z), cleaveR * 0.78, c, 'arc', yaw - 0.92 + f * 0.45);
-          this.circle(a, cleaveR * 0.92, 0xff5a6e, 'arc', yaw - 0.85);
-          for (const side of [-1, 1]) {
-            const wingAngle = yaw + side * 0.62;
-            const wingEnd = this.scratchB.set(a.x + Math.cos(wingAngle) * cleaveR * 0.9, a.y + 0.16, a.z - Math.sin(wingAngle) * cleaveR * 0.9);
-            this.line(this.scratchC.set(a.x, a.y + 0.18, a.z), wingEnd, 0.024, light);
-          }
+          const sweep = T.MathUtils.degToRad(geom?.shape === 'cone' ? geom.angleDeg : 95);
+          this.circle(a, baseReach, c, 'cone', yaw, sweep);
+          this.decal('blade', a, baseReach, yaw, 1 - f, light);
         } else {
           const offset = geom?.shape === 'circle' && geom.forwardOffset ? geom.forwardOffset / 1000 : 0.28;
           const slamPos = flatLen > 0.08 && !geom
             ? this.scratchA.lerpVectors(a, b, 0.55)
             : this.scratchA.copy(a).addScaledVector(dir, offset);
-          const slamR = Math.max(0.38, baseReach) * 1.5;
+          const slamR = baseReach;
           this.circle(slamPos, slamR * 0.86, c, 'disc');
           this.circle(slamPos, slamR, light);
-          this.circle(slamPos, slamR * 1.1, 0xff4d64, 'shockwave');
+          this.circle(slamPos, slamR * f, 0xff4d64, 'shockwave');
           this.circle(this.scratchB.set(slamPos.x, slamPos.y + 0.12, slamPos.z), slamR * 0.56, light, 'arc', f * TAU * 1.6);
           this.circle(this.scratchB, slamR * 0.56, c, 'arc', f * TAU * 1.6 + Math.PI);
           this.line(slamPos, this.scratchC.set(slamPos.x, slamPos.y + 0.72 * (1 - 0.45 * f), slamPos.z), 0.044 * (1 - 0.5 * f), light);
@@ -1468,21 +1414,13 @@ export class TacticalCommsFx {
         break;
       }
       case 'P25': {
-        const kbDist = Math.max(0.42, (prim?.id === 'P25' ? prim.knockbackDistance : 475) / 1000);
-        const hitPos = flatLen > 0.04 ? this.scratchA.copy(b) : this.scratchA.copy(a).addScaledVector(dir, 0.38);
-        const endPos = this.scratchB.copy(hitPos).addScaledVector(dir, kbDist * Math.min(1, 0.35 + f * 0.85));
-        this.ribbon(a, endPos, Math.max(0, f - 0.65), Math.min(1, Math.max(0.15, f * 1.35)), 0.25, 0.125, palette);
-        const boltHead = this.scratchC.lerpVectors(a, endPos, Math.min(1, f * 1.35)).addScaledVector(this.up, 0.25);
-        this.put('crystal', boltHead, this.size.set(0.08, 0.165, 0.08), light, this.rotation.setFromUnitVectors(this.up, dir));
-        this.circle(hitPos, kbDist * 0.64, c, 'cone', yaw);
-        this.circle(this.scratchC.lerpVectors(hitPos, endPos, 0.48), 0.24 + 0.14 * f, light, 'arc', yaw - 0.85);
-        this.circle(endPos, 0.22 + 0.38 * f, light, 'shockwave');
-        this.circle(endPos, 0.18 + 0.25 * f, c);
-        for (let i = 0; i < 5; i++) {
-          const ang = yaw + ((i - 2) * 0.38);
-          const sp = this.scratchC.set(endPos.x + Math.cos(ang) * (0.14 + 0.22 * f), endPos.y + 0.14 + 0.18 * f, endPos.z - Math.sin(ang) * (0.14 + 0.22 * f));
-          this.put('crystal', sp, this.size.set(0.04, 0.11, 0.04), i % 2 ? 0xffffff : light);
-        }
+        const kb = prim?.id === 'P25' ? prim.knockbackDistance / 1000 : .475;
+        const hit = this.scratchA.copy(a).addScaledVector(dir, Math.min(flatLen, radius));
+        const end = this.scratchB.copy(hit).addScaledVector(dir, kb);
+        this.ribbon(hit, end, Math.max(0, f - .55), Math.min(1, .18 + f), .16, .065, palette);
+        const head = this.scratchC.lerpVectors(hit, end, f).addScaledVector(this.up, .16);
+        this.put('crystal', head, this.size.set(.042, .084, .042), light, this.rotation.setFromUnitVectors(this.up, dir));
+        this.decal('blade', hit, Math.min(.42, kb), yaw, 1 - f, light);
         break;
       }
       case 'P26': {
@@ -1540,45 +1478,23 @@ export class TacticalCommsFx {
         break;
       }
       case 'P28': {
-        this.circle(a, 0.54, c, 'arc', f * TAU * 1.8);
-        this.circle(a, 0.54, c, 'arc', f * TAU * 1.8 + Math.PI);
-        const innerRing = this.scratchA.set(a.x, a.y + 0.05, a.z);
-        this.circle(innerRing, 0.38, light, 'arc', -f * TAU * 2.2 + 0.8);
-        this.circle(innerRing, 0.38, light, 'arc', -f * TAU * 2.2 + 0.8 + Math.PI);
-        this.circle(a, 0.46 + 0.14 * Math.sin(f * Math.PI), light, 'shockwave');
-        const colHeight = 0.95 + 0.55 * Math.sin(f * Math.PI);
-        const top = this.scratchB.set(a.x, a.y + colHeight, a.z);
-        this.line(a, top, 0.056 * (1 - 0.4 * f), c);
-        this.line(a, top, 0.024 * (1 - 0.3 * f), 0xffffff);
-        for (let i = 0; i < 2; i++) {
-          const rise = (f * 1.5 + i / 2) % 1;
-          this.circle(this.scratchC.set(a.x, a.y + 0.12 + rise * 0.82, a.z), 0.34 * (1 - 0.35 * rise), i ? light : c);
-        }
-        for (let j = 0; j < 6; j++) {
-          const rise = (f * 1.8 + j / 6) % 1;
-          const ang = (j * TAU) / 6 + rise * 2.6;
+        this.decal('sigil', a, .46 + .055 * Math.sin(f * Math.PI), f * .65, 1 - f ** 2, light);
+        this.put('hexDome', a, this.size.set(.32, .49 * (1 - f), .32), c);
+        for (let j = 0; j < 3; j++) {
+          const rise = (f * 1.8 + j / 3) % 1;
+          const ang = (j * TAU) / 3 + rise * 2.6;
           const mote = this.scratchC.set(a.x + Math.cos(ang) * 0.32 * (1 - 0.3 * rise), a.y + 0.1 + rise * 0.9, a.z + Math.sin(ang) * 0.32 * (1 - 0.3 * rise));
           this.put(j % 2 ? 'crystal' : 'spark', mote, this.size.set(0.044, 0.11, 0.044), j % 2 ? light : 0xffffff);
         }
         break;
       }
       case 'P29': {
-        const empB = flatLen > 0.04 ? this.scratchA.copy(b) : this.scratchA.copy(a).addScaledVector(dir, 0.56);
-        const empYaw = Math.atan2(-(empB.z - a.z), empB.x - a.x);
-        this.put('spark', this.scratchB.set(a.x, a.y + 0.36, a.z), this.size.setScalar(0.11 * (1 - 0.4 * f)), 0xfff7d6);
-        this.circle(this.scratchB.set(a.x, a.y + 0.12 + 0.24 * f, a.z), 0.3 * (1 - 0.2 * f), light);
-        for (let i = 0; i < 4; i++) {
-          const ang = (i * TAU) / 4 + f * 2.2;
-          const sp = this.scratchC.set(a.x + Math.cos(ang) * 0.26, a.y + 0.26 + 0.08 * Math.sin(ang), a.z + Math.sin(ang) * 0.26);
-          this.put('spark', sp, this.size.set(0.045, 0.095, 0.045), light);
+        // An on-hit enhancement is not a cleave. Keep its cue on the wielder.
+        for (let i = 0; i < 3; i++) {
+          const ang = (i * TAU) / 3 + f;
+          const sp = this.scratchC.set(a.x + Math.cos(ang) * .19, a.y + .16 + f * .21, a.z + Math.sin(ang) * .19);
+          this.put('spark', sp, this.size.set(.026, .058, .026), light);
         }
-        const cleaveCenter = this.scratchB.copy(a).addScaledVector(dir, 0.26).addScaledVector(this.up, 0.24);
-        this.circle(cleaveCenter, 0.48 + 0.08 * f, c, 'slamArc', empYaw - 1.275);
-        this.circle(this.scratchC.copy(cleaveCenter).addScaledVector(this.up, 0.02), 0.43 + 0.08 * f, light, 'arc', empYaw - 0.85);
-        this.circle(this.scratchC.copy(cleaveCenter).addScaledVector(this.up, 0.035), 0.37 + 0.06 * f, 0xffffff, 'arc', empYaw - 0.85);
-        const apex = this.scratchC.copy(a).addScaledVector(dir, 0.64).addScaledVector(this.up, 0.24);
-        this.line(this.scratchB.copy(a).addScaledVector(this.up, 0.26), apex, 0.026 * (1 - 0.4 * f), light);
-        this.put('crystal', apex, this.size.set(0.06, 0.14, 0.06), 0xffffff, this.rotation.setFromUnitVectors(this.up, dir));
         break;
       }
       case 'P30': {
@@ -1616,7 +1532,7 @@ export class TacticalCommsFx {
   }
   private readonly brush: FxBrush = {
     line: (a, b, w, c) => this.line(a, b, w, c),
-    ring: (p, r, c, shape, yaw) => this.circle(p, r, c, shape, yaw),
+    ring: (p, r, c, shape, yaw, sweep) => this.circle(p, r, c, shape, yaw, sweep),
     chip: (shape, p, x, y, z, c, yaw = 0) =>
       this.put(shape, p, this.size.set(x, y, z), c, this.rotation.setFromEuler(this.euler.set(-0.65, yaw, 0.25))),
   };
@@ -1630,9 +1546,22 @@ export class TacticalCommsFx {
   ) {
     const def = elementThemes[theme],
       color = blocked ? 0xc9fcff : def.accent;
-    this.circle(p, (0.07 + f * def.spread) * scale, color, 'shockwave');
+    const pressure = blocked ? 0 : this.pressureAt?.(p.x, p.z) ?? 0;
+    f *= 1 + pressure;
+    if (f >= 1) return;
+    const r = (.22 + .27 * f) * scale;
+    if (theme === 'frost_shard' && !blocked) {
+      this.decal('ice', this.scratchC.set(p.x, p.y - .14, p.z), r * 1.42, direction ?? 0, 1 - f ** 2);
+    } else if ((theme === 'flame_burst' || theme === 'spirit_flame') && !blocked) {
+      this.decal('flame', p, r, .15 * Math.sin(f * TAU), 1 - f, theme === 'spirit_flame' ? 0xffbfed : 0xffffff);
+    } else if ((theme === 'stone_quake' || theme === 'gunpowder_shot') && !blocked) {
+      this.decal('smoke', p, r, direction ?? 0, 1 - f);
+    } else if (pressure < .55 || blocked) {
+      this.circle(p, (0.07 + f * def.spread) * scale, color, 'shockwave');
+    }
     if (direction !== undefined && !blocked) {
-      this.circle(p, (0.14 + 0.34 * f) * scale, color, 'arc', direction - 0.85);
+      if (theme === 'wind_steel' || theme === 'shadow_blade' || theme === 'heavy_blood')
+        this.decal('blade', p, r, direction + (f - .5) * .8, 1 - f, color);
       for (const offset of [-0.42, 0, 0.42]) {
         const ang = direction + offset;
         const s0 = this.scratchA.set(p.x + Math.cos(ang) * 0.05, p.y + 0.04, p.z - Math.sin(ang) * 0.05);
@@ -1644,7 +1573,7 @@ export class TacticalCommsFx {
         this.line(s0, s1, 0.02 * (1 - 0.65 * f) * scale, offset === 0 ? 0xffffff : color, 'aaBeam');
       }
     }
-    const count = blocked ? 11 : def.count;
+    const count = blocked ? 11 : Math.max(2, Math.round(def.count * (.78 - .58 * pressure)));
     for (let j = 0; j < count; j++) {
       const angle = direction !== undefined && !blocked
         ? -direction + ((j / Math.max(1, count - 1)) - 0.5) * 2.15
@@ -1680,18 +1609,8 @@ export class TacticalCommsFx {
   private castMarks(index: ReplayIndex, cast: Cast, skill: ActiveSkill) {
     const cached = this.marks.get(cast);
     if (cached?.skill === skill) return cached.marks;
-    const marks: ScorchMark[] = [];
-    const i = cast.targetId ? index.ids.get(cast.targetId) : undefined;
-    const aim = cast.targetPos ?? (i !== undefined ? readReplaySnapshot(index.replay.frames.chunks, cast.tick).get(i) : undefined) ?? cast.position;
-    const dx = aim.x - cast.position.x, dy = aim.y - cast.position.y, distance = Math.hypot(dx, dy);
-    let windup = 0;
-    for (const p of skill.primitives) {
-      windup += p.castDelayTicks;
-      if (p.id !== 'P04') continue;
-      const fraction = distance ? Math.min(1, p.range / distance) : 0;
-      const position = { x: cast.position.x + dx * fraction, y: cast.position.y + dy * fraction };
-      marks.push({ position, tick: cast.tick + windup + p.detonationTicks, life: 40, radius: p.radius / RIFT_MAP_SPEC.unitsPerMeter });
-    }
+    const marks: ScorchMark[] = blastAreas(index, cast, skill).map(({ position, tick, radius }) =>
+      ({ position, tick, life: 40, radius: radius / RIFT_MAP_SPEC.unitsPerMeter }));
     if (cast.slot === 'R' && !marks.length) {
       // CombatCues attributes hero contact to casts in the preceding nine ticks.
       // Resolve the complete window once, so seeking straight into the aftermath gives the same craters.
@@ -1703,6 +1622,7 @@ export class TacticalCommsFx {
       }
       if (!marks.length) {
         const p = skill.primitives[0]!, self = skill.targeting === 'self';
+        const aim = castAnchor(index, cast), distance = Math.hypot(aim.x - cast.position.x, aim.y - cast.position.y);
         const flight = p.projectileSpeed ? Math.ceil(Math.min(distance, p.range) / p.projectileSpeed) : 0;
         marks.push({ position: self ? cast.position : aim, tick: cast.tick + p.castDelayTicks + flight,
           life: 46, radius: .49 });
@@ -1880,10 +1800,13 @@ export class TacticalCommsFx {
   ) {
     for (const mesh of this.batches) mesh.count = 0;
     const heat = clamp(view?.combatHeat ?? 0, 0, 1);
+    this.pressureAt = finale ? undefined : view?.pressureAt;
+    this.castFade = this.castScale = 1;
     const ducking = vfxHeatDucking(heat);
     (this.mesh.minionBolt!.material as T.MeshBasicMaterial).opacity =
       this.baseOpacity.minionBolt! * ducking.minionOpacityScale;
-    for (const aaId of ['aaArc', 'aaBeam', 'aaSpark'] as const) {
+    (this.mesh.aaBolt!.material as T.MeshBasicMaterial).opacity = .96 - .18 * ducking.duck;
+    for (const aaId of ['aaBeam', 'aaSpark'] as const) {
       (this.mesh[aaId]!.material as T.MeshBasicMaterial).opacity =
         this.baseOpacity[aaId]! * ducking.aaOpacityScale;
     }
@@ -1974,6 +1897,10 @@ export class TacticalCommsFx {
         } else this.materialBurst(p, procF, hero.vfxTheme ?? (kind === 'blood' ? 'heavy_blood' : 'arcane_beam'), false, 1.2);
       } else {
         const shot = bindings.missiles.get(e.missileId);
+        if (shot?.basic) {
+          if (age < 2) this.attackSpark(vec(e.position, .19, this.point), age / 2);
+          continue;
+        }
         this.faction = shot && sideOf(shot.seat);
         const theme = shot?.skill?.vfxTheme ?? (shot && champions[shot.seat].vfxTheme);
         const slot = shot?.cast && SKILL_SLOTS.find(slot => slot === shot.cast!.slot);
@@ -2028,6 +1955,7 @@ export class TacticalCommsFx {
       }
     }
     for (const hit of hits) {
+      if (hit.cast?.slot === 'AA') continue;
       this.faction = hit.tower && hit.seat ? (sideOf(hit.seat) === 'blue' ? 'red' : 'blue') : undefined;
       const elapsed = t - hit.tick,
         target = states[hit.entity] ?? hit.position;
@@ -2268,10 +2196,14 @@ export class TacticalCommsFx {
           j % 3 === 0 ? '#FFFDF3' : j % 3 === 1 ? '#FFE596' : tint);
       }
     }
+    const fields = new Set<string>();
+    for (const i of index.entitiesInFrame(view?.frame ?? states)) {
+      const e = index.replay.entities[i]!;
+      if (e.kind === 'skillshot' && e.geometry.shape === 'circle') fields.add(e.owner + e.primitiveId);
+    }
     for (const e of index.window(index.actions, t - 120, t)) {
       if (e.kind !== 'cast') continue;
-      const age = t - e.tick,
-        f = clamp(age / 26, 0, 1);
+      const age = t - e.tick;
       const actor = states[index.heroes[e.seatId]];
       const targetIdx = e.targetId !== undefined ? index.ids.get(e.targetId) : undefined;
       const liveTarget = targetIdx !== undefined ? states[targetIdx] : undefined;
@@ -2291,52 +2223,21 @@ export class TacticalCommsFx {
         continue;
       }
       if (e.slot === 'AA') {
-        if (age >= 7) continue;
-        const isMelee = champions[e.seatId].baseStats.attackRange < RANGED_ATTACK_MIN_RANGE;
-        const empowerCast = index.window(index.casts[e.seatId], e.tick - 120, e.tick).reverse().find((c) => {
-          const s = skillSlot(c.slot);
-          if (!s) return false;
-          const p29 = hero.kit[s].primitives.find((pr) => pr.id === 'P29');
-          if (!p29 || e.tick - c.tick > p29.durationTicks) return false;
-          const priorAutos = index.window(index.casts[e.seatId], c.tick, e.tick - 0.001).filter((a) => a.slot === 'AA').length;
-          return priorAutos < p29.attacks;
-        });
-        let empPal: Palette | undefined;
-        if (empowerCast) {
-          const empSlot = skillSlot(empowerCast.slot)!;
-          const empTheme = hero.kit[empSlot].vfxTheme ?? hero.vfxTheme;
-          empPal = empTheme ? { ...palette, core: elementThemes[empTheme].core, accent: elementThemes[empTheme].accent } : palette;
+        // Recorded missiles supply their own position, stop point and contact.
+        if (age >= 7 || bindings.launches.has(e)) continue;
+        const melee = !rangedAttack(index, e.seatId, hero, e.tick);
+        const to = liveTarget ?? e.targetPos;
+        if (!to) continue;
+        const a = vec(e.position, 0, this.start), b = vec(to, 0, this.end);
+        if (melee) {
+          if (age >= 2 && age < 5) this.attackSpark(a.lerp(b, .72).addScaledVector(this.up, .21), (age - 2) / 3);
+        } else {
+          // Exhibition and legacy replays may only contain the attack order.
+          const blocked = index.window(index.impacts, e.tick, Math.min(t, e.tick + 7)).some(imp =>
+            imp.kind === 'missile_blocked' && !index.ids.has(imp.missileId) &&
+            Math.hypot(imp.position.x - e.position.x, imp.position.y - e.position.y) <= hero.baseStats.attackRange + 240);
+          if (!blocked && age < 6) this.attackBolt(a.lerp(b, age / 6), e.seatId);
         }
-        let blockedVec: T.Vector3 | undefined;
-        if (!isMelee) {
-          const blockedHit = index
-            .window(index.impacts, e.tick, e.tick + 8)
-            .find((imp): imp is Extract<(typeof index.impacts)[number], { kind: 'missile_blocked' }> => {
-              if (imp.kind !== 'missile_blocked') return false;
-              const ent = index.replay.entities[index.ids.get(imp.missileId) ?? -1];
-              if (ent) {
-                return ent.kind === 'skillshot' && ent.owner === e.seatId && !bindings.missiles.get(imp.missileId)?.cast;
-              }
-              const recentSkill = index
-                .window(index.casts[e.seatId], e.tick - 4, imp.tick)
-                .some((c) => !!skillSlot(c.slot));
-              return (
-                !recentSkill &&
-                Math.hypot(imp.position.x - e.position.x, imp.position.y - e.position.y) <=
-                  champions[e.seatId].baseStats.attackRange + 240
-              );
-            });
-          if (blockedHit) blockedVec = vec(blockedHit.position, 0, this.blockedEndpoint);
-        }
-        this.basicAttack(
-          vec(actor ?? e.position, 0, this.start),
-          vec(liveTarget ?? e.targetPos ?? e.position, 0, this.end),
-          age,
-          this.faction === 'blue',
-          isMelee,
-          empPal,
-          blockedVec,
-        );
         continue;
       }
       const slot = SKILL_SLOTS.find((s) => s === e.slot);
@@ -2447,7 +2348,9 @@ export class TacticalCommsFx {
         const foeIdx = this.nearest(view?.frame ?? states, actor, this.units[this.faction === 'blue' ? 'red' : 'blue'], 480, index.replay.entities);
         if (foeIdx >= 0) targetVec = states[foeIdx];
       }
-      if (theme && age < 8 && !hasMissile) {
+      // A cast with a dedicated telegraph already has a source. Keep the impact at the actual contact.
+      if (theme && age < 8 && !hasMissile && !skill.primitives.some(p =>
+        p.id === 'P04' || p.id === 'P17' || p.id === 'P19' || p.id === 'P28' || p.id === 'P29')) {
         this.materialBurst(vec(isRecastDetonate && targetVec ? targetVec : e.position, .20), age / 8, theme);
       }
       if (isRecastDetonate && p23?.followup.kind === 'detonate') {
@@ -2471,10 +2374,8 @@ export class TacticalCommsFx {
       const headingYaw = ((actor?.headingDeg ?? 90) * Math.PI) / 180;
       if (slot === 'R') {
         this.castScale = ducking.ultCastScale;
-        if (age <= 26) {
-          this.circle(a, .52, '#FFC962', 'arc', f * TAU);
-          this.circle(a, .52, '#FFF0AE', 'arc', f * TAU + Math.PI);
-          if (age < 10) this.circle(a, .22 + age * .087, '#FFD77E');
+        if (age < 12 && !skill.primitives.some(p => p.id === 'P28')) {
+          this.decal('sigil', a, .44 + .08 * Math.sin(age * Math.PI / 12), age * .04, 1 - (age / 12) ** 2, 0xffdf98);
         }
       } else if (!hasControlPrimitive(skill, stage)) {
         this.castScale = ducking.minorCastScale;
@@ -2484,19 +2385,25 @@ export class TacticalCommsFx {
       for (const p of skill.primitives) {
         if (hasMissile && ['P01', 'P02', 'P03', 'P11'].includes(p.id)) continue;
         if (multiWithRecast && (stage > 0 ? p.id !== 'P23' : p.id === 'P23')) continue;
+        if ((p.id === 'P18' || p.id === 'P19') && fields.has(e.seatId + p.id)) continue;
         if (p.id === 'P04') {
           if (earlyDetonateTick !== undefined && t >= earlyDetonateTick) continue;
           const mark = marks![blastIndex++]!;
           const burstAge = t - mark.tick;
           const progress = burstAge < 0 ? .72 * (1 + burstAge / p.detonationTicks) : .72 + .28 * clamp(burstAge / 8, 0, 1);
+          if (burstAge < 0 && fields.has(e.seatId + p.id)) continue;
           if (progress >= 0 && burstAge < 8) this.cast(p.id, a, vec(mark.position), progress, palette, false, mark.radius, stage, headingYaw, p);
         } else if (age <= 26) {
-          const fromPos = p.id === 'P28' && actor ? vec(actor) : a;
-          const toPos = p.id === 'P21'
+          const transient = p.id === 'P05' || p.id === 'P06' || p.id === 'P24' || p.id === 'P25' || p.id === 'P29';
+          const life = transient ? Math.min(26, p.castDelayTicks + (slot === 'R' ? 10 : 7)) : 26;
+          if (age >= life) continue;
+          const fromPos = (p.id === 'P28' || p.id === 'P29') && actor ? vec(actor) : a;
+          const toPos = p.id === 'P19' && p.followCaster && actor ? vec(actor) : p.id === 'P21'
             ? p.center === 'self' ? fromPos : p.center === 'companion' ? vec(castAnchor(index, e, true)) : b
             : b;
           const primRadius =
-            p.id === 'P17' || p.id === 'P19' || p.id === 'P20' || p.id === 'P21'
+            p.id === 'P06' ? p.range / 1000 :
+            p.id === 'P05' || p.id === 'P17' || p.id === 'P19' || p.id === 'P20' || p.id === 'P21' || p.id === 'P25'
               ? p.radius / 1000
               : p.id === 'P08'
                 ? p.vaultDistance / 1000
@@ -2505,7 +2412,9 @@ export class TacticalCommsFx {
                   : p.id === 'P27' && p.range > 0
                     ? Math.min(0.9, p.range / 1000)
                     : undefined;
-          this.cast(p.id, fromPos, toPos, f, palette, p.id === 'P17' && p.mode === 'shield', primRadius, stage, headingYaw, p);
+          this.castFade = 1 - T.MathUtils.smoothstep(age / life, .56, 1);
+          this.cast(p.id, fromPos, toPos, age / life, palette, p.id === 'P17' && p.mode === 'shield', primRadius, stage, headingYaw, p);
+          this.castFade = 1;
         }
       }
       this.castScale = 1;
@@ -2528,7 +2437,10 @@ export class TacticalCommsFx {
       const cue = fieldCue(e.primitiveId);
       if (cue && g.shape === 'circle') {
         if (cue === 'empower') this.empower(vec(states[index.heroes[e.owner]] ?? s), t, g.radius / 1000, palette);
-        else this.controlField(vec(g.center), t, g.radius / 1000, palette);
+        else {
+          const moving = SKILL_SLOTS.some(k => champions[e.owner].kit[k].primitives.some(p => p.id === 'P19' && p.followCaster));
+          this.controlField(vec(moving ? s : g.center), g.radius / 1000, palette);
+        }
       } else if (g.shape === 'wall') {
         const a = vec(g.from),
           b = vec(g.to),
@@ -2554,6 +2466,10 @@ export class TacticalCommsFx {
       } else if (g.shape === 'line') {
         const head = vec(s);
         if (terminal) head.lerp(vec(contact.position), 1 - (contact.tick - t));
+        if (shot?.basic) {
+          this.attackBolt(head, e.owner);
+          continue;
+        }
         const cast = shot?.cast, slot = cast && skillSlot(cast.slot);
         if (cast && slot && shot.skill) {
           const hero = champions[e.owner], stage = stageOfCast(index, cast, shot.skill);
@@ -2573,33 +2489,20 @@ export class TacticalCommsFx {
         const p = this.end.copy(head);
         p.y += .28;
         const heading = this.castDelta.set(g.direction.x, 0, -g.direction.y).normalize();
-        const ribbonWidth = clamp((g.width / 1000) * 1.35, 0.105, 0.14);
-        this.ribbon(this.start.copy(p).addScaledVector(heading, -0.58), p, 0, 1, 0, ribbonWidth, palette);
-        const groundOrigin = vec(g.origin, 0.02, this.scratchA);
-        const groundHead = vec(s, 0.02, this.scratchB);
-        if (groundOrigin.distanceToSquared(groundHead) > 0.0004) {
-          this.line(groundOrigin, groundHead, 0.016, palette.edge, 'aaBeam');
-        }
-        this.circle(groundHead, 0.11, palette.edge, 'factionRing');
-        const headSize = theme
-          ? clamp(elementThemes[theme].headScale, 0.13, 0.17)
-          : clamp((g.width / 1000) * 1.65, 0.135, 0.17);
-        const yaw = Math.atan2(-heading.z, heading.x);
-        this.put('crystal', p, this.size.set(headSize * 0.56, headSize, headSize * 0.56), palette.accent,
+        const width = clamp(g.width / 1000, .032, .115);
+        const origin = world(g.origin, this.scratchA);
+        const length = Math.min(.36, Math.hypot(head.x - origin.x, head.z - origin.z));
+        this.ribbon(this.start.copy(p).addScaledVector(heading, -length), p, 0, 1, 0, width, palette);
+        const size = clamp(width * .92, .04, .105);
+        this.put('crystal', p, this.size.set(size * .55, size, size * .55), palette.accent,
           this.rotation.setFromUnitVectors(this.up, heading));
-        this.circle(p, headSize * 0.92, tint, 'arc', yaw - 0.85);
-        const particleShape = theme ? elementThemes[theme].particle : 'spark';
-        if (particleShape !== 'arc') {
-          this.put(particleShape, this.scratchC.copy(p).addScaledVector(heading, -0.06), this.size.setScalar(headSize * 0.52), 0xffffff);
-        }
       } else if (g.shape === 'circle' || g.shape === 'ring') {
         const p = vec(g.center);
         this.circle(p, g.radius / 1000, tint);
         if (g.shape === 'ring') this.circle(p, g.innerRadius / 1000, tint);
       } else {
         const p = vec(g.origin), angle = Math.atan2(g.direction.y, g.direction.x);
-        this.circle(p, g.radius / 1000, tint, 'cone', angle);
-        this.circle(p, g.radius / 1000, palette.edge, 'arc', angle - .85);
+        this.circle(p, g.radius / 1000, tint, 'cone', angle, T.MathUtils.degToRad(g.angleDeg));
       }
     }
     const recent = index.window(index.tactics, t - 80, t);
@@ -2664,6 +2567,9 @@ export class TacticalCommsFx {
   private flush() {
     for (const m of this.batches) {
       if (!m.count) continue;
+      const fade = m.geometry.getAttribute('fxFade');
+      if (fade) fade.needsUpdate = true;
+      if (m.name === 'cone') m.geometry.getAttribute('sweep').needsUpdate = true;
       m.instanceMatrix.clearUpdateRanges();
       m.instanceMatrix.addUpdateRange(0, m.count * 16);
       m.instanceMatrix.needsUpdate = true;

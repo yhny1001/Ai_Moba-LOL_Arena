@@ -6,7 +6,7 @@ import type { ActiveSkill } from './skillPresentation.js';
 /** All primitives are submitted to the existing instance pools; no signature owns GPU objects. */
 export interface FxBrush {
   line(a: Vector3, b: Vector3, width: number, color: number): void;
-  ring(center: Vector3, radius: number, color: number, shape?: string, yaw?: number): void;
+  ring(center: Vector3, radius: number, color: number, shape?: string, yaw?: number, sweep?: number): void;
   chip(shape: string, center: Vector3, x: number, y: number, z: number, color: number, yaw?: number): void;
 }
 export interface Stroke {

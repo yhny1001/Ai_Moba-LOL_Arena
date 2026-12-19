@@ -42,9 +42,7 @@ function sweetSpot(s: Stroke) {
     .addScaledVector(d, shape?.shape === 'circle' ? (shape.forwardOffset ?? 0) / 1000 : stage === 2 ? 0.2 : 0.6);
   const c = 0xff3047;
   if (shape?.shape === 'circle' || (!shape && stage === 2)) {
-    const slamR = Math.max(r, 0.32) * 1.45;
-    b.ring(center, slamR, 0x8f162a, 'disc');
-    b.ring(center, slamR * (0.65 + 0.45 * f), 0xff6b57, 'shockwave');
+    b.ring(center, r * (0.65 + 0.35 * f), 0xff6b57, 'shockwave');
     b.ring(center, r, c, 'disc');
     b.ring(center, r, 0xffb199);
     for (let i = 0; i < 6; i++) {
@@ -54,13 +52,12 @@ function sweetSpot(s: Stroke) {
   } else if (stage === 1 || shape?.shape === 'cone') {
     const a = Math.atan2(d.z, d.x),
       half = ((shape?.shape === 'cone' ? shape.angleDeg : 98) * Math.PI) / 360;
-    const reach = (shape?.shape === 'cone' ? shape.range / 1000 : shape && 'radius' in shape ? shape.radius / 1000 : 0.78) * 1.25;
-    b.ring(from, reach * 0.84, 0x9b1b32, 'cone', -a);
+    const reach = shape?.shape === 'cone' ? shape.range / 1000 : shape && 'radius' in shape ? shape.radius / 1000 : 0.78;
+    b.ring(from, reach, 0x9b1b32, 'cone', -a, 2 * half);
     for (let i = 0; i < 12; i++) {
       const a0 = a - half + (2 * half * i) / 12,
         a1 = a - half + (2 * half * (i + 1)) / 12;
-      b.line(polar(from, a0, reach, 0.08), polar(from, a1, reach, 0.08), 0.056, c);
-      b.line(polar(from, a0, reach * 0.74, 0.05), polar(from, a1, reach * 0.74, 0.05), 0.026, 0xff9a84);
+      b.line(polar(from, a0, reach, 0.08), polar(from, a1, reach, 0.08), 0.014, c);
     }
     for (const end of [-half, half]) b.line(point(from, 0, 0.08, 0), polar(from, a + end, reach, 0.08), 0.022, 0xffb39e);
   } else {

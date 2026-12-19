@@ -179,7 +179,7 @@ describe('spell silhouettes and choreography', () => {
     expect(signatures.size).toBe(7);
     fx.dispose();
   });
-  it('keeps AA strokes thin, enlarges an ultimate primitive and spins stars only while stunned', () => {
+  it('marks ultimates with a sigil instead of extra arcs, and spins stars only while stunned', () => {
     const fx = new TacticalCommsFx(), matrix = new Matrix4();
     const champ = CATALOG[0]!;
     const seats = bySeat(() => ({ ...champ, kit: { ...champ.kit, R: { ...champ.kit.R, primitives: champ.kit.Q.primitives } } }));
@@ -195,9 +195,10 @@ describe('spell silhouettes and choreography', () => {
       fx.update(scene('Q'),2,states,seats,[],[]);
       const ordinaryArcs = mesh('arc').count;
       fx.update(scene('R'),2,states,seats,[],[]);
-      expect(mesh('arc').count).toBeGreaterThanOrEqual(ordinaryArcs + 2);
-      mesh('arc').getMatrixAt(0,matrix);
-      expect(matrix.elements[0]! ** 2 + matrix.elements[1]! ** 2 + matrix.elements[2]! ** 2).toBeCloseTo((.52 * 1.5) ** 2);
+      expect(mesh('arc').count).toBe(ordinaryArcs);
+      expect(mesh('sigil').count).toBe(1);
+      mesh('sigil').getMatrixAt(0, matrix);
+      expect(Math.hypot(matrix.elements[0], matrix.elements[1], matrix.elements[2])).toBeCloseTo(.48);
       const idle = new ReplayIndex({...replay,entities:heroes,events:[]});
       fx.update(idle,3,[state({pose:'stunned'}),states[1]],seats,[],[]);
       expect(mesh('star').count).toBe(3);

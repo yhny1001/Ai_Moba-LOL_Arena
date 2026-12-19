@@ -417,6 +417,7 @@ export class RiftIslandBuilder {
   private readonly brushFades = new BrushFades();
   private readonly groundTextures: T.Texture[] = [];
   readonly texturesReady: Promise<boolean> = Promise.resolve(true);
+  readonly combatMix = { value: 0 };
   private disposed = false;
   constructor() {
     const rand = rng(),
@@ -497,6 +498,7 @@ export class RiftIslandBuilder {
     turf.material.onBeforeCompile = (shader) => {
       shader.uniforms.climate = this.climateMix;
       shader.uniforms.techClimate = this.techMix;
+      shader.uniforms.combatMix = this.combatMix;
       shader.vertexShader =
         'attribute float meadowMask, turfLight; varying float meadowWeight, landLight; varying vec2 land;\n' +
         shader.vertexShader.replace(
@@ -504,7 +506,7 @@ export class RiftIslandBuilder {
           '#include <begin_vertex>\nmeadowWeight=meadowMask; landLight=turfLight; land=position.xz;',
         );
       shader.fragmentShader =
-        'uniform vec2 techClimate; uniform vec4 climate; varying float meadowWeight, landLight; varying vec2 land;\n' +
+        'uniform float combatMix; uniform vec2 techClimate; uniform vec4 climate; varying float meadowWeight, landLight; varying vec2 land;\n' +
         shader.fragmentShader.replace(
           '#include <color_fragment>',
           `#include <color_fragment>
@@ -523,7 +525,9 @@ export class RiftIslandBuilder {
           diffuseColor.rgb+=vec3(.05,.38,.64)*techClimate.x*meadowWeight*smoothstep(.08,.15,vein)*(1.-smoothstep(.15,.22,vein));
           diffuseColor.rgb=mix(diffuseColor.rgb,paintLight*mix(vec3(.055,.075,.072),vec3(.095,.145,.075),patches),techClimate.y*meadowWeight*(.52+.26*patches));
           diffuseColor.rgb+=vec3(.14,.36,.10)*techClimate.y*meadowWeight*smoothstep(.08,.15,vein)*(1.-smoothstep(.15,.22,vein));
-          diffuseColor.rgb*=landLight;`,
+          diffuseColor.rgb*=landLight;
+          float luma=dot(diffuseColor.rgb,vec3(.2126,.7152,.0722));
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(luma),.21*combatMix)*(1.-.13*combatMix);`,
         );
     };
     turf.name = 'island-turf';

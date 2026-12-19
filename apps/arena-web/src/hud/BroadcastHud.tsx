@@ -3,16 +3,18 @@ import { LANES, SEAT_FUEL_STEPS, SEAT_IDS, sideOf, TICK_RATE_HZ } from '@arena/p
 import type { FamilyId, HighlightMarker, Lane, SeatId, Side } from '@arena/protocol';
 import type { ChampionProfile } from '../data/champion-profile.js';
 import type { ReplayIndex } from '../services/replayIndex.js';
-import { latest } from '../services/replayIndex.js';
+import { latest, summonerSpell } from '../services/replayIndex.js';
+import { blastAreas, hasControlPrimitive, missileBindings, skillSlot, stageOfCast, type Cast, type Lineup } from '../stage/skillPresentation.js';
 import { bySeat, clamp, clock, familyName, laneNames } from '../data/catalog.js';
 import { sidesForReplay, teamsForMapSides } from '../data/teams.js';
 import { objectiveSchedules, upper } from '../data/demo-replay.js';
 import type { Stats } from '../data/demo-replay.js';
 import type { SeatSnapshot } from '../data/scrim-campaign.js';
 import { CodeReader } from './CodeReader.js';
-import { Icon, markGlyph, marks, Portrait, WeaponCrest } from './art.js';
+import { abilityArt, Icon, markGlyph, marks, Portrait, WeaponCrest } from './art.js';
 import { COMBAT_NUMBER_SLOTS, objectiveNames, recentTradeCast, worldObjectiveKind, type SkillCastCallout, type StageFrame } from '../stage/stagePresentation.js';
 import type { CameraMode } from '../stage/timeline.js';
+import type { RenderQuality } from '../stage/battlefield.js';
 import { ResourceStrip, type HudSeat } from './BottomScoreboard.js';
 import { goldPlot, goldSeekTick, highlightDirectory, highlightFilters, tacticalStats, type HighlightFilter } from './tacticalStats.js';
 import { ScreenLabelSolver, worldLabelAnchors } from '../stage/worldLabels.js';
@@ -62,7 +64,8 @@ const statusBadgeLabels = {
 
 function paintCastPill(pill: HTMLElement, cast: SkillCastCallout | undefined) {
   const slot = cast?.slot ?? '';
-  const label = !cast ? '' : slot === 'SUMMONER' || slot === 'ITEM' ? cast.skillName : `${slot} · ${cast.skillName}`;
+  const label = !cast ? '' : slot === 'SUMMONER' || slot === 'ITEM' ? cast.skillName :
+    `${slot} · ${cast.skillName}${cast.repeats ? ' ×' + cast.repeats : ''}`;
   if (pill.textContent !== label) pill.textContent = label;
   if (pill.dataset.slot !== slot) pill.dataset.slot = slot;
 }
@@ -96,9 +99,8 @@ export function WorldOverlay({ ref, index, seats, tick }: {
     for (const id of SEAT_IDS) {
       const seat = seats[id];
       const pill = nodes.current.get(id)?.querySelector<HTMLElement>('.skill-cast-pill');
-      const hasUlt = seat.lastUltimate !== undefined && tick - seat.lastUltimate < 36;
       const alive = seat.state?.pose !== 'dead' && (seat.state?.hp ?? 1) > 0;
-      if (pill) paintCastPill(pill, !hasUlt && alive ? recentTradeCast(index, id, seat.champ, tick) : undefined);
+      if (pill) paintCastPill(pill, alive ? recentTradeCast(index, id, seat.champ, tick) : undefined);
     }
   }, [index, seats, tick]);
   useImperativeHandle(ref, () => ({
@@ -158,10 +160,7 @@ export function WorldOverlay({ ref, index, seats, tick }: {
         if (level.textContent !== String(v.level)) level.textContent = String(v.level);
         const pill = el.querySelector<HTMLElement>('.skill-cast-pill');
         if (pill) {
-          const hasUlt = frame.ultCallouts.some(c => c.seat === id);
-          const trade = !hasUlt
-            ? (frame.skillCallouts ? frame.skillCallouts[id] : recentTradeCast(index, id, seatsRef.current[id].champ, t))
-            : undefined;
+          const trade = frame.skillCallouts ? frame.skillCallouts[id] : recentTradeCast(index, id, seatsRef.current[id].champ, t);
           paintCastPill(pill, trade);
         }
       }
@@ -195,7 +194,10 @@ export function WorldOverlay({ ref, index, seats, tick }: {
         if (!el) continue;
         next.add(el);
         el.classList.toggle('compact', p.compact);
-        if (p.hero && p.compact) compactCount++;
+        if (p.hero) {
+          if (p.compact) compactCount++;
+          el.style.width = p.width + 'px';
+        }
         el.style.transform = 'translate3d(' + p.x.toFixed(2) + 'px,' + p.y.toFixed(2) + 'px,0) translate(-50%,-100%)';
         el.style.visibility = 'visible';
         if (p.hero) {
@@ -264,13 +266,13 @@ export function WorldOverlay({ ref, index, seats, tick }: {
       ))}
     </svg>
     {SEAT_IDS.map(id => {
-      const seat = seats[id], cast = seat.lastUltimate !== undefined && tick - seat.lastUltimate < 36;
+      const seat = seats[id], cast = seat.lastUltimate !== undefined && tick - seat.lastUltimate < 24;
       return <div className={'world-label ' + sideOf(id)} data-seat={id} data-ultimate={cast} key={id} ref={bind(id)}>
-        {cast && <em className="ultimate-callout">R · {seat.champ.kit.R.name}</em>}
         <span className="skill-cast-pill"/>
+        {cast && <em className="ultimate-callout">R · {seat.champ.kit.R.name}</em>}
         <div className="status-badges">
           {Object.entries(statusBadgeLabels).map(([kind, label]) =>
-            <span className="status-badge" data-status={kind} key={kind} hidden>{label}</span>)}
+            <span className="status-badge" data-status={kind} key={kind} title={label} aria-label={label} hidden>{label}</span>)}
         </div>
         <div className="head-marks"><span className="bleed-drops" aria-label="出血">{[1,2,3,4,5].map(n=><i key={n}/>)}</span>
           <span className="blood-axe" title="五层血怒"><Icon name="item_axe" size={13}/></span>
@@ -540,6 +542,8 @@ export function Timeline({
   mode,
   setMode,
   focusLane,
+  quality,
+  setQuality,
 }: {
   index: ReplayIndex;
   t: number;
@@ -560,6 +564,8 @@ export function Timeline({
   mode: CameraMode;
   setMode: (m: CameraMode) => void;
   focusLane: (lane: Lane) => void;
+  quality?: RenderQuality;
+  setQuality?: (quality: RenderQuality) => void;
 }) {
   const end = index.replay.header.durationTicks,
     [over, setOver] = useState<number>(), directoryOpen = panel === 'directory';
@@ -648,6 +654,13 @@ export function Timeline({
             <option value="auto">智能 OB</option><option value="follow">近景</option><option value="aerial">鸟瞰</option>
             {mode === 'free' && <option value="free">自由镜头</option>}
           </select>
+          {setQuality && <select aria-label="画质" title="实时画质 · 视频导出独立采样" defaultValue={quality}
+            onChange={e => setQuality(e.target.value as RenderQuality)}>
+            <option value="auto">自动画质</option>
+            <option value="smooth">流畅</option>
+            <option value="high">高清</option>
+            <option value="ultra">极致</option>
+          </select>}
           <div className="lane-cameras" role="group" aria-label="分路镜头">
             {LANES.map(lane => <button key={lane} type="button" aria-label={'切到' + laneNames[lane]}
               title={'切到' + laneNames[lane]} onClick={() => focusLane(lane)}>{laneNames[lane].charAt(0)}</button>)}
@@ -753,7 +766,7 @@ export type LiveCombatFeedEntry =
     }
   | {
       id: string;
-      kind: 'ult';
+      kind: 'ult' | 'skill';
       tick: number;
       age: number;
       fresh: boolean;
@@ -762,8 +775,49 @@ export type LiveCombatFeedEntry =
       casterFamily: FamilyId;
       casterName: string;
       casterChampion: string;
+      slot: string;
       skillName: string;
+      result?: string;
     };
+
+// A target in a cast event is only an aim point. Wait for recorded contacts.
+function skillReport(index: ReplayIndex, champions: Lineup, cast: Cast, t: number) {
+  const slot = skillSlot(cast.slot), hero = champions[cast.seatId];
+  if (!slot) {
+    const spell = summonerSpell(index, cast);
+    if (spell === 'flash' || spell === 'cleanse')
+      return { slot: cast.slot === 'SUMMONER_1' ? 'D' : 'F', skillName: spell === 'flash' ? '闪现' : '净化' };
+    if (cast.itemId === 'zhonya_hourglass') return { slot: '◆', skillName: '金身' };
+    return;
+  }
+  const skill = hero.kit[slot];
+  if (slot !== 'R' && !hasControlPrimitive(skill, stageOfCast(index, cast, skill))) return;
+  const targets = new Set<SeatId>();
+  for (const hit of missileBindings(index, champions).casts.get(cast) ?? []) {
+    if (hit.tick > t || hit.kind !== 'missile_hit') continue;
+    const entity = index.replay.entities[index.ids.get(hit.targetId) ?? -1];
+    if (entity?.kind === 'hero' && sideOf(entity.seatId) !== sideOf(cast.seatId)) targets.add(entity.seatId);
+  }
+  const airborne = new Set<SeatId>();
+  for (const { position: center, tick, radius, knockup } of blastAreas(index, cast, skill)) {
+    if (!knockup || tick > t) continue;
+    for (const seat of SEAT_IDS) {
+      if (sideOf(seat) === sideOf(cast.seatId)) continue;
+      const entity = index.replay.entities[index.heroes[seat]];
+      const lift = entity && latest(index.airborne.get(entity.id) ?? [], tick);
+      if (lift?.tick !== tick || lift.durationTicks !== knockup ||
+          Math.hypot(lift.position.x - center.x, lift.position.y - center.y) > radius) continue;
+      const status = latest(index.statuses[seat], tick);
+      if (status?.tick === tick && status.sourceSeat && status.sourceSeat !== cast.seatId) continue;
+      airborne.add(seat);
+    }
+  }
+  const affected = [...(airborne.size ? airborne : targets)];
+  const result = affected.length ? (airborne.size ? '击飞 ' : '命中 ') +
+    (affected.length === 1 ? champions[affected[0]!].name : affected.length + ' 人') : undefined;
+  if (slot !== 'R' && !result) return;
+  return { slot, skillName: skill.name, result };
+}
 
 export function computeLiveCombatFeed(
   index: ReplayIndex,
@@ -776,11 +830,13 @@ export function computeLiveCombatFeed(
   for (const e of index.window(index.actions, from, t)) {
     if (e.tick < from || e.tick > t) continue;
     const age = t - e.tick;
-    if (e.kind === 'cast' && e.slot === 'R') {
+    if (e.kind === 'cast' && e.slot !== 'AA') {
+      const report = skillReport(index, champions, e, t);
+      if (!report) continue;
       const casterFamily = roster[e.seatId].family;
       entries.push({
-        id: `ult/${e.tick}/${e.seatId}`,
-        kind: 'ult',
+        id: `${e.slot}/${e.tick}/${e.seatId}`,
+        kind: e.slot === 'R' ? 'ult' : 'skill',
         tick: e.tick,
         age,
         fresh: age < LIVE_COMBAT_BURST_TICKS,
@@ -789,7 +845,7 @@ export function computeLiveCombatFeed(
         casterFamily,
         casterName: familyName(casterFamily),
         casterChampion: champions[e.seatId].name,
-        skillName: champions[e.seatId].kit.R.name,
+        ...report,
       });
     } else if (e.kind === 'kill' && e.killer) {
       const killerFamily = roster[e.killer].family;
@@ -814,7 +870,7 @@ export function computeLiveCombatFeed(
       });
     }
   }
-  entries.sort((a, b) => a.tick - b.tick || (a.kind === b.kind ? 0 : a.kind === 'ult' ? -1 : 1));
+  entries.sort((a, b) => a.tick - b.tick || Number(a.kind === 'kill') - Number(b.kind === 'kill'));
   return entries.slice(-LIVE_COMBAT_MAX_ITEMS);
 }
 
@@ -835,23 +891,27 @@ export function LiveCombatFeed({
         const fade = entry.age > LIVE_COMBAT_FEED_TICKS - 18
           ? clamp((LIVE_COMBAT_FEED_TICKS + 1 - entry.age) / 19, 0.12, 1)
           : 1;
-        if (entry.kind === 'ult') {
+        if (entry.kind !== 'kill') {
+          const champ = champions[entry.caster];
+          const slot = skillSlot(entry.slot as Cast['slot']);
           return (
             <div
               key={entry.id}
-              className={'live-feed-item ult ' + entry.side + (entry.fresh ? ' is-fresh' : '')}
-              data-feed-kind="ult"
+              className={'live-feed-item ' + entry.kind + ' ' + entry.side + (entry.fresh ? ' is-fresh' : '')}
+              data-feed-kind={entry.kind}
               data-caster={entry.caster}
               style={{ opacity: fade }}
             >
               <span className={'feed-avatar ' + entry.side}>
-                <Portrait family={entry.casterFamily} expression="angry" />
+                {slot && champ.lolChampionKey ? <Icon name={abilityArt(champ.slug, slot)} size={15}/> :
+                  <Portrait family={entry.casterFamily} expression="angry" />}
               </span>
               <span className="feed-name" title={`${entry.casterName} · ${entry.casterChampion}`}>
-                {entry.casterName}
+                {entry.casterChampion}
               </span>
-              <b className="feed-ult-badge">R</b>
+              <b className="feed-ult-badge">{entry.slot}</b>
               <strong className="feed-ult-skill">{entry.skillName}</strong>
+              {entry.result && <span className="feed-result">{entry.result}</span>}
             </div>
           );
         }
@@ -868,7 +928,7 @@ export function LiveCombatFeed({
               <Portrait family={entry.killerFamily} expression="smug" />
             </span>
             <span className="feed-name" title={`${entry.killerName} · ${entry.killerChampion}`}>
-              {entry.killerName}
+              {entry.killerChampion}
             </span>
             <svg className="feed-kill-sword" viewBox="0 0 14 14" aria-label="击杀">
               <path d="M11.8 2.2 6.1 7.9 4.5 6.3 3.4 7.4l1.9 1.9-2.8 2.8 1.1 1.1 2.8-2.8 1.9 1.9 1.1-1.1-1.6-1.6 5.7-5.7V2.2h-1.7Z" />
@@ -877,7 +937,7 @@ export function LiveCombatFeed({
               <Portrait family={entry.victimFamily} expression="shock" />
             </span>
             <span className="feed-name victim" title={`${entry.victimName} · ${entry.victimChampion}`}>
-              {entry.victimName}
+              {entry.victimChampion}
             </span>
             {entry.assistCount > 0 && (
               <small className="feed-assists">+{entry.assistCount}</small>

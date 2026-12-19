@@ -1,7 +1,7 @@
 import type { ChampionProfile } from '../data/champion-profile.js';
 import * as T from 'three';
 import { HERO_STATUS_BITS as B, RIFT_MAP_SPEC as map, SEAT_IDS, TICK_RATE_HZ, type DragonElement, type ReplayFrameState, type SeatId, type SummonerSpell, type Vec2 } from '@arena/protocol';
-import { bySeat, clamp } from '../data/catalog.js';
+import { bySeat, championKey, clamp } from '../data/catalog.js';
 import { upper, type Entity } from '../data/demo-replay.js';
 import { isEpicMonster, latest, summonerSpell, type ReplayIndex } from '../services/replayIndex.js';
 import { CombatCues, type CombatNumber, type CombatTransition, type Impact } from './combatCues.js';
@@ -9,7 +9,7 @@ import { BroadcastFraming, type PresentationClock } from './broadcastFraming.js'
 import { epicAttackTarget } from './effects.js';
 import { BrushFades, brushAt, world } from './island.js';
 import { PoseTimeline, type CameraMode } from './timeline.js';
-import { layeredChampion } from './skillPresentation.js';
+import { hasControlPrimitive, layeredChampion, stageOfCast } from './skillPresentation.js';
 import { resourceBar, ScreenLabelSolver, WorldMarkTimeline, worldLabelAnchors, type WorldMarks } from './worldLabels.js';
 
 // The export worker also builds these callouts, without mounting the HUD.
@@ -21,7 +21,7 @@ const spellNames = {
 export type Projection = { x: number; y: number; visible: boolean };
 export interface UltCallout extends Projection { seat: SeatId; skillName: string; age: number }
 export type TradeCastSlot = 'Q' | 'W' | 'E' | 'SUMMONER' | 'ITEM';
-export interface SkillCastCallout { seat: SeatId; slot: TradeCastSlot; skillName: string; age: number }
+export interface SkillCastCallout { seat: SeatId; slot: TradeCastSlot; skillName: string; age: number; repeats?: number }
 export const TRADE_CAST_TICKS = 13;
 export function recentTradeCast(
   index: ReplayIndex,
@@ -31,21 +31,34 @@ export function recentTradeCast(
 ): SkillCastCallout | undefined {
   const casts = index.casts[seat];
   let picked: SkillCastCallout | undefined;
-  let ultimateVisible = false;
+  let priority = 0;
   for (let i = upper(casts, t, e => e.tick) - 1; i >= 0; i--) {
     const cast = casts[i]!, age = t - cast.tick;
-    if (age >= 36) break;
-    if (age < 20 && (cast.slot === 'SUMMONER_1' || cast.slot === 'SUMMONER_2' || cast.slot === 'ITEM_ACTIVE')) {
+    if (age >= 20) break;
+    // Give R its first 400 ms. A follow-up control cast can then take the same line.
+    if (cast.slot === 'R') return age < 8 ? undefined : picked;
+    if (cast.slot === 'SUMMONER_1' || cast.slot === 'SUMMONER_2' || cast.slot === 'ITEM_ACTIVE') {
       const spell = summonerSpell(index, cast);
       const skillName = spell ? spellNames[spell] : cast.itemId ? index.item(cast.itemId).name : undefined;
       if (skillName) return { seat, slot: cast.slot === 'ITEM_ACTIVE' ? 'ITEM' : 'SUMMONER', skillName, age };
     }
-    if (cast.slot === 'R') ultimateVisible = true;
-    if (!picked && age >= 0 && age < TRADE_CAST_TICKS && (cast.slot === 'Q' || cast.slot === 'W' || cast.slot === 'E')) {
-      picked = { seat, slot: cast.slot, skillName: champ.kit[cast.slot].name, age };
+    if (cast.slot === 'Q' || cast.slot === 'W' || cast.slot === 'E') {
+      if (picked?.slot === cast.slot) {
+        picked.repeats = (picked.repeats ?? 1) + 1;
+        continue;
+      }
+      if (age >= TRADE_CAST_TICKS) continue;
+      const skill = champ.kit[cast.slot];
+      const weight = skill.primitives.some(p => p.id === 'P04' && p.knockupTicks > 0) ? 3
+        : hasControlPrimitive(skill, stageOfCast(index, cast, skill)) ? 2 : 1;
+      if (weight <= priority) continue;
+      const name = championKey(champ) === 'gnar'
+        ? skill.name.split(/\s*\/\s*/)[index.activeForm(seat, 'mega_gnar', cast.tick) ? 1 : 0] : undefined;
+      picked = { seat, slot: cast.slot, skillName: name ?? skill.name, age };
+      priority = weight;
     }
   }
-  return ultimateVisible ? undefined : picked;
+  return picked;
 }
 export function ultimateReadouts(index: ReplayIndex, t: number, states: readonly (ReplayFrameState | undefined)[],
   champions: Record<SeatId, ChampionProfile>, project: (p: Vec2, height: number) => Projection) {
@@ -108,7 +121,7 @@ export interface StageFrame {
   vignette?: number;
   labels?: ReturnType<ScreenLabelSolver['layout']>;
   reportReady: boolean;
-  heads: Record<SeatId, Projection>;
+  heads: Record<SeatId, Projection & { nameWidth?: number }>;
   vitals: Record<SeatId, ReturnType<typeof heroVitals> & { stunned: boolean; cc?: ReturnType<typeof resolveCcBadge>; statusBadges?: readonly StatusBadge[]; level: number; resource?: ReturnType<typeof resourceBar>; marks?: WorldMarks }>;
   worldBars: WorldBar[];
   numbers: (CombatNumber & Projection & { progress: number })[];
@@ -130,7 +143,9 @@ const GOLD_NUMBER_RESERVE = 3;
 export const TEAMFIGHT_NUMBER_HEAT_THRESHOLD = 0.42;
 export function selectCombatNumbers(candidates: StageFrame['numbers'], combatHeat = 0) {
   const inTeamfight = combatHeat >= TEAMFIGHT_NUMBER_HEAT_THRESHOLD;
-  const visible = candidates.filter(n => n.visible && n.progress < 1 && (!inTeamfight || !n.lastHit));
+  const crowded = combatHeat >= .8;
+  const visible = candidates.filter(n => n.visible && n.progress < 1 && (!inTeamfight || !n.lastHit)
+    && (!crowded || n.major || n.kind === 'smite' || n.kind === 'gold'));
   const goldReserve = inTeamfight ? 0 : GOLD_NUMBER_RESERVE;
   const selected = goldReserve > 0
     ? visible.filter(n => n.kind === 'gold')
@@ -143,13 +158,13 @@ export function selectCombatNumbers(candidates: StageFrame['numbers'], combatHea
     b.amount - a.amount,
   );
   for (const n of visible) {
-    if (selected.length === COMBAT_NUMBER_SLOTS) break;
+    if (selected.length === (crowded ? 4 : COMBAT_NUMBER_SLOTS)) break;
     if (!selected.includes(n)) selected.push(n);
   }
   return selected;
 }
 
-export type HeroPose = { layered?: ReturnType<PoseTimeline['layered']>; lift: number; position: Vec2; state: ReplayFrameState; yaw: number; opacity: number; spirit: boolean; egg?: boolean; split?: boolean; frenzy?: boolean; stasis?: number; collapse: number; visible: boolean; dead: boolean };
+export type HeroPose = { layered?: ReturnType<PoseTimeline['layered']>; lift: number; position: Vec2; state: ReplayFrameState; yaw: number; opacity: number; spirit: boolean; egg?: boolean; split?: boolean; frenzy?: boolean; stasis?: number; collapse: number; visible: boolean; dead: boolean; crowd?: number };
 /** Temporal state shared by live drawing and the CPU export planner. No meshes or DOM nodes are needed to advance it. */
 export class StagePresentation {
   readonly cues: CombatCues;
@@ -245,7 +260,8 @@ export class StagePresentation {
       const poseTick = frozen ?? t;
       const action = dead ? undefined : this.poses.layered(id,hero,poseTick,frozen !== undefined ? 0 : dt,s,states,this.yaw[id],movement,hits);
       const pose: HeroPose = { state: s, position, visible, yaw: this.yaw[id], opacity: this.faded[id] * (spirit ? .52 : 1 - collapse * collapse), spirit: !!spirit,
-        egg: !!eggForm, split: !!splitForm, frenzy: !!frenzyForm, stasis, dead, collapse, layered: action, lift: action?.lift ?? 0 };
+        egg: !!eggForm, split: !!splitForm, frenzy: !!frenzyForm, stasis, dead, collapse, layered: action, lift: action?.lift ?? 0,
+        crowd: view.pressureAt(p.x, p.z) };
       if (poseHeight) pose.lift = poseHeight(id,pose,jumped);
       return pose;
     });
@@ -254,7 +270,7 @@ export class StagePresentation {
       const h = heroes[id];
       if (!h) return { x: 0, y: 0, visible: false };
       const p = screen(h.position, .33 + h.lift);
-      return { ...p, visible: !h.dead && h.visible && p.visible };
+      return { ...p, nameWidth: this.champions[id].name.length * 12, visible: !h.dead && h.visible && p.visible };
     });
     const lagTicks = T.MathUtils.lerp(11, 17, T.MathUtils.smoothstep(viewportCombatHeat, 0.28, 0.50));
     const vitals = bySeat(id => {
@@ -294,7 +310,7 @@ export class StagePresentation {
     const skillCallouts: Partial<Record<SeatId, SkillCastCallout>> = {};
     for (const id of SEAT_IDS) {
       const h = heroes[id];
-      if (!h || h.dead || ults.ultCallouts.some(c => c.seat === id)) continue;
+      if (!h || h.dead) continue;
       const call = recentTradeCast(this.index, id, this.champions[id], t);
       if (call) skillCallouts[id] = call;
     }

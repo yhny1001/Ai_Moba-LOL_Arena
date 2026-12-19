@@ -4,6 +4,8 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { TexturePass } from 'three/examples/jsm/postprocessing/TexturePass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import {
   createCompanionRig,
@@ -276,12 +278,16 @@ class HeroOcclusionSilhouette {
   }
 }
 
+export type RenderQuality = 'auto' | 'smooth' | 'high' | 'ultra';
+
 // Render only the pooled luminous instances into the bloom source.
 // Ground, sky and contrast rims never enter the bright-pass texture.
 class EffectBloom {
   private readonly source = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType });
   private readonly bloom: UnrealBloomPass;
   private readonly glowPass: TexturePass;
+  private readonly contours: ShaderPass;
+  private smaa?: SMAAPass;
   private readonly composer: EffectComposer;
   constructor(private renderer: T.WebGLRenderer, scene: T.Scene, private camera: T.PerspectiveCamera,
     private fx: TacticalCommsFx, private readonly sourceScale: number) {
@@ -293,14 +299,66 @@ class EffectBloom {
       this.composer.addPass(new RenderPass(scene, camera));
       this.glowPass = new TexturePass(this.bloom.renderTargetsHorizontal[0]!.texture, .34);
       this.glowPass.material.blending = T.AdditiveBlending;
+      this.glowPass.material.setValues({ stencilWrite: true, stencilWriteMask: 0, stencilRef: 1,
+        stencilFuncMask: 1, stencilFunc: T.NotEqualStencilFunc });
       this.composer.addPass(this.glowPass);
+      // The arena is opaque. Borrow alpha for one pass to resolve the existing hero
+      // stencil with MSAA, without drawing a second copy of every animated rig.
+      const mask = new TexturePass(undefined, 0);
+      mask.material.fragmentShader = 'void main() { gl_FragColor = vec4(0.); }';
+      mask.material.setValues({
+        stencilWrite: true, stencilWriteMask: 0, stencilRef: 1, stencilFuncMask: 1, stencilFunc: T.EqualStencilFunc,
+        blending: T.CustomBlending, blendSrc: T.ZeroFactor, blendDst: T.OneFactor,
+        blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.ZeroFactor,
+      });
+      this.composer.addPass(mask);
+      this.contours = new ShaderPass({
+        uniforms: { tDiffuse: { value: null }, pixel: { value: new T.Vector2() }, heat: { value: 0 } },
+        vertexShader: `varying vec2 vUv;
+          void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`,
+        fragmentShader: `uniform sampler2D tDiffuse;
+          uniform vec2 pixel;
+          uniform float heat;
+          varying vec2 vUv;
+          void main() {
+            vec4 center = texture2D(tDiffuse, vUv);
+            vec2 stepUV = pixel * (1. + .55 * heat);
+            vec4 a = texture2D(tDiffuse, vUv + vec2(stepUV.x, 0.));
+            vec4 b = texture2D(tDiffuse, vUv - vec2(stepUV.x, 0.));
+            vec4 c = texture2D(tDiffuse, vUv + vec2(0., stepUV.y));
+            vec4 d = texture2D(tDiffuse, vUv - vec2(0., stepUV.y));
+            float outside = clamp(center.a, 0., 1.);
+            float edge = outside * (1. - clamp(min(min(a.a, b.a), min(c.a, d.a)), 0., 1.));
+            vec3 mid = .25 * (a.rgb + b.rgb + c.rgb + d.rgb);
+            vec3 rgb = center.rgb + .12 * clamp(center.rgb - mid, -.08, .08) * (1. - outside);
+            gl_FragColor = vec4(mix(rgb, vec3(.009, .017, .037), edge * (.54 + .24 * heat)), 1.);
+          }`,
+      });
+      this.composer.addPass(this.contours);
       this.composer.addPass(new OutputPass());
     } catch (error) {
       this.dispose();
       throw error;
     }
   }
+  quality(mode: RenderQuality) {
+    const samples = Math.min(mode === 'smooth' ? 2 : 4, this.renderer.capabilities.maxSamples);
+    for (const target of [this.composer.renderTarget1, this.composer.renderTarget2]) {
+      if (target.samples === samples) continue;
+      target.dispose();
+      target.samples = samples;
+    }
+    if (mode === 'ultra' && !this.smaa) {
+      this.smaa = new SMAAPass();
+      this.composer.insertPass(this.smaa, this.composer.passes.length - 1);
+    } else if (mode !== 'ultra' && this.smaa) {
+      this.composer.removePass(this.smaa);
+      this.smaa.dispose();
+      this.smaa = undefined;
+    }
+  }
   resize(w: number, h: number) {
+    this.contours.uniforms.pixel!.value.set(1 / w, 1 / h);
     const pixelRatio = this.renderer.getPixelRatio();
     this.composer.setPixelRatio(pixelRatio);
     this.composer.setSize(w, h);
@@ -310,6 +368,9 @@ class EffectBloom {
     this.bloom.setSize(width, height);
   }
   render(dt: number, combatHeat = 0) {
+    this.contours.uniforms.heat!.value = T.MathUtils.smoothstep(combatHeat, .35, .85);
+    this.glowPass.enabled = this.fx.hasGlow;
+    if (!this.glowPass.enabled) return this.composer.render(dt);
     const glowOpacity = T.MathUtils.lerp(0.34, 0.13, T.MathUtils.smoothstep(combatHeat, 0.25, 0.78));
     this.glowPass.opacity = glowOpacity;
     if (this.glowPass.uniforms.opacity) this.glowPass.uniforms.opacity.value = glowOpacity;
@@ -368,7 +429,9 @@ export class Battlefield {
   readonly presentation: StagePresentation;
   private readonly framing: BroadcastFraming;
   get camera() { return this.framing.camera; }
-  get texturesReady() { return this.island.texturesReady; }
+  get texturesReady() {
+    return Promise.all([this.island.texturesReady, this.fx.texturesReady]).then(loaded => loaded.every(Boolean));
+  }
   private readonly reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
   private renderer: T.WebGLRenderer;
   private scene = new T.Scene();
@@ -377,6 +440,7 @@ export class Battlefield {
   private island: RiftIslandBuilder;
   private fx: TacticalCommsFx;
   private bloom?: EffectBloom;
+  private quality: RenderQuality = 'auto';
   private atmosphere = new RiftAtmosphere();
   private sun = this.atmosphere.sun;
   private readonly cues: CombatCues;
@@ -402,7 +466,7 @@ export class Battlefield {
     private index: ReplayIndex,
     private champions: Record<SeatId, ChampionProfile>,
     private manual: (p: Vec2) => void,
-    exportMode = false,
+    private readonly exportMode = false,
   ) {
     this.presentation = new StagePresentation(index, champions);
     this.cues = this.presentation.cues;
@@ -415,8 +479,8 @@ export class Battlefield {
       powerPreference: 'high-performance',
     });
     try {
-      const pixelRatio = Math.min(window.devicePixelRatio, exportMode ? 2 : 1.25);
-      this.renderer.setPixelRatio(pixelRatio);
+      const pixelRatio = Math.min(window.devicePixelRatio, 2);
+      if (exportMode) this.renderer.setPixelRatio(pixelRatio);
       this.renderer.outputColorSpace = T.SRGBColorSpace;
       this.renderer.toneMapping = T.ACESFilmicToneMapping;
       this.renderer.toneMappingExposure = 0.82;
@@ -511,9 +575,22 @@ export class Battlefield {
       throw error;
     }
   }
+  setQuality(quality: RenderQuality) {
+    if (this.quality === quality) return;
+    this.quality = quality;
+    this.bloom?.quality(quality);
+    this.w = 0;
+    this.resize();
+  }
   private resize() {
     const w = this.canvas.clientWidth || 1, h = this.canvas.clientHeight || 1;
     if (w === this.w && h === this.h) return;
+    if (!this.exportMode) {
+      const scale = this.quality === 'auto' ? Math.min(window.devicePixelRatio, 1.25)
+        : this.quality === 'ultra' ? 2 : this.quality === 'high' ? 1.5 : 1;
+      // Cap supersampling at UHD on large desktops.
+      this.renderer.setPixelRatio(Math.min(scale, Math.max(1, Math.sqrt(3840 * 2160 / (w * h)))));
+    }
     this.w = w;
     this.h = h;
     this.renderer.setSize(this.w, this.h, false);
@@ -605,7 +682,7 @@ export class Battlefield {
       this.w, this.h, clock, !!this.gesture, !clock?.offline && this.reducedMotion?.matches, (id,h,jumped) => {
         const rig=this.hero[id], perf=this.performance[id], pos=world(h.position);
         const rigVisible=h.visible && !h.egg && !h.split;
-        const baseScale = mode === 'aerial' ? 0.28 : heroStageScale(this.framing.lastCameraDist);
+        const baseScale = mode === 'aerial' ? 0.28 : heroStageScale(this.framing.lastCameraDist) * (1 - .11 * (h.crowd ?? 0));
         const prevBase = rig.root.userData.baseStageScale as number | undefined;
         const safeScale = prevBase !== undefined && prevBase !== baseScale && rig.root.scale.x === baseScale
           ? baseScale + 1e-12
@@ -722,6 +799,7 @@ export class Battlefield {
       transitions: overlay.transitions,
       turretShots,
       combatHeat: view.viewportCombatHeat,
+      pressureAt: view.pressureAt,
     };
     const monsterTargets = this.fx.update(this.index, t, states, this.champions, hits, this.index.boons,
       shattered ? { position: this.framing.nexus.fountain.center, side: this.framing.losingSide, seconds: this.framing.finaleSeconds } : undefined,
@@ -805,10 +883,11 @@ export class Battlefield {
     for (const batch of this.waves) batch.update(t, states, near, this.contactShadows, this.minionBars);
     this.minionBars.endFrame();
     this.contactShadows.end();
+    this.island.combatMix.value = T.MathUtils.smoothstep(view.viewportCombatHeat, .4, .95);
     this.island.update(t / 20, brushOpacity, element);
     this.island.cullScenery(this.framing.matrix);
     this.island.setNexusShatter(this.framing.losingSide, shattered ? this.framing.finaleSeconds : -1);
-    if (this.bloom && this.fx.hasGlow) {
+    if (this.bloom) {
       try { this.bloom.render(dt, view.viewportCombatHeat); }
       catch {
         this.bloom.dispose();

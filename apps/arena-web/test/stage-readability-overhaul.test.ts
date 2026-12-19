@@ -208,13 +208,13 @@ describe('in-world dual identity, Q/W/E trade cast pills and 4-color damage numb
       );
       expect(clumped.every((box) => box.compact && box.width === 68)).toBe(true);
 
-      // Verify Q/W/E skillCallouts add +16 extraHeight and clamp near y=0 so .skill-cast-pill never clips off-screen
+      // Verify Q/W/E skillCallouts add +18 extraHeight and clamp near y=0 so .skill-cast-pill never clips off-screen
       const sampledAt15 = await renderAt(15);
       const pillAnchors = worldLabelAnchors(sampledAt15);
       const b1WithPill = pillAnchors.find((a) => a.id === 'B1')!;
       const b2WithoutPill = pillAnchors.find((a) => a.id === 'B2')!;
-      expect(b1WithPill.extraHeight! - b2WithoutPill.extraHeight!).toBe(16);
-      expect(b1WithPill.height - b2WithoutPill.height).toBe(16);
+      expect(b1WithPill.extraHeight! - b2WithoutPill.extraHeight!).toBe(18);
+      expect(b1WithPill.height - b2WithoutPill.height).toBe(18);
 
       const topEdgePlaced = new ScreenLabelSolver().layout(
         [{ ...b1WithPill, x: 320, y: 6 }],

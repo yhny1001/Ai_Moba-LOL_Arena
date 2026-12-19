@@ -925,7 +925,7 @@ body:has(.broadcast[data-hud-hidden='true']) > .equipment-tooltip {
 .world-name { display: inline-flex; align-items: baseline; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; letter-spacing: -0.02em; }
 .world-family { overflow: hidden; text-overflow: ellipsis; min-width: 0; flex-shrink: 1; }
 .world-sep { flex: none; opacity: 0.8; font-weight: 600; }
-.world-champ { flex: none; color: #ffeab8; font-weight: 750; }
+.world-champ { flex: none; color: #fff1cb; font: 800 11px/14px system-ui, sans-serif; }
 .skill-cast-pill {
   position: absolute;
   left: 50%;
@@ -936,16 +936,16 @@ body:has(.broadcast[data-hud-hidden='true']) > .equipment-tooltip {
   border: 1px solid rgba(130, 207, 255, 0.78);
   background: rgba(10, 18, 29, 0.92);
   color: #f0f8ff;
-  font: 700 8.5px/11px system-ui, sans-serif;
+  font: 700 10px/12px system-ui, sans-serif;
   letter-spacing: 0.01em;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.75);
-  max-width: 116px;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   pointer-events: none;
 }
-.skill-cast-pill:empty,
-.world-label[data-ultimate="true"] .skill-cast-pill { display: none; }
+.skill-cast-pill:not([data-slot]), .skill-cast-pill[data-slot=""],
+.skill-cast-pill[data-slot]:not([data-slot=""]) + .ultimate-callout { display: none; }
 .skill-cast-pill[data-slot="Q"] { border-color: #6bd4ff; color: #e0f7ff; }
 .skill-cast-pill[data-slot="W"] { border-color: #6fe3b4; color: #e2fff2; }
 .skill-cast-pill[data-slot="E"] { border-color: #f6c46b; color: #fff4db; }
@@ -972,37 +972,33 @@ body:has(.broadcast[data-hud-hidden='true']) > .equipment-tooltip {
 .hp-fill { width: var(--hp); background: var(--team); }
 .world-health .hp-shield { left: var(--hp); width: var(--shield); background: repeating-linear-gradient(120deg,#e9fff8 0 2px,#9dbfce 2px 3px); }
 .world-label .ultimate-callout {
-  height: 15px; overflow: hidden; text-overflow: ellipsis;
+  height: 16px; width: fit-content; max-width: 100%; margin: 0 auto 1px; padding: 0 5px;
+  overflow: hidden; text-overflow: ellipsis;
   color: #ffe09b; background: #282c31eb; border: 1px solid #ac8b4a; border-radius: 2px;
-  display: block; font: 600 9px/12px system-ui, sans-serif;
+  display: block; font: 750 10px/14px system-ui, sans-serif;
 }
 .world-label.compact { width: 68px; }
-.world-label.compact > small { height: 12px; font-size: 8.5px; line-height: 12px; gap: 1.5px; }
-.world-label.compact .weapon-crest { width: 11px; height: 11px; }
-.world-label.compact .world-name { letter-spacing: -0.04em; }
-.world-label.compact .world-family { max-width: 3.4ch; }
-.world-label.compact .world-health { height: 8px; }
-.world-label.compact .world-health b { font-size: 7px; line-height: 8px; min-width: 9px; }
-.world-label.compact .world-health i { width: 48px; height: 5px; }
-.world-labels[data-combat-dense='true'] .world-label.compact :is(.world-sep, .world-champ),
-.world-labels[data-combat-dense='true'] .world-label.compact .skill-cast-pill:is([data-slot="Q"], [data-slot="W"], [data-slot="E"]) {
-  display: none;
+.world-label.compact > small { height: 16px; gap: 2px; }
+.world-label.compact :is(.world-family,.world-sep,.weapon-crest,.spree-flame) { display: none; }
+.world-label.compact .world-champ {
+  color: #fff; font-size: 12px; letter-spacing: 0;
+  text-shadow: -1px 0 #091522, 1px 0 #091522, 0 1px #091522, 0 -1px #091522, 0 1px 3px #000;
 }
-.world-labels[data-combat-dense='true'] .world-label.compact .world-family {
-  max-width: 6.2ch;
-}
-.world-labels[data-combat-dense='true'] .world-label.compact .world-health {
-  height: 9px;
-}
-.world-labels[data-combat-dense='true'] .world-label.compact .world-health b {
-  line-height: 9px;
-}
-.world-labels[data-combat-dense='true'] .world-label.compact .world-health i {
-  height: 6px;
-}
+.world-label.compact .world-health { height: 9px; }
+.world-label.compact .world-health b { font-size: 8px; line-height: 9px; min-width: 11px; }
+.world-label.compact .world-health i { width: 54px; height: 6px; }
+.world-label.compact .world-charges { display: none; }
+.world-label.compact .status-badges { position: absolute; bottom: 0; left: calc(50% + 34px); }
+.world-label.compact .status-badge { font-size: 0; line-height: 9px; width: 10px; padding: 0; }
+.world-label.compact .status-badge::before { font-size: 8px; }
+.world-label.compact [data-status="ignite"]::before { content: '♨'; }
+.world-label.compact [data-status="exhaust"]::before { content: '↓'; }
+.world-label.compact [data-status="ghost"]::before { content: '»'; }
+.world-label.compact [data-status="grievous"]::before { content: '伤'; }
+.world-label.compact [data-status="teleport"]::before { content: '⇧'; }
 .world-labels[data-combat-dense='true'] .hp-lag {
   background: linear-gradient(90deg, #ffae42, #fffef6 42%, #ffffff);
-  box-shadow: 0 0 6px rgba(255, 255, 255, 0.96), 0 0 3px rgba(255, 196, 92, 0.9);
+  box-shadow: 1px 0 2px #ffce78;
 }
 .world-label[data-ultimate="true"] { width: 108px; }
 .cc-pill { display: none; }
@@ -1937,7 +1933,8 @@ main.broadcast[data-export='true'] :is(.equipment-board, .hero-detail, .victory-
   display: grid;
   justify-items: end;
   gap: 3px;
-  max-width: min(218px, calc(50% - 280px));
+  max-width: min(270px, calc(50% - 260px));
+  grid-template-columns: minmax(0, 1fr);
   pointer-events: none;
 }
 .arena-client:has(> :is(.source-panel, .connection-notice)) .live-combat-feed {
@@ -1966,6 +1963,11 @@ main.broadcast[data-export='true'] :is(.equipment-board, .hero-detail, .victory-
   --feed-accent: var(--red);
   --feed-tint: rgba(88, 34, 50, 0.88);
 }
+.live-feed-item.skill .feed-ult-badge { color: #102130; background: #a5dff3; }
+.live-feed-item.skill .feed-ult-skill { color: #e7f7ff; }
+.feed-result { padding-left: 5px; border-left: 1px solid #ffffff58; color: #ffefbc; }
+.feed-result, .live-feed-item .feed-ult-skill { overflow: hidden; text-overflow: ellipsis; max-width: 9em; }
+.feed-avatar .icon { display: block; width: 100%; height: 100%; }
 .live-feed-item.ult.is-fresh {
   border-color: rgba(246, 206, 118, 0.86);
   border-right-color: #ffd978;
@@ -2342,7 +2344,7 @@ main.broadcast[data-export='true'] :is(.equipment-board, .hero-detail, .victory-
 .board-identity .resource-strip { height: 2px; }
 .hero-loadout > .resource-strip { margin: 3px 0; max-width: 160px; }
 .world-resource { margin: 0 auto; width: 63px; left: 6px; height: 2px; }
-.world-label.compact .world-resource { width: 47px; left: 4.5px; }
+.world-label.compact .world-resource { width: 53px; left: 5.5px; height: 1px; min-height: 1px; }
 .world-resource i { width: var(--resource); background-color: var(--resource-color); }
 .world-label:not([data-resource]) .world-resource,.world-label[data-resource='none'] .world-resource { display: none; }
 .resource-strip[data-resource='ammo'],[data-resource='ammo'] .world-resource { background: #863e4f; }

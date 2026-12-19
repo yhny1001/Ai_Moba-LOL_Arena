@@ -92,7 +92,8 @@ it('renders empowerment on the moving owner and the control field at the recorde
     for (const tick of [1, 99, 30]) {
       fx.update(index, tick, [{ ...state, x: position.x + tick }, state, state], champions, [], []);
       expect(mesh('OctahedronGeometry').count).toBe(4);
-      expect(mesh('CylinderGeometry').count).toBe(10);
+      expect(mesh('CylinderGeometry').count).toBe(0);
+      expect((fx.root.getObjectByName('factionRing') as InstancedMesh).count).toBe(1);
       const matrix = new Matrix4();
       mesh('TorusGeometry').getMatrixAt(0, matrix);
       expect(matrix.elements[12]).toBeCloseTo(world({ ...position, x: position.x + tick }).x);

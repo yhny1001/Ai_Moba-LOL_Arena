@@ -2,6 +2,7 @@ import type { ChampionProfile } from '../data/champion-profile.js';
 import {
   decodeReplayChunk,
   readReplaySnapshot,
+  RANGED_ATTACK_MIN_RANGE,
   SKILL_SLOTS,
   SEAT_IDS,
   sideOf,
@@ -22,6 +23,46 @@ export const layeredChampion = (hero: ChampionProfile) =>
 export const hasChampionPresentation = (hero: ChampionProfile) =>
   !!(hero.resourceType || hero.vfxTheme || hero.lolPatch) || layeredChampion(hero) ||
   SKILL_SLOTS.some(s => !!(hero.kit[s].vfxTheme || hero.kit[s].vfxOverride));
+
+export function rangedAttack(index: ReplayIndex, seat: SeatId, hero: ChampionProfile, t: number) {
+  return championKey(hero) === 'gnar' ? !index.activeForm(seat, 'mega_gnar', t)
+    : hero.baseStats.attackRange >= RANGED_ATTACK_MIN_RANGE;
+}
+
+export function hasControlPrimitive(skill: ActiveSkill, stage = 0): boolean {
+  return skill.primitives.some((p) => {
+    switch (p.id) {
+      case 'P03':
+      case 'P12':
+      case 'P13':
+      case 'P20':
+      case 'P21':
+      case 'P25':
+      case 'P26':
+        return true;
+      case 'P04':
+        return p.knockupTicks > 0 || !!p.control;
+      case 'P06':
+        return p.control.kind !== 'slow';
+      case 'P07':
+        return !!p.control;
+      case 'P16':
+        return p.effect.kind === 'ally_arrival' && p.effect.knockupTicks > 0;
+      case 'P19':
+        return p.grounding;
+      case 'P22':
+        return p.effect.kind !== 'damage' && p.effect.kind !== 'heal' && p.effect.kind !== 'buff';
+      case 'P24': {
+        const st = p.stages[stage % p.stages.length];
+        return (st?.knockupTicks ?? 0) > 0 || (st?.sweetSpot?.knockupTicks ?? 0) > 0;
+      }
+      case 'P29':
+        return !!p.control && p.control.kind !== 'slow';
+      default:
+        return false;
+    }
+  });
+}
 
 const castAnchors = new WeakMap<ReplayIndex, { target: WeakMap<Cast, Vec2>; orb: WeakMap<Cast, Vec2> }>();
 /** Targets and companion origins are fixed at cast time, including when seeking. */
@@ -48,6 +89,20 @@ export function castAnchor(index: ReplayIndex, cast: Cast, orbital = false): Vec
   point ??= cast.position;
   cache.set(cast, point);
   return point;
+}
+
+// The feed and the ground indicator must agree on placement and detonation, including multi-stage delays.
+export function blastAreas(index: ReplayIndex, cast: Cast, skill: ActiveSkill) {
+  const aim = castAnchor(index, cast);
+  const dx = aim.x - cast.position.x, dy = aim.y - cast.position.y, distance = Math.hypot(dx, dy);
+  let windup = 0;
+  return skill.primitives.flatMap(p => {
+    windup += p.castDelayTicks;
+    if (p.id !== 'P04') return [];
+    const fraction = distance ? Math.min(1, p.range / distance) : 0;
+    const position = { x: cast.position.x + dx * fraction, y: cast.position.y + dy * fraction };
+    return [{ position, tick: cast.tick + windup + p.detonationTicks, radius: p.radius, knockup: p.knockupTicks }];
+  });
 }
 
 export function castMaterial(champions: Lineup, cast?: Cast) {
@@ -98,7 +153,7 @@ export function stageOfCast(index: ReplayIndex, cast: Cast, skill: ActiveSkill) 
 
 type Contact = ReplayIndex['impacts'][number];
 type Missile = Exclude<Contact, { kind: 'mark_proc' }>;
-export type MissileBinding = { seat: SeatId; cast?: Cast; skill?: ActiveSkill; contacts: readonly Missile[] };
+export type MissileBinding = { seat: SeatId; cast?: Cast; skill?: ActiveSkill; contacts: readonly Missile[]; basic: boolean };
 const cache = new WeakMap<
   ReplayIndex,
   { champions: Lineup; missiles: Map<string, MissileBinding>; casts: Map<Cast, Missile[]>; launches: Set<Cast> }
@@ -111,7 +166,7 @@ export function missileBindings(index: ReplayIndex, champions: Lineup) {
     [...index.missileContacts.keys()].map((id) => index.ids.get(id)).filter((i) => i !== undefined),
   );
   for (const [i, entity] of index.replay.entities.entries()) {
-    if (entity.kind === 'skillshot' && entity.geometry.shape === 'line' && hasChampionPresentation(champions[entity.owner]))
+    if (entity.kind === 'skillshot' && entity.geometry.shape === 'line' && (entity.geometry.width === 18 || hasChampionPresentation(champions[entity.owner])))
       pending.add(i);
   }
   function bind(i: number, tick: number) {
@@ -119,7 +174,11 @@ export function missileBindings(index: ReplayIndex, champions: Lineup) {
     if (entity.kind !== 'skillshot') return;
     const seat = entity.owner, hero = champions[seat], contacts = index.missileContacts.get(entity.id) ?? [];
     const key = championKey(hero);
+    // RiftSkills.launch records a homing auto as a width-18 P01. Never let a
+    // previous Q with the same primitive steal its impact or projectile trail.
+    const basic = entity.primitiveId === 'P01' && entity.geometry.shape === 'line' && entity.geometry.width === 18;
     const cast = index.window(index.casts[seat], tick - 120, tick).reverse().find(e => {
+      if (basic) return e.slot === 'AA' && tick - e.tick <= 30 && !launches.has(e);
       const slot = skillSlot(e.slot);
       if (!slot) return false;
       if (hero.kit[slot].primitives.some(p => p.id === entity.primitiveId)) return true;
@@ -128,7 +187,7 @@ export function missileBindings(index: ReplayIndex, champions: Lineup) {
         (key === 'caitlyn' && slot === 'E' && entity.primitiveId === 'P01');
     });
     const slot = cast && skillSlot(cast.slot);
-    missiles.set(entity.id, { seat, cast, contacts, skill: slot && hero.kit[slot] });
+    missiles.set(entity.id, { seat, cast, contacts, basic, skill: slot && hero.kit[slot] });
     if (cast && entity.geometry.shape === 'line') launches.add(cast);
     if (cast && contacts.length) casts.set(cast, [...(casts.get(cast) ?? []), ...contacts].sort((a, b) => a.tick - b.tick));
   }

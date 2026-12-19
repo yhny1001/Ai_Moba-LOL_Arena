@@ -1,7 +1,7 @@
 import type { ChampionProfile } from '../data/champion-profile.js';
 import type { AnimBinding, FaceState, LayeredAnimInput } from '@arena/voxkit';
 
-import { layeredChampion, massControlBeats, skillSlot, stageOfCast, type Lineup } from './skillPresentation.js';
+import { layeredChampion, massControlBeats, rangedAttack, skillSlot, stageOfCast, type Lineup } from './skillPresentation.js';
 import { HITSTOP_MS, SLOW_MO_MS, SLOW_MO_RATE, impactEnvelope, RIFT_MAP_SPEC, SEAT_IDS, sideOf, type HighlightMarker, type ReplayEvent, type ReplayFrameState, type SeatId, type Vec2 } from '@arena/protocol';
 import { announcementTrack, type Announcement } from '../hud/announcer.js';
 import { championKey, clamp, heroes as champions } from '../data/catalog.js';
@@ -54,7 +54,7 @@ export class PoseTimeline {
     const moving = movement !== undefined || state.pose === 'move';
     const heroIdx = this.index.heroes[id];
     const speed = moving && heroIdx >= 0 ? this.index.speed(heroIdx, t) : 0;
-    const ranged = hero.baseStats.attackRange >= 400 || (championKey(hero) === 'gnar' && !(form?.active && form.formId === 'mega_gnar'));
+    const ranged = rangedAttack(this.index, id, hero, t);
     const aaLife = ranged ? 8 : 9;
     const input: LayeredAnimInput = {
       timeSec: t / 20,
@@ -153,7 +153,8 @@ export class PoseTimeline {
           ...action,
           style,
           upperBodyOnly: !slot || skill?.castWhileMoving || action.upperBodyOnly,
-          trailPreset:
+          // An empty preset also disables the rig's default slash ribbon.
+          trailPreset: cast.slot === 'AA' ? '' :
             action.trailPreset ??
             (slot === 'R' || /slash|spin|sweep|kick|leap/.test(style) ? (skill?.vfxTheme ?? hero.vfxTheme) : undefined),
         };

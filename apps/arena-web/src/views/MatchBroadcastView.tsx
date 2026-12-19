@@ -10,7 +10,7 @@ import { CodeCausalDrawer, readSeatCode, resolveSeatCode } from '../hud/CodeCaus
 import type { SeatSnapshot } from '../data/scrim-campaign.js';
 import { latest, ReplayIndex } from '../services/replayIndex.js';
 import type { ArenaClient, Campaign, Game } from '../services/arenaClient.js';
-import { Battlefield, type UltCallout } from '../stage/battlefield.js';
+import { Battlefield, type RenderQuality, type UltCallout } from '../stage/battlefield.js';
 import { createExportBridge, exportSettings, prepareExportAssets, type ArenaExportBridge } from '../stage/exportBridge.js';
 import { BroadcastClock, replayCinematics } from '../stage/timeline.js';
 import type { CameraMode } from '../stage/timeline.js';
@@ -150,6 +150,7 @@ export function MatchBroadcastView({
     canvas = useRef<HTMLCanvasElement>(null),
     scrubbing = useRef(false),
     stage = useRef<Battlefield | null>(null);
+  const quality = useRef<RenderQuality>('auto');
   const overlay = useRef<WorldOverlayHandle>(null),
     edition = useRef<HTMLDivElement>(null),
     control = useRef({ selected, mode, boardMode });
@@ -355,6 +356,7 @@ export function MatchBroadcastView({
     frame = requestAnimationFrame((now) => {
       try {
         field = new Battlefield(el, index, champions, () => changeMode('free'));
+        if (quality.current !== 'auto') field.setQuality(quality.current);
         stage.current = field;
         loop(now);
         setReady(true);
@@ -507,6 +509,7 @@ export function MatchBroadcastView({
           openExport={hudHidden ? undefined : () => { closePanel(); setGameMenuOpen(false); setExportOpen(true); }}
           toggleHud={toggleHud} isFullscreen={isFullscreen} toggleFullscreen={toggleFullscreen}
           playing={running} setScrubbing={setScrubbing} toggle={toggle} speed={speed} setSpeed={changeSpeed} mode={mode} setMode={camera}
+          quality={quality.current} setQuality={next => { quality.current = next; stage.current?.setQuality(next); }}
           focusLane={focusLane}/>}
       </BottomScoreboard>
       {exportOpen && <ExportVideoModal replay={replay} hitstopTicks={marks.map(m => m.tick)} client={client} seriesId={canPickGame ? seriesId ?? replay.header.seriesId : undefined}

@@ -223,12 +223,24 @@ describe('P20-P30 primitive 3D VFX coverage', () => {
           events: [{ kind: 'cast', tick: 10, slot: 'Q', seatId: 'B1', position: center, targetPos: aim }],
           frames: { ...demo.frames, chunks: [encodeReplayChunk(0, [spawnAll([stateAt(center), stateAt(target)])])] },
         });
-        fx.update(idx, 18, idx.frame(18), lineup, [], []);
+        fx.update(idx, 14, idx.frame(14), lineup, [], []);
         const activeBatches = fx.root.children.filter(
           (o): o is InstancedMesh => o instanceof InstancedMesh && o.count > 0,
         );
-        expect(activeBatches.length, `${prim.id} active batches`).toBeGreaterThanOrEqual(2);
-        expect(totalInstances(fx), `${prim.id} total instances`).toBeGreaterThanOrEqual(6);
+        if (prim.id === 'P29') {
+          expect(activeBatches.map(b => b.name)).toEqual(['spark']);
+        } else if (prim.id === 'P25') {
+          expect(getMesh(fx, 'blade').count).toBe(1);
+          expect(getMesh(fx, 'beam').count).toBe(1);
+          expect(getMesh(fx, 'cone').count).toBe(0);
+        } else if (prim.id === 'P28') {
+          expect(getMesh(fx, 'sigil').count).toBe(1);
+          expect(getMesh(fx, 'hexDome').count).toBe(1);
+          expect(getMesh(fx, 'arc').count).toBe(0);
+        } else {
+          expect(activeBatches.length, `${prim.id} active batches`).toBeGreaterThanOrEqual(2);
+          expect(totalInstances(fx), `${prim.id} total instances`).toBeGreaterThanOrEqual(6);
+        }
 
         if (prim.id === 'P26') {
           const expectedAirY = walkingSurfaceAt(aim) + 0.055 + 0.55;
@@ -291,10 +303,14 @@ describe('P20-P30 primitive 3D VFX coverage', () => {
     });
     expect(new Set(stageSignatures).size).toBe(3);
 
-    // Stage 1 (Q2) uses cone + slamArc; Stage 2 (Q3) emits shockwave + upward shards
+    // Q2 uses the authored sector with a single blade. Q3 emits a ground impact.
     fx.update(idx, 44, idx.frame(44), lineup, [], []);
     expect(getMesh(fx, 'cone').count).toBeGreaterThan(0);
-    expect(getMesh(fx, 'slamArc').count).toBeGreaterThan(0);
+    expect(getMesh(fx, 'blade').count).toBe(1);
+    expect(getMesh(fx, 'cone').geometry.getAttribute('sweep').getX(0)).toBeCloseTo(95 * Math.PI / 180);
+    const cone = new Matrix4();
+    getMesh(fx, 'cone').getMatrixAt(0, cone);
+    expect(new Vector3().setFromMatrixScale(cone).x).toBeCloseTo(.52);
 
     fx.update(idx, 74, idx.frame(74), lineup, [], []);
     expect(getMesh(fx, 'shockwave').count).toBeGreaterThan(0);
@@ -399,7 +415,7 @@ describe('P20-P30 primitive 3D VFX coverage', () => {
 });
 
 describe('AA & generic skillshot visual silhouettes', () => {
-  it('upgrades ranged bolt spine + arrival spark, dual-layer melee sweep, and travelling line skillshot spearhead', () => {
+  it('draws a single small ranged auto, a melee contact point, and a separate ribbon for skills', () => {
     const fx = createFx();
     const rangedHero = CATALOG.find((c) => c.baseStats.attackRange >= 500)!;
     const meleeHero = CATALOG.find((c) => c.baseStats.attackRange < 300)!;
@@ -414,22 +430,17 @@ describe('AA & generic skillshot visual silhouettes', () => {
       frames: { ...demo.frames, chunks: [encodeReplayChunk(0, baseFrames)] },
     });
 
-    // Ranged AA in flight & on arrival (f > 0.72)
-    fx.update(aaIndex, 12, aaIndex.frame(12), lineupRanged, [], []);
-    expect(getMesh(fx, 'aaBeam').count).toBe(2);
-    expect(getMesh(fx, 'aaSpark').count).toBe(1);
-    expect(getMesh(fx, 'rimRing').count).toBe(0);
-
-    fx.update(aaIndex, 15.6, aaIndex.frame(15.6), lineupRanged, [], []);
-    expect(getMesh(fx, 'shockwave').count).toBe(1);
-    expect(getMesh(fx, 'aaSpark').count).toBe(4);
-    expect(getMesh(fx, 'rimRing').count).toBe(0);
-
-    // Melee AA dual-layer sweep
+    for (const t of [12, 15.6]) {
+      fx.update(aaIndex, t, aaIndex.frame(t), lineupRanged, [], []);
+      expect(getMesh(fx, 'aaBolt').count).toBe(1);
+      expect(totalInstances(fx)).toBe(1);
+      const bolt = new Matrix4();
+      getMesh(fx, 'aaBolt').getMatrixAt(0, bolt);
+      expect(new Vector3().setFromMatrixScale(bolt).x).toBeCloseTo(.034);
+    }
     fx.update(aaIndex, 12.5, aaIndex.frame(12.5), lineupMelee, [], []);
-    expect(getMesh(fx, 'aaArc').count).toBeGreaterThanOrEqual(3);
     expect(getMesh(fx, 'aaSpark').count).toBe(1);
-    expect(getMesh(fx, 'rimRing').count).toBe(0);
+    expect(totalInstances(fx)).toBe(1);
 
     // Travelling generic line skillshot entity
     const missile: Entity = {
@@ -447,18 +458,18 @@ describe('AA & generic skillshot visual silhouettes', () => {
     });
     fx.update(skillIdx, 4, [stateAt(target)], lineupRanged, [], []);
     expect(getMesh(fx, 'beam').count).toBe(1);
-    expect(getMesh(fx, 'aaBeam').count).toBe(1);
-    expect(getMesh(fx, 'factionRing').count).toBe(1);
+    expect(getMesh(fx, 'aaBolt').count).toBe(0);
+    expect(getMesh(fx, 'factionRing').count).toBe(0);
     expect(getMesh(fx, 'crystal').count).toBe(1);
     const headMatrix = new Matrix4();
     getMesh(fx, 'crystal').getMatrixAt(0, headMatrix);
     const scaleY = new Vector3().setFromMatrixScale(headMatrix).y;
-    expect(scaleY).toBeGreaterThanOrEqual(0.13);
+    expect(scaleY).toBeCloseTo(.09 * .92);
     expect(scaleY).toBeLessThanOrEqual(0.175);
     expect(headMatrix.elements[12]).toBeCloseTo(world(target).x, 3);
   });
 
-  it('clamps blocked ranged AA beam at missile_blocked wall position and skips arrival impact ring on unhit target', () => {
+  it('never paints a recorded auto twice or lets it pass a blocking wall', () => {
     const fx = createFx();
     const rangedHero = CATALOG.find((c) => c.baseStats.attackRange >= 500)!;
     const lineupRanged = bySeat(() => rangedHero);
@@ -478,26 +489,24 @@ describe('AA & generic skillshot visual silhouettes', () => {
         { kind: 'cast', tick: 10, slot: 'AA', seatId: 'B1', position: center, targetId: 'R1' },
         { kind: 'missile_blocked', tick: 12, missileId: 'aa-bolt-1', blockerId: 'wind-wall', position: wallPoint },
       ],
-      frames: { ...demo.frames, chunks: [encodeReplayChunk(0, [spawnAll([stateAt(center), stateAt(farTarget)])])] },
+      frames: { ...demo.frames, chunks: [encodeReplayChunk(10, [
+        spawnAll([stateAt(center), stateAt(farTarget), stateAt({ ...center, x: center.x + 120 })]), [], [], [],
+      ])] },
     });
 
-    // At t=12.5, AA beam tip must be clamped at wallPoint (never passing world(wallPoint).x)
+    const m = new Matrix4();
+    fx.update(blockedIdx, 11.5, blockedIdx.frame(11.5), lineupRanged, [], []);
+    expect(getMesh(fx, 'aaBolt').count).toBe(1);
+    expect(totalInstances(fx)).toBe(1);
+    getMesh(fx, 'aaBolt').getMatrixAt(0, m);
+    expect(m.elements[12]).toBeLessThanOrEqual(world(wallPoint).x);
     fx.update(blockedIdx, 12.5, blockedIdx.frame(12.5), lineupRanged, [], []);
-    expect(getMesh(fx, 'aaBeam').count).toBe(2);
-    const beamMat = new Matrix4();
-    getMesh(fx, 'aaBeam').getMatrixAt(0, beamMat);
-    const beamTip = new Vector3(0, 0.5, 0).applyMatrix4(beamMat);
-    expect(beamTip.x).toBeLessThanOrEqual(world(wallPoint).x + 1e-4);
-
-    // At t=15.8 (f > 0.72), the blocked AA must NOT spawn an arrival shockwave at farTarget!
-    // (Only the missile_blocked shatter at wallPoint has a shockwave.)
+    expect(getMesh(fx, 'aaSpark').count).toBe(1);
+    expect(totalInstances(fx)).toBe(1);
+    getMesh(fx, 'aaSpark').getMatrixAt(0, m);
+    expect(m.elements[12]).toBeCloseTo(world(wallPoint).x, 3);
     fx.update(blockedIdx, 15.8, blockedIdx.frame(15.8), lineupRanged, [], []);
-    const shockwaves = getMesh(fx, 'shockwave');
-    for (let i = 0; i < shockwaves.count; i++) {
-      shockwaves.getMatrixAt(i, beamMat);
-      expect(beamMat.elements[12]).toBeCloseTo(world(wallPoint).x, 3);
-      expect(beamMat.elements[12]).not.toBeCloseTo(world(farTarget).x, 2);
-    }
+    expect(totalInstances(fx)).toBe(0);
   });
 });
 

@@ -766,12 +766,12 @@ describe('live broadcast equipment desk', () => {
     expect(passive.querySelector('em')?.style.background).toContain('270deg');
   });
 
-  it('separates the R flash and callout windows, resets streaks on execution and restores them on rewind', async () => {
+  it('ends the R label with its flash, resets streaks on execution and restores them on rewind', async () => {
     await broadcast(122);
     const seat = () => host.querySelector('.seat-card[data-seat="B1"]')!;
     const label = () => host.querySelector('.world-label[data-seat="B1"]')!;
     expect(seat().classList.contains('r-burst')).toBe(false);
-    expect(label().querySelector('.ultimate-callout')?.textContent).toBe('R · ' + champions.B1.kit.R.name);
+    expect(label().querySelector('.ultimate-callout')).toBeNull();
     expect(seat().querySelector('.seat-spree')?.textContent).toBe('3+300');
     expect(label().querySelector('.spree-flame')?.getAttribute('aria-label')).toBe('3 连杀');
     await key('ArrowRight');
@@ -792,8 +792,8 @@ describe('live broadcast equipment desk', () => {
     })), 390, 310, 100, .016);
     expect(boxes).toHaveLength(10);
     boxes.forEach((box, i) => {
-      expect(box).toMatchObject({ compact: true, height: 34, width: 104 });
-      for (const b of boxes.slice(i + 1)) expect(Math.abs(box.x-b.x) >= 104 || Math.abs(box.y-b.y) >= 34).toBe(true);
+      expect(box).toMatchObject({ compact: true, height: 42, width: 90 });
+      for (const b of boxes.slice(i + 1)) expect(Math.abs(box.x-b.x) >= 90 || Math.abs(box.y-b.y) >= 42).toBe(true);
     });
   });
 });

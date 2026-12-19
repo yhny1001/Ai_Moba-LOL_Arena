@@ -147,18 +147,20 @@ describe('heroStageScale & multi-frame transform gear scale safety', () => {
       const b1Root = scene.getObjectByName(index.replay.header.roster.B1.family)!;
       const r1Root = scene.getObjectByName(index.replay.header.roster.R1.family)!;
 
-      // Non-transformed hero matches heroStageScale(cameraDist); transformed Aatrox is strictly base * 1.22 (no runaway!).
-      expect(b1Root.scale.x).toBeCloseTo(expectedBase, 5);
-      expect(r1Root.scale.x).toBeCloseTo(expectedBase * 1.22, 4);
+      // Mirrored clusters shrink equally. The gear multiplier must still apply only once.
+      expect(b1Root.scale.x).toBeGreaterThanOrEqual(expectedBase * .89);
+      expect(b1Root.scale.x).toBeLessThan(expectedBase);
+      expect(r1Root.scale.x).toBeCloseTo(b1Root.scale.x * 1.22, 4);
       expect(r1Root.scale.x).toBeLessThan(0.45);
 
-      // After World Ender ends and wings retract (tick 56), Aatrox returns cleanly to expectedBase.
+      // After World Ender ends both mirrored heroes use the same untransformed scale.
       const postTransform = stage.draw(56, 1 / 60, 'auto', 'B1', index.frame(56), {
         cinematic: true,
         cinematicStrength: 0,
         playing: true,
       });
-      expect(r1Root.scale.x).toBeCloseTo(heroStageScale(postTransform.cameraDist), 4);
+      expect(r1Root.scale.x).toBeCloseTo(b1Root.scale.x, 4);
+      expect(r1Root.scale.x).toBeGreaterThanOrEqual(heroStageScale(postTransform.cameraDist) * .89);
 
       // resetPresentation restores all hero root scales back to 0.28.
       stage.resetPresentation();

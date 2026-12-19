@@ -12,7 +12,7 @@ import { latest, type ReplayIndex } from '../services/replayIndex.js';
 import { CombatCues } from './combatCues.js';
 import { hasChampionPresentation, type Lineup } from './skillPresentation.js';
 
-interface LabelAnchor { id: string; x: number; y: number; width: number; height: number; hero?: boolean; callout?: boolean; skillPill?: boolean; badgeWidth?: number; extraHeight?: number }
+interface LabelAnchor { id: string; x: number; y: number; width: number; height: number; hero?: boolean; callout?: boolean; skillPill?: boolean; badgeWidth?: number; extraHeight?: number; compactExtra?: number }
 export interface LabelBox extends LabelAnchor { compact: boolean; anchorX: number; anchorY: number }
 const gap = 3;
 const overlaps = (x: number, y: number, w: number, h: number, box: LabelBox) =>
@@ -37,7 +37,8 @@ export class ScreenLabelSolver {
       const spanX = old?.compact ? 232 : 216, spanY = old?.compact ? 152 : 138;
       const compact = !!a.hero && anchors.filter(b => b.hero && Math.abs(b.x - a.x) < spanX
         && Math.abs(b.y - a.y) < spanY).length > 3;
-      const w = compact && !a.callout && !a.skillPill ? Math.max(68, a.badgeWidth ?? 0) : a.width, h = compact ? 19 + (a.callout ? 15 : 0) + (a.extraHeight ?? 0) : a.height;
+      const w = compact ? Math.max(a.callout || a.skillPill ? 90 : 68, a.badgeWidth ?? 0) : a.width;
+      const h = compact ? 25 + (a.callout ? 17 : 0) + (a.compactExtra ?? a.extraHeight ?? 0) : a.height;
       const fitX = (x: number) => clamp(x, w / 2 + 2, width - w / 2 - 2);
       const fitY = (y: number) => clamp(y, h + 2, height - 2);
       function closest(x: number, y: number) {
@@ -77,21 +78,24 @@ export function worldLabelAnchors(
   for (const id of SEAT_IDS) {
     const head = frame.heads[id];
     if (!head.visible) continue;
-    const callout = frame.ultCallouts.some(cast => cast.seat === id);
-    const skillPill = !callout && !!frame.skillCallouts?.[id];
+    const skillPill = !!frame.skillCallouts?.[id];
+    const callout = !skillPill && frame.ultCallouts.some(cast => cast.seat === id && cast.age < 24);
     const v = frame.vitals?.[id], m = v?.marks;
+    const compactExtra = (v?.resource && v.resource.type !== 'none' ? 1 : 0)
+      + (m && (m.blood || m.deathSeconds) ? 13 : 0) + (skillPill ? 18 : 0);
     const extraHeight =
       (v?.resource && v.resource.type !== 'none' ? 3 : 0) +
       (m && (m.blood || m.deathSeconds || m.charges) ? 13 : 0) +
-      (skillPill ? 16 : 0) + (v?.statusBadges?.length ? 14 : 0);
+      (skillPill ? 18 : 0) + (v?.statusBadges?.length ? 14 : 0);
+    const nameWidth = (head.nameWidth ?? 0) + (v?.cc ? 30 : 0);
     anchors.push({
       id,
-      extraHeight,
-      badgeWidth: (v?.statusBadges?.length ?? 0) * 24,
+      extraHeight, compactExtra,
+      badgeWidth: Math.max(nameWidth, 68 + (v?.statusBadges?.length ?? 0) * 22),
       x: head.x,
       y: head.y,
-      width: callout ? 108 : 96,
-      height: (callout ? 38 : 23) + extraHeight,
+      width: Math.max(callout ? 108 : 96, nameWidth + 20),
+      height: (callout ? 42 : 25) + extraHeight,
       hero: true,
       callout,
       skillPill,

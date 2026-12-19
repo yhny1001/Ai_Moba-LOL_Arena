@@ -13,7 +13,7 @@ import {
   type ReplayFrameState,
   type SeatId,
 } from '@arena/protocol';
-import { bySeat, CATALOG, familyName } from '../src/data/catalog.js';
+import { bySeat, CATALOG, familyName, S16_CATALOG } from '../src/data/catalog.js';
 import { createDemoReplay, type Entity } from '../src/data/demo-replay.js';
 import { readHudSeat } from '../src/hud/BottomScoreboard.js';
 import {
@@ -29,6 +29,7 @@ import { ArenaAudio } from '../src/stage/audio.js';
 import type { Impact } from '../src/stage/combatCues.js';
 import {
   heroVitals,
+  recentTradeCast,
   selectCombatNumbers,
   StagePresentation,
   type StageFrame,
@@ -304,8 +305,9 @@ describe('WorldOverlay anchor tethers and combat-dense nameplate decluttering', 
         `${familyName(index.replay.header.roster.B1.family)} · ${champions.B1.name}`,
       );
       expect(b1Label.querySelector<HTMLElement>('.skill-cast-pill')?.dataset.slot).toBe('Q');
-      expect(getComputedStyle(b1Label.querySelector('.world-champ')!).display).toBe('none');
-      expect(getComputedStyle(b1Label.querySelector('.skill-cast-pill')!).display).toBe('none');
+      expect(getComputedStyle(b1Label.querySelector('.world-family')!).display).toBe('none');
+      expect(getComputedStyle(b1Label.querySelector('.world-champ')!).display).not.toBe('none');
+      expect(getComputedStyle(b1Label.querySelector('.skill-cast-pill')!).display).not.toBe('none');
       expect(getComputedStyle(b2Label.querySelector('.ultimate-callout')!).display).not.toBe('none');
       expect(getComputedStyle(r3Label.querySelector('.cc-pill')!).display).not.toBe('none');
       expect(getComputedStyle(b1Label.querySelector('.world-health i')!).height).toBe('6px');
@@ -337,6 +339,23 @@ describe('WorldOverlay anchor tethers and combat-dense nameplate decluttering', 
 });
 
 describe('computeLiveCombatFeed and <LiveCombatFeed />', () => {
+  it('keeps a follow-up knockup legible and waits for its recorded result, also on rewind', () => {
+    const alistar = S16_CATALOG.find(c => c.slug === 'alistar')!;
+    const lineup = { ...champions, B1: alistar };
+    const index = new ReplayIndex(buildReplay([
+      { kind: 'cast', tick: 4, seatId: 'B1', slot: 'R', position: center },
+      { kind: 'cast', tick: 18, seatId: 'B1', slot: 'Q', position: center },
+      { kind: 'cast', tick: 19, seatId: 'B1', slot: 'E', position: center },
+      { kind: 'airborne', tick: 19, targetId: 'R1', durationTicks: 20, heightBps: 10000, position: center },
+      { kind: 'airborne', tick: 19, targetId: 'R2', durationTicks: 20, heightBps: 10000, position: { x: center.x + 900, y: center.y } },
+    ]));
+    expect(recentTradeCast(index, 'B1', alistar, 21)?.slot).toBe('Q');
+    expect(computeLiveCombatFeed(index, lineup, 21).at(-1)).toMatchObject({
+      kind: 'skill', slot: 'Q', skillName: alistar.kit.Q.name, result: '击飞 ' + champions.R1.name,
+    });
+    expect(computeLiveCombatFeed(index, lineup, 18).map(e => e.kind)).toEqual(['ult']);
+  });
+
   it('orders R ultimates and hero kills causally within 130 ticks, caps at 4 entries, and fades out cleanly', async () => {
     const events: ReplayEvent[] = [
       { kind: 'cast', tick: 100, seatId: 'B1', slot: 'Q', position: center }, // basic Q ignored

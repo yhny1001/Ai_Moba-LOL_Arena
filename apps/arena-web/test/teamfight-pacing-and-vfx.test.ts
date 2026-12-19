@@ -245,8 +245,10 @@ describe('VFX hierarchy, heat ducking, comms retreat, and minionBolt bloom isola
       minionOpacityScale: 1,
       aaOpacityScale: 1,
       scorchOpacityScale: 1,
-      ultCastScale: 1.5,
-      minorCastScale: 1,
+      ultCastScale: 1,
+      minorCastScale: .9,
+      signatureScale: 1,
+      volumetricOpacityScale: 1,
       suppressCommsLines: false,
     });
 
@@ -255,7 +257,7 @@ describe('VFX hierarchy, heat ducking, comms retreat, and minionBolt bloom isola
     expect(hot.minionOpacityScale).toBeCloseTo(1 - 0.68 * hot.duck, 6);
     expect(hot.aaOpacityScale).toBeCloseTo(1 - 0.52 * hot.duck, 6);
     expect(hot.scorchOpacityScale).toBeCloseTo(1 - 0.42 * hot.duck, 6);
-    expect(hot.ultCastScale).toBeLessThan(1.3);
+    expect(hot.ultCastScale).toBeLessThan(.88);
     expect(hot.minorCastScale).toBeLessThan(0.88);
     expect(hot.suppressCommsLines).toBe(true);
 
@@ -359,25 +361,27 @@ describe('VFX hierarchy, heat ducking, comms retreat, and minionBolt bloom isola
     expect(getMesh(fx, 'scorch').material.opacity).toBeCloseTo(0.62, 5);
     expect(getMesh(fx, 'aaBeam').count).toBe(6);
 
-    // Compare R vs minor Q castScale under high combatHeat
+    // Attack boundaries have the same physical radius for Q and R, even at peak heat.
     const qIdx = makeReplayIndex(30, entities, [{ kind: 'cast', tick: 10, seatId: 'B1', slot: 'Q', position: center, targetPos: nearPos }], [spawn(raw)]);
     fx.update(qIdx, 12, raw, lineup, [], [], undefined, [], { frame: raw, visible: () => true, crystals: new Map(), combatHeat: 0 });
     const qScaleCold = Math.sqrt(instanceScaleSq(fx, 'ring', 0));
     fx.update(qIdx, 12, raw, lineup, [], [], undefined, [], { frame: raw, visible: () => true, crystals: new Map(), combatHeat: 0.8 });
     const qScaleHot = Math.sqrt(instanceScaleSq(fx, 'ring', 0));
-    expect(qScaleHot / qScaleCold).toBeCloseTo(expected.minorCastScale, 4);
+    expect(qScaleCold).toBeCloseTo(nonCcPrim.radius / 1000, 4);
+    expect(qScaleHot).toBeCloseTo(qScaleCold, 4);
 
     const rIdx = makeReplayIndex(30, entities, [{ kind: 'cast', tick: 10, seatId: 'B1', slot: 'R', position: center, targetPos: nearPos }], [spawn(raw)]);
     fx.update(rIdx, 12, raw, lineup, [], [], undefined, [], { frame: raw, visible: () => true, crystals: new Map(), combatHeat: 0 });
-    const rScaleCold = Math.sqrt(instanceScaleSq(fx, 'arc', 0));
+    const rScaleCold = Math.sqrt(instanceScaleSq(fx, 'ring', 0));
     fx.update(rIdx, 12, raw, lineup, [], [], undefined, [], { frame: raw, visible: () => true, crystals: new Map(), combatHeat: 0.8 });
-    const rScaleHot = Math.sqrt(instanceScaleSq(fx, 'arc', 0));
-    expect(rScaleHot / rScaleCold).toBeCloseTo(expected.ultCastScale / 1.5, 4);
+    const rScaleHot = Math.sqrt(instanceScaleSq(fx, 'ring', 0));
+    expect(rScaleCold).toBeCloseTo(qScaleCold, 4);
+    expect(rScaleHot).toBeCloseTo(qScaleCold, 4);
   });
 });
 
 describe('BroadcastFraming multi-hero teamfight steadiness and Ult Spotlight vignette', () => {
-  it('reduces punch zoom-in, attenuates camera shake by 55%, and pulses Ult Spotlight vignette in >=5-fighter teamfights', () => {
+  it('reduces punch zoom-in, attenuates camera shake by 85%, and pulses Ult Spotlight vignette in >=5-fighter teamfights', () => {
     const entities = SEAT_IDS.map(hero);
     const duelStates = SEAT_IDS.map((_, i) =>
       i === 0
@@ -427,7 +431,7 @@ describe('BroadcastFraming multi-hero teamfight steadiness and Ult Spotlight vig
     const duelShakeX = lateralOffset(duelStage, duelStates);
     const tfShakeX = lateralOffset(tfStage, teamfightStates);
     expect(duelShakeX).toBeGreaterThan(0.01);
-    expect(tfShakeX / duelShakeX).toBeCloseTo(0.45, 2);
+    expect(tfShakeX / duelShakeX).toBeCloseTo(0.15, 2);
 
     // 3) Ult Spotlight gentle vignette pulse (0 <= t - e.tick < 14) in multi-hero teamfight
     tfStage.reset();
