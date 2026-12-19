@@ -1,17 +1,19 @@
 import type { Vec2 } from '@arena/protocol';
 import { closeRecast, openRecast, procMark, setMark } from '../advanced.js';
 import { heal, shield, slow } from '../combat.js';
-import { companions } from '../companions.js';
+import { close, open, ticksAt } from './m4-b-roster-common.js';
+import { isTeleportAnchoredMinion } from '../minion-aggro.js';
+import { commandCompanion, companions } from '../companions.js';
 import { forceMove } from '../displacement.js';
-import { activeKit, baseAttackDamage, grantGold, nextImpact, opposite, refresh, setStasis } from '../entities.js';
-import type { CastToken, DamageSpec, Hero, Unit } from '../entities.js';
+import { activeKit, baseAttackDamage, grantGold, isGroveCamp, nextImpact, opposite, refresh, setStasis } from '../entities.js';
+import type { CastToken, DamageSpec, Deployable, Hero, Unit } from '../entities.js';
 import { frozenCalculation, frozenValue } from '../frozen-numbers.js';
 import { distance2, point, segmentDistance2, toward } from '../navigation.js';
 import { hardControl } from '../s16-mechanics.js';
 import type { Missile } from '../skills.js';
 import type { RiftWorld } from '../world.js';
-import { line } from './m4-a-effects.js';
-import type { ChampionHooks, Part } from './types.js';
+import { line, placement } from './m4-a-effects.js';
+import type { CastEffect, ChampionHooks, Part } from './types.js';
 
 const ZERO_MAGIC_DAMAGE: DamageSpec = {
   type: 'magic',
@@ -248,8 +250,8 @@ export const lissandra: ChampionHooks = {
           hardControl(w, h, enemyTarget, 'stun', 30);
         }
       } else {
-        const missingScale = h.maxHp > 0 ? Math.min(1, (h.maxHp - h.hp) / (h.maxHp * 0.7)) : 0;
-        const rawHeal = (100 + 50 * (rank - 1) + 0.25 * h.stats.abilityPower) * (1 + missingScale);
+        const missingScale = 1 - h.hp / h.maxHp;
+        const rawHeal = frozenCalculation(h, 'R', 'HealAmount', h, rank) * (1 + missingScale);
         heal(w, h, h, Math.round(rawHeal));
         h.charge = null;
         h.dash = null;
@@ -293,11 +295,12 @@ export const lissandra: ChampionHooks = {
   },
   hit(w, h, u, token) {
     if (!h.lolRules || !token.slot || !u.hp) return;
-    if (token.slot === 'Q' && !lissandraQShattered.has(token)) {
-      lissandraQShattered.add(token);
+    if (token.slot === 'Q') {
       const rank = token.rank ?? h.skills.Q.rank;
       const slowBps = Math.round(Math.abs(frozenValue(h, 'Q', 'SlowPercentage', rank)) * 10000);
       slow(w, u, slowBps, 30, h);
+      if (lissandraQShattered.has(token)) return;
+      lissandraQShattered.add(token);
       const m = lissandraQMissiles.get(token);
       if (m && m.range < 850) {
         m.range = 850;
@@ -316,7 +319,73 @@ export const lissandra: ChampionHooks = {
 // ---------------------------------------------------------------------------
 
 const syndraComboTracker = new WeakMap<Hero, Map<number, { tick: number; rootCast: CastToken }>>();
-const syndraUpgradedE = new WeakSet<CastToken>();
+const lifted = new WeakMap<Hero, Unit>();
+const pushed = new WeakSet<Deployable>();
+
+function darkSpheres(w: RiftWorld, h: Hero) {
+  return companions(w, h, 'orb').filter(d => !d.attachedTo && !pushed.has(d) && d.expires > w.tick);
+}
+
+function grabTarget(w: RiftWorld, h: Hero, u: Unit | null, aim: Vec2) {
+  const range = activeKit(h).W.primitives[0]!.range;
+  const canLift = (x: Unit) => distance2(h.position, x.position) <= (range + x.radius) ** 2 && x.hp &&
+    !x.marks.force_of_will && (isGroveCamp(x) || (x.type === 'minion' && x.side !== h.side && !isTeleportAnchoredMinion(w,x))) &&
+    w.fog.visibleTo(h, x);
+  if (u && canLift(u)) return u;
+  const closest = (a: Unit, b: Unit) => distance2(a.position, aim) - distance2(b.position, aim) || a.index - b.index;
+  const orb = darkSpheres(w, h).filter(d => (d.born ?? 0) <= w.tick && distance2(d.position,h.position) <= range ** 2 &&
+    distance2(d.position,aim) <= frozenValue(h, 'W', 'ExtraSpherePickupRadius') ** 2).sort(closest)[0];
+  return orb ?? w.enemiesIn(h, aim, 500).filter(canLift).sort(closest)[0];
+}
+
+function dropObject(w: RiftWorld, h: Hero, u: Unit, pos: Vec2) {
+  if (lifted.get(h) === u) lifted.delete(h);
+  delete u.marks.force_of_will;
+  if (u.type === 'summon') {
+    u.attachedTo = undefined;
+    u.expires = w.tick + ticksAt(h, 'Q', 'SphereDuration');
+  } else if (u.type === 'minion') u.stunned = w.tick;
+  if (u.hp) w.place(u, w.nav.landing(h.position, pos, true));
+}
+
+function scatter(c: CastEffect, p: Part<'P06'>) {
+  const {w,h,origin,aim,rank,token} = c;
+  const angle = frozenValue(h,'E',(h.stacks.splinters ?? 0) >= 80 ? 'UpgradedConeAngle' : 'ConeAngle');
+  const cos = Math.cos(angle * Math.PI / 360);
+  const ox = aim.x - origin.x, oy = aim.y - origin.y;
+  const inCone = (pos: Vec2) => (pos.x-origin.x)*ox + (pos.y-origin.y)*oy >=
+    Math.sqrt(distance2(origin, pos) * (ox*ox + oy*oy)) * cos;
+  const damaged = new Set<number>(), stunned = new Set<number>();
+  for (const u of w.enemiesIn(h, origin, p.range)) {
+    if (!inCone(u.position) || !w.skills.hit(h,u,p.damage,rank,token)) continue;
+    damaged.add(u.index);
+    if (u.hp && p.control?.kind === 'knockback')
+      forceMove(w,h,u,toward(u.position,origin,-p.control.distance),p.control.durationTicks);
+  }
+  for (const d of darkSpheres(w,h)) {
+    if (distance2(origin,d.position) > 800 ** 2 || !inCone(d.position)) continue;
+    pushed.add(d);
+    // Q's sphere can be queued for a push, but cannot stun before it materializes.
+    w.later(Math.max(0, (d.born ?? 0) - w.tick), () => {
+      if (!d.hp) return;
+      const end = toward(origin, distance2(d.position,origin) ? d.position : aim, 1300);
+      const length = Math.ceil(Math.sqrt(distance2(end,d.position)));
+      const shot: Part<'P02'> = {...p,id:'P02',kind:'LINEAR_PIERCING_SHOT',range:length,width:140,
+        projectileSpeed:100,heroesOnly:false,damageFalloffBps:0,blockedByMinions:false,canPierceTerrain:true};
+      const m = w.skills.launch(h,shot,end,rank,token,length,undefined,d.position);
+      m.onTravel = (_from,to) => { if (d.hp) w.place(d,to); };
+      m.onContact = u => {
+        if (stunned.has(u.index) || !u.hp) return 'pierce';
+        if (!damaged.has(u.index) && !w.skills.hit(h,u,p.damage,rank,token)) return 'pierce';
+        damaged.add(u.index);
+        stunned.add(u.index);
+        if (u.hp) hardControl(w,h,u,'stun',ticksAt(h,'E','StunDuration'));
+        return 'pierce';
+      };
+      w.later(Math.ceil(length / shot.projectileSpeed), () => pushed.delete(d));
+    });
+  }
+}
 
 function ensureSyndraQCharges(h: Hero) {
   if ((h.stacks.splinters ?? 0) < 40) return;
@@ -376,13 +445,25 @@ export const syndra: ChampionHooks = {
     }
   },
   tick(w, h) {
-    if (!h.lolRules) return;
-    const lastLevel = h.stacks.syndra_last_level ?? 1;
-    if (h.level > lastLevel) {
-      const gained = (h.level - lastLevel) * 5;
-      h.stacks.syndra_last_level = h.level;
-      addSplinters(w, h, gained);
+    const u = lifted.get(h);
+    if (!u) return;
+    if (!h.hp || !u.hp || h.recallAt || h.teleportAt || (h.skills.W.recastUntil ?? 0) <= w.tick) {
+      dropObject(w,h,u,h.position);
+      close(h,'W');
+    } else if (u.type !== 'summon') {
+      w.place(u,h.position);
+      w.space.remove(u);
     }
+  },
+  death(w, h) {
+    const u = lifted.get(h);
+    if (u) dropObject(w, h, u, h.position);
+    close(h,'W');
+  },
+  canCast(w,h,slot,target,aim) {
+    if (slot === 'R') return target?.type === 'hero' && h.side !== target.side;
+    if (slot !== 'W') return true;
+    return h.skills.W.stage ? !!lifted.get(h)?.hp : !!grabTarget(w,h,target,aim);
   },
   kill(w, h, u) {
     if (!h.lolRules) return;
@@ -391,38 +472,70 @@ export const syndra: ChampionHooks = {
     }
   },
   cast(_w, h, slot) {
-    if (!h.lolRules) return;
-    if (slot === 'Q' && (h.stacks.splinters ?? 0) >= 40) {
-      ensureSyndraQCharges(h);
-      const q = h.skills.Q;
-      if (q.charges !== undefined) {
-        if (q.charges === 1 && q.rechargeTicks) {
-          q.rechargeTicks = Math.max(1, Math.round(q.rechargeTicks * 0.5));
-        }
-        q.cooldownTicks = q.charges > 0 ? Math.min(q.cooldownTicks, 25) : q.rechargeTicks ?? q.cooldownTicks;
-      }
-    }
+    const q = h.skills.Q;
+    if (slot === 'Q' && q.charges !== undefined)
+      q.cooldownTicks = q.charges ? Math.min(q.cooldownTicks, 25) : Math.max(25, q.rechargeTicks ?? q.cooldownTicks);
   },
-  primitive({ w, h, p, aim, origin, target, rank, token }) {
+  primitive(c) {
+    const {w,h,p,aim,origin,target,rank,token} = c;
     if (!h.lolRules) return;
-    const splinters = h.stacks.splinters ?? 0;
-
-    if (token.slot === 'E' && p.id === 'P06' && splinters >= 80 && !syndraUpgradedE.has(token)) {
-      syndraUpgradedE.add(token);
-      w.skills.apply(
-        h,
-        { ...p, range: Math.round(p.range * 1.2), angleDeg: Math.min(360, Math.round(p.angleDeg * 1.2)) },
-        aim,
-        target,
-        rank,
-        token,
-        origin,
-      );
+    if (token.slot === 'Q' && p.id === 'P27') {
+      const area = activeKit(h).Q.primitives.find(x => x.id === 'P04');
+      commandCompanion(c,p,placement(origin,aim,p.range));
+      const orb = companions(w,h,'orb').at(-1);
+      if (orb && area) {
+        orb.born = w.tick + area.detonationTicks;
+        orb.expires += area.detonationTicks;
+      }
+      return true;
+    }
+    if (token.slot === 'W' && p.id === 'P04') {
+      if (!token.stage) {
+        const u = grabTarget(w,h,target,aim);
+        if (!u) return true;
+        const duration = activeKit(h).W.recastWindowTicks!;
+        lifted.set(h,u);
+        open(w,h,'W',duration);
+        h.skills.W.recastReadyAt = w.tick + 5;
+        if (u.type === 'summon') {
+          u.attachedTo = h;
+          u.expires = w.tick + duration + 20;
+        } else {
+          u.target = null;
+          u.forcedMove = null;
+          w.displaced.delete(u);
+          u.airborneUntil = u.slow = u.slowBps = 0;
+          w.overlappingSlows.delete(u);
+          if (u.type === 'minion') u.stunned = w.tick + duration;
+          setMark(w,h,u,'force_of_will',1,1,duration+20);
+          w.space.remove(u);
+        }
+      } else {
+        const u = lifted.get(h);
+        lifted.delete(h);
+        close(h,'W');
+        if (!u?.hp) return true;
+        const end = placement(origin,aim,p.range);
+        const delay = Math.max(1, Math.ceil(Math.sqrt(distance2(origin,end)) / 100));
+        if (u.type === 'summon') { u.attachedTo = undefined; u.destination = end; u.speed = 100; pushed.add(u); }
+        else if (u.type === 'minion') u.stunned = w.tick + delay;
+        w.skills.fields.push(w.skills.field(h, 'P04', end, {shape:'circle',center:end,radius:p.radius},w.tick+delay));
+        w.later(delay, () => {
+          if (u.type === 'summon') { pushed.delete(u); u.destination = undefined; }
+          dropObject(w,h,u,end);
+          for (const enemy of w.enemiesIn(h,end,p.radius)) w.skills.hit(h,enemy,p.damage,rank,token);
+        });
+      }
+      return true;
+    }
+    if (token.slot === 'E' && p.id === 'P06') {
+      scatter(c,p);
       return true;
     }
 
     if (token.slot === 'R' && p.id === 'P01' && target) {
-      const orbs = companions(w, h, 'orb');
+      const orbs = darkSpheres(w,h).filter(o => (o.born ?? 0) <= w.tick && distance2(o.position,target.position) <= 1300 ** 2)
+        .sort((a,b) => distance2(a.position,target.position) - distance2(b.position,target.position) || a.index-b.index);
       const totalSpheres = Math.min(7, 3 + orbs.length);
       for (let i = 0; i < Math.min(4, orbs.length); i++) {
         orbs[i]!.hp = 0;
@@ -433,6 +546,12 @@ export const syndra: ChampionHooks = {
           if (!target.hp) return;
           const impactToken = i === 0 ? token : nextImpact(token);
           const bolt = w.skills.launch(h, p, target.position, rank, impactToken, undefined, undefined, sphereOrigin, target);
+          impactToken.onImpact = u => {
+            const angle = i * 2 * Math.PI / totalSpheres;
+            const pos = point(u.position.x + 145 * Math.cos(angle), u.position.y + 145 * Math.sin(angle));
+            const spawn = activeKit(h).Q.primitives.find(part => part.id === 'P27');
+            if (spawn) commandCompanion({...c,token:{...impactToken,slot:'Q'}},spawn,pos);
+          };
           bolt.homing = target;
         };
         if (i === 0) launchSphere();
@@ -453,19 +572,20 @@ export const syndra: ChampionHooks = {
         syndraComboTracker.set(h, map);
       }
       const prior = map.get(u.index);
-      if (prior && prior.rootCast !== rootCast && w.tick - prior.tick <= 80) {
-        map.delete(u.index);
-        addSplinters(w, h, 2);
-      } else if (!prior || w.tick - prior.tick > 80) {
-        map.set(u.index, { tick: w.tick, rootCast });
+      const duration = ticksAt(h,'P','MarkDuration');
+      if ((u.marks.splinter_lockout?.expiresTick ?? 0) <= w.tick) {
+        if (prior && prior.rootCast !== rootCast && w.tick - prior.tick <= duration) {
+          map.delete(u.index);
+          setMark(w,h,u,'splinter_lockout',1,1,ticksAt(h,'P','PassiveMarkCooldown'));
+          addSplinters(w, h, Math.round(frozenCalculation(h,'P','StacksPerProc')));
+          h.mana = Math.min(h.maxMana,h.mana + Math.round(frozenCalculation(h,'P','ManaPerProc')));
+        } else if (!prior || w.tick - prior.tick > duration) map.set(u.index,{tick:w.tick,rootCast});
       }
     }
 
-    if (token.slot === 'W' && splinters >= 60 && u.hp > 0) {
-      const rank = token.rank ?? h.skills.W.rank;
-      const baseRaw = frozenCalculation(h, 'W', 'ThrowDamage', u, rank);
-      const bonusTrueRatio = 0.15 + 0.015 * (h.stats.abilityPower / 100);
-      w.damage(h, u, Math.round(baseRaw * bonusTrueRatio), 'true', 'spell', false, token);
+    if (token.slot === 'W' && u.hp > 0) {
+      slow(w,u,Math.round(100 * frozenCalculation(h,'W','TotalSlowAmount',u)),ticksAt(h,'W','SlowDuration'),h);
+      if (splinters >= 60) w.damage(h,u,Math.round(frozenCalculation(h,'W','PassiveBonusDamage',u)),'true','spell',false,token);
     }
 
     if (token.slot === 'E' && splinters >= 80 && u.hp > 0) {

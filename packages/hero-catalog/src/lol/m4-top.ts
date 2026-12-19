@@ -42,8 +42,8 @@ export const m4Top = {
   }, { traits: { transformGear: { id: 'celestial_wings', scaleBps: 10000 } }, instantHookSlots: ['R'], signatures: { R: 'kayle_judgment' } }),
   kled: champion('kled_long_axe', 'heavy_twohand', 'heavy_blood', 'juggernaut', 'mid', {
     Q: (s) => s.direction('aa_shoot_recoil', s.shot('physical', 100), s.tether(10, 35, 800, 1000)),
-    W: (s) => s.self('support_bless', s.steroid(s.ticks('ActiveDuration'), s.bps('AttackSpeed')), s.empower('physical', s.ticks('ActiveDuration'), 1)),
-    E: (s) => s.point('dash_lean', s.dash(550, 'physical')),
+    W: (s) => ({ ...s.self('support_bless', s.steroid(s.ticks('ActiveDuration'), s.bps('AttackSpeed')), s.empower('physical', s.ticks('ActiveDuration'), 1)), passiveOnly: true }),
+    E: (s) => ({ ...s.point('dash_lean', s.dash(550, 'physical')), recastWindowTicks: s.ticks('RecastWindow') }),
     R: (s) => s.point('unstoppable_ram', s.charge('magic', s.value('TOOLTIPRange'), 250, 10)),
   }),
   ksante: champion('ksante_ntoafos', 'tower_shield', 'stone_quake', 'hook_engage', 'balanced', {

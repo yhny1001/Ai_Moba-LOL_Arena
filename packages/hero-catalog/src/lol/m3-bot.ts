@@ -27,9 +27,11 @@ export const m3Bot = {
     R: (s) => s.direction('high_arc_pounce', s.cone('physical', 1100, 65)),
   }),
   tristana: champion('graves_shotgun', 'heavy_cannon', 'gunpowder_shot', 'hyper_adc', 'late', {
-    Q: (s) => s.self('aa_shoot_recoil', s.steroid(140, 4000)),
+    Q: (s) => s.self('aa_shoot_recoil', s.steroid(s.ticks('BuffDuration'), s.bps('AttackSpeedMod'), 0, {
+      attackSpeedBpsByRank: s.values('AttackSpeedMod').map(rate => Math.round(rate * 10000)),
+    })),
     W: (s) => s.point('high_arc_pounce', s.dash(900), s.blast('magic', 350, 900, 7)),
-    E: (s) => s.unit('place_ground', s.pop('explosive_charge', 80, 3000, s.formula('physical', 'ActiveDamage'))),
+    E: (s) => s.unit('place_ground', s.pop('explosive_charge', s.ticks('ActiveDuration'), 0, s.formula('physical', 'ActiveDamage'))),
     R: (s) => s.unit('shoulder_cannon', s.kick('magic', 600)),
   }),
   kog_maw: champion('echo_reed_blowgun', 'long_rifle', 'void_venom', 'hyper_adc', 'late', {
@@ -70,7 +72,8 @@ export const m3Bot = {
     Q: (s) => s.direction('aa_shoot_recoil', s.shot('physical', 80)),
     W: (s) => s.direction('beam_brace', s.line('physical', 200, 1150)),
     E: (s) => s.point('dash_lean', s.dash(s.value('MaxDistance')), s.empower(s.formula('magic', 'BonusDamageTotal'), 100, 3)),
-    R: (s) => s.self('channel_aoe_burst', s.blast('magic', 825, 0), s.steroid(100, 3000, 1000)),
+    R: (s) => s.self('channel_aoe_burst', s.blast('magic', s.value('NovaRange'), 0),
+      s.steroid(s.ticks('RDuration'), Math.round(s.value('BaseASPercent') * 10000), Math.round(s.value('BaseBonusMS') * 10000))),
   }),
   senna: champion('jhin_whisper', 'long_rifle', 'spirit_flame', 'poke_adc', 'late', {
     Q: (s) => s.direction('beam_brace', s.line('physical', 100, 1300), s.aid('heal', 'BaseHeal', 600, 0, 3500)),

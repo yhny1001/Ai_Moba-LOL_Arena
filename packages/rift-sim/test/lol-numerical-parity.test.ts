@@ -204,6 +204,7 @@ it.each(['melee','ranged','siege','super'] as const)('spawns, scales and pays S1
 
 it('applies permanent plate thresholds, stacking Bulwark and outer turret decay', () => {
   const { w, h, ally } = statParityArena('darius','zed','lux');
+  h.skills.E.rank = 0; // Isolate turret resistance from Apprehend's innate penetration.
   for (const [suffix, hp, armor, mr] of [['mid-outer',9000,60,60],['mid-inner',5000,60,60],['mid-inhibitor',4750,60,60],
     ['gate-1',3500,60,60],['mid-crystal',4000,20,0],['nexus',5500,20,0]] as const) {
     expect(w.units.get('red-' + suffix)).toMatchObject({maxHp:hp,resistance:armor,magicResistance:mr});

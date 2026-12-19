@@ -30,7 +30,7 @@ export const noDamage: Damage = { type: 'physical', base: 0, perRank: 0, attackD
 // Target allegiance from the frozen ability descriptions. Secondary heals, shields
 // and explosions do not necessarily land on the selected unit.
 const castTargets: Readonly<Record<string, Partial<Record<SkillSlot, NonNullable<HeroKitMetadataV2['Q']['targetTeam']>>>>> = {
-  braum: { W: 'ally' }, ivern: { E: 'ally' }, janna: { E: 'ally' }, kayle: { W: 'ally', R: 'ally' },
+  alistar: { W: 'enemy' }, braum: { W: 'ally' }, ivern: { E: 'ally' }, janna: { E: 'ally' }, kayle: { W: 'ally', R: 'ally' },
   lee_sin: { W: 'ally' }, lulu: { W: 'either', E: 'either', R: 'ally' }, milio: { E: 'ally' },
   morgana: { E: 'ally' }, nami: { W: 'either', E: 'ally' }, nunu: { Q: 'enemy' },
   orianna: { E: 'ally' }, rakan: { E: 'ally' }, renata_glasc: { W: 'ally' }, senna: { Q: 'either' },

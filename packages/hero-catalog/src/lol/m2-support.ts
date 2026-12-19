@@ -95,11 +95,11 @@ export const m2Support = {
     Q: (s) => s.point('place_ground', s.blast('magic', 200, 875, 16, 30)),
     W: (s) => s.unit('support_bless', s.aid('heal', 'BaseHeal', 725, 0, 4000), s.blast('magic', 150)),
     E: (s) => s.unit('support_bless', s.empower('magic', 120, 3, { kind: 'slow', durationTicks: 20, slowBps: 1500 })),
-    R: (s) => s.direction('sweep_wide', s.line('magic', 500), s.blast('none', 250, 2550, 10, 10)),
+    R: (s) => s.direction('sweep_wide', s.line('magic', 500)),
   }),
   alistar: champion('malphite_gauntlets', 'martial_brawler', 'stone_quake', 'hook_engage', 'early', {
     Q: (s) => s.self('leap_slam', s.blast('magic', 375, 0, 1, 20)),
-    W: (s) => s.unit('headbutt_ram', s.dash(650), s.kick('magic', 650)),
+    W: (s) => s.unit('headbutt_ram', s.dash(650), s.kick('magic', s.value('KnockBackDistance'), 0, s.ticks('KnockUpDuration'))),
     E: (s) =>
       s.self('channel_aoe_burst', s.zone('magic', 350, 100, 10, { formula: 'TotalDamage', damagePeriod: 'total', followCaster: true }),
         s.empower(s.formula('magic', 'AttackBonusDamage'), 100, 1, { kind: 'stun', durationTicks: 20 })),

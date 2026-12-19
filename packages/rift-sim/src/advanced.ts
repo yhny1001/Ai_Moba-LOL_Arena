@@ -30,7 +30,7 @@ export function procMark(w: RiftWorld, h: Hero, u: Unit, id: string, stacks: num
   w.emit({ kind: 'mark_proc', tick: w.tick, position: u.position, markId: id, sourceSeat: h.seatId, targetId: u.id, stacks });
 }
 type Targeting = Hero['spec']['kit'][SkillSlot]['targeting'];
-function damageFromMark(w: RiftWorld, h: Hero, u: Unit, power: number, type: DamageSpec['type'], targeting: Targeting | null) {
+export function damageFromMark(w: RiftWorld, h: Hero, u: Unit, power: number, type: DamageSpec['type'], targeting: Targeting | null) {
   // The cast checked the champion's spell shield when it applied the mark. A passive proc has no cast.
   const dealt = w.damage(h, u, power, type, 'effect', targeting !== null);
   if (dealt > 0 && targeting === 'unit' && u.type === 'hero' && u.side !== h.side) unitSpellCallForHelp(w, h, u);
@@ -44,6 +44,7 @@ export function stackMark(w: RiftWorld, h: Hero, u: Unit, p: Part<'P22'>, rank: 
   const e = p.effect;
   if (e.kind !== 'buff') delete u.marks[p.markId];
   if (count < p.maxStacks || e.kind !== 'buff') procMark(w, h, u, p.markId, stacks);
+  h.hooks?.markProc?.(w, h, u, p.markId);
   if (e.kind === 'damage') damageFromMark(w, h, u, skillPower(h, e.damage, rank, u), e.damage.type,
     h.lolRules && slot ? activeKit(h)[slot].targeting : null);
   else if (e.kind === 'heal') heal(w, h, h, e.amount);
@@ -309,8 +310,8 @@ export function advanced(c: CastEffect, placement: Vec2) {
     }
   }
 }
-export function releaseAttack(w: RiftWorld, h: Hero, spendAmmo: boolean) {
-  const e = h.empower && h.empower.until > w.tick ? h.empower : null;
+export function releaseAttack(w: RiftWorld, h: Hero, spendAmmo: boolean, target: Unit) {
+  const e = h.empower && h.empower.until > w.tick && (!h.empower.championsOnly || target.type === 'hero') ? h.empower : null;
   if (e && !--e.left) { h.empower = null; if (e.token.slot) delete h.skills[e.token.slot].activeUntil; }
   const fourth = h.spec.resourceType === 'ammo' && h.maxMana === 4 && h.mana === 1;
   if (spendAmmo && h.spec.resourceType === 'ammo' && h.mana && !--h.mana) h.reloadUntil = w.tick + 40;

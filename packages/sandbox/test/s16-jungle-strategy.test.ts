@@ -13,7 +13,7 @@ const baseline = createLolBaselineWorkspace();
 function snapshot(seat: string, version: string) {
   const root = join(vault, seat, version);
   const paths = readdirSync(root, {recursive:true, encoding:'utf8'}).filter(path => path.endsWith('.js'));
-  return SeatWorkspace.fromFiles(Object.fromEntries(paths.map(path => [path, readFileSync(join(root,path),'utf8')])));
+  return SeatWorkspace.fromFiles(Object.fromEntries(paths.map(path => [path.replaceAll('\\', '/'), readFileSync(join(root,path),'utf8')])));
 }
 const checkpoints = readdirSync(vault, {withFileTypes:true}).filter(d => d.isDirectory()).flatMap(d =>
   ['best-checkpoint','latest'].map(version => ({name:d.name+'/'+version, id:d.name.slice(0,2) as SeatId,

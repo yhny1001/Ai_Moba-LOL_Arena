@@ -9,7 +9,7 @@ export interface CastEffect {
 export interface ChampionHooks {
   homingP01?: boolean;
   formKit?(w: RiftWorld, h: Hero, entering: boolean): Hero['spec']['kit'];
-  empoweredAttackDamage?(w: RiftWorld, h: Hero, target: Unit, empower: NonNullable<Hero['empower']>): number | undefined;
+  empoweredAttackDamage?(w: RiftWorld, h: Hero, target: Unit, empower: NonNullable<Hero['empower']>): number | { amount: number; type: DamageSpec['type'] } | undefined;
   init?(w: RiftWorld, h: Hero): void;
   death?(w: RiftWorld, h: Hero): void;
   fountainArrival?(w: RiftWorld, h: Hero): void;
@@ -21,6 +21,7 @@ export interface ChampionHooks {
   origins?(w: RiftWorld, h: Hero, slot: SkillSlot): readonly Vec2[] | undefined;
   primitive?(cast: CastEffect): boolean | void;
   hit?(w: RiftWorld, h: Hero, u: Unit, token: CastToken): void;
+  markProc?(w: RiftWorld, h: Hero, u: Unit, markId: string): void;
   attack?(w: RiftWorld, h: Hero, u: Unit, released?: ReleasedAttack): void;
   /** Runs once at the point of impact, including when the primary target dies. */
   attackImpact?(w: RiftWorld, h: Hero, u: Unit, released?: ReleasedAttack): void;
@@ -44,7 +45,7 @@ export interface ChampionHooks {
   allyAid?(w: RiftWorld, observer: Hero, source: Hero, target: Hero, amount: number, kind: 'heal' | 'shield', duration: number): void;
   sharedMinionXp?(w: RiftWorld, h: Hero, recipients: readonly Hero[], soloXp: number, sharedXp: number): void;
   minionSpawn?(w: RiftWorld, h: Hero, minion: Minion): void;
-  beforeDamage?(w: RiftWorld, h: Hero, source: Unit | null): void;
+  beforeDamage?(w: RiftWorld, h: Hero, source: Unit | null, amount: number, hit: Hit, type: DamageSpec['type']): number | void;
   takeDamage?(w: RiftWorld, h: Hero, amount: number): void;
   kill?(w: RiftWorld, h: Hero, u: Unit): void;
   nearbyDeath?(w: RiftWorld, h: Hero, u: Unit, killer: Hero | null): void;

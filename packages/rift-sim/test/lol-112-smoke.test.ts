@@ -59,6 +59,12 @@ describe('all 166 entries in seventeen real 5v5 worlds', () => {
               expect(h.skills[slot].rank).toBeGreaterThan(0);
               continue;
             }
+            if (h.spec.slug === 'kled' && slot === 'W') {
+              expect(h.spec.kit.W.passiveOnly).toBe(true);
+              expect(h.skills.W.cooldownTicks).toBeGreaterThan(0);
+              expect(w.skills.cast(h, {slot})).toBe(false);
+              continue;
+            }
             if (h.spec.slug === 'vayne' && slot === 'W') {
               expect(target.marks.silver_bolts?.stacks).toBeGreaterThan(0);
               continue;
@@ -93,6 +99,12 @@ describe('all 166 entries in seventeen real 5v5 worlds', () => {
             }
             if (slot === 'E' && h.spec.slug === 'sejuani') {
               basicAttack(w, h, target);
+            }
+            if (slot === 'Q' && h.spec.slug === 'ashe') {
+              const limit = w.tick + 180;
+              while (!w.observation(h.seatId).self.skills.Q.charges && w.tick < limit)
+                step(w, 1, { [h.seatId]: { cast: { slot: 'AA', targetUnitId: target.id } } });
+              expect(h.stacks.asheFocus).toBe(4);
             }
             if ((slot === 'W' || slot === 'E') && h.spec.slug === 'samira') {
               basicAttack(w, h, target);

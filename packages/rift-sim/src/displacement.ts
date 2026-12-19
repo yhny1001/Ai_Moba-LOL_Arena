@@ -25,6 +25,7 @@ export function forceMove(w: RiftWorld, h: Hero, u: Unit, end: Vec2, ticks: numb
   if (u.type === 'hero') { u.dash = u.charge = null; u.attackAt = u.recallAt = 0; }
   w.displaced.add(u);
   if (w.lolRules) onImmobilize(w, h, u);
+  return u.forcedMove;
 }
 export function airborneTicks(u: Hero, tick: number) {
   const move = u.forcedMove;
@@ -69,6 +70,9 @@ export function advanceDisplacements(w: RiftWorld) {
         if (dealt > 0 && f.unitTargeted && u.type === 'hero' && u.side !== f.source.side) unitSpellCallForHelp(w, f.source, u);
       }
     }
-    if (hitWall || elapsed === f.ticks) { u.forcedMove = null; w.displaced.delete(u); }
+    if (hitWall || elapsed === f.ticks) {
+      u.forcedMove = null; w.displaced.delete(u);
+      if (!hitWall && u.hp) f.onLand?.();
+    }
   }
 }

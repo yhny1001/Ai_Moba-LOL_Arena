@@ -1,5 +1,63 @@
 import { expect, it } from 'vitest';
+import { basicAttack } from '../src/combat.js';
+import { refresh } from '../src/entities.js';
 import { advance, lolArena } from './fixtures.js';
+
+it('gives Mini Gnar ranged 400-500 attack range, passive move speed, Q slow, Hyper haste, Hop AS, and switches to 175-range Mega Gnar with titan_aura gear', () => {
+  const { w, h, e } = lolArena('gnar', 'darius');
+  h.level = 1;
+  refresh(h, w.tick);
+  expect(h.stats.attackRange).toBe(400);
+  const lv1Ms = h.stats.moveSpeed;
+
+  h.level = 18;
+  refresh(h, w.tick);
+  expect(h.stats.attackRange).toBe(500);
+  expect(h.stats.moveSpeed).toBeGreaterThan(lv1Ms);
+
+  // Mini Q applies slow on hit.
+  w.place(h, { x: 8000, y: 8000 });
+  w.place(e, { x: 8420, y: 8000 });
+  expect(w.skills.cast(h, { slot: 'Q', targetPos: e.position })).toBe(true);
+  advance(w, 12);
+  expect(e.slow).toBeGreaterThan(w.tick);
+
+  // Mini W 3-stack Hyper grants movement speed haste.
+  h.skills.W.rank = 1;
+  h.skills.R.rank = 1;
+  h.fast = 0;
+  h.fastBps = 0;
+  basicAttack(w, h, e);
+  basicAttack(w, h, e);
+  basicAttack(w, h, e);
+  expect(h.fast).toBeGreaterThan(w.tick);
+  expect(h.fastBps).toBeGreaterThan(0);
+
+  // Mini E grants temporary attack speed steroid and expires cleanly.
+  const baseAs = h.stats.attacksPerThousandTicks;
+  h.skills.E.rank = 1;
+  expect(w.skills.cast(h, { slot: 'E', targetPos: { x: 8100, y: 8000 } })).toBe(true);
+  expect(h.stats.attacksPerThousandTicks).toBeGreaterThan(baseAs);
+  advance(w, 125);
+  expect(h.stats.attacksPerThousandTicks).toBe(baseAs);
+
+  // Mega Gnar drops to 175 melee range, expands Crunch to 675 range, and emits titan_aura gear.
+  h.mana = h.maxMana;
+  advance(w, 1);
+  expect(h.stats.attackRange).toBe(500);
+  expect(w.observation(h.seatId).myHeroSpec.E.castRangeByRank[0]).toBe(675);
+  expect(w.skills.cast(h, { slot: 'W', targetPos: e.position })).toBe(true);
+  expect(h.form?.p.formId).toBe('mega_gnar');
+  expect(h.form?.p.transformGear?.id).toBe('titan_aura');
+  expect(h.stats.attackRange).toBe(175);
+  expect(h.stats.moveSpeed).toBe(lv1Ms);
+
+  // Reverting to Mini Gnar restores ranged attack range and passive move speed.
+  advance(w, 300);
+  expect(h.form).toBeNull();
+  expect(h.stats.attackRange).toBe(500);
+  expect(h.stats.moveSpeed).toBeGreaterThan(lv1Ms);
+});
 
 it('switches from Hyper to Wallop on full rage and restores the on-hit passive after Mega Gnar', () => {
   const { w, h, e } = lolArena('gnar','lux');

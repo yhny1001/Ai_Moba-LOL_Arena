@@ -38,12 +38,14 @@ export function open(w: RiftWorld, h: Hero, slot: SkillSlot, ticks: number, stag
     if (state.recastUntil === until) {
       state.stage = 0;
       delete state.recastUntil;
+      delete state.recastReadyAt;
     }
   });
 }
 export function close(h: Hero, slot: SkillSlot) {
   h.skills[slot].stage = 0;
   delete h.skills[slot].recastUntil;
+  delete h.skills[slot].recastReadyAt;
 }
 export function statDrain(
   w: RiftWorld,

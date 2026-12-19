@@ -1,10 +1,13 @@
+import { ticksAt } from './m4-b-roster-common.js';
+import { onRuneMobility } from '../rune-effects.js';
 import { RANGED_ATTACK_MIN_RANGE } from '@arena/protocol';
 import type { Vec2 } from '@arena/protocol';
 import { closeRecast, openRecast, procMark, setMark } from '../advanced.js';
 import { vulnerable } from '../battlefield.js';
 import { applySpellOnHit, hastedCooldownTicks, heal, owner, rollCrit, slow } from '../combat.js';
 import type { Hit } from '../combat.js';
-import { airborne } from '../displacement.js';
+import { airborne, forceMove } from '../displacement.js';
+import { frozenCalculation, frozenValue } from '../frozen-numbers.js';
 import {
   activeKit,
   baseAttackDamage,
@@ -15,6 +18,7 @@ import {
   opposite,
   refresh,
   setStasis,
+  skillPower,
 } from '../entities.js';
 import type { CastToken, DamageSpec, Deployable, Hero, Recast, Structure, Unit } from '../entities.js';
 import { distance2, point, segmentDistance2, toward } from '../navigation.js';
@@ -37,40 +41,6 @@ const NO_MAGIC_DAMAGE: DamageSpec = Object.freeze({
   attackDamageBps: 0,
   abilityPowerBps: 0,
 });
-
-// ---------------------------------------------------------------------------
-// Per-world synchronous damage frame tracker (for Amumu Cursed Touch & Tantrum)
-// ---------------------------------------------------------------------------
-interface ActiveDamageFrame {
-  readonly dst: Unit;
-  readonly type: DamageSpec['type'];
-  readonly hit: Hit;
-}
-
-const trackedDamageWorlds = new WeakSet<RiftWorld>();
-const activeDamageFrames: ActiveDamageFrame[] = [];
-
-function ensureWorldDamageTracker(w: RiftWorld) {
-  if (trackedDamageWorlds.has(w)) return;
-  trackedDamageWorlds.add(w);
-  const baseDamage = w.damage.bind(w);
-  w.damage = (src, dst, amount, type, hit = 'effect', allowJunglePet = false, cast, killCredit) => {
-    activeDamageFrames.push({ dst, type, hit });
-    try {
-      return baseDamage(src, dst, amount, type, hit, allowJunglePet, cast, killCredit);
-    } finally {
-      activeDamageFrames.pop();
-    }
-  };
-}
-
-function currentDamageFrame(target?: Unit): ActiveDamageFrame | undefined {
-  for (let i = activeDamageFrames.length - 1; i >= 0; i--) {
-    const f = activeDamageFrames[i]!;
-    if (!target || f.dst === target) return f;
-  }
-  return undefined;
-}
 
 // ---------------------------------------------------------------------------
 // 1. Graves — New Destiny (2-Shell 4-Pellet Cone + Knockback) & E True Grit
@@ -445,43 +415,12 @@ export const jarvanIv: ChampionHooks = {
 // ---------------------------------------------------------------------------
 // 3. Amumu — Cursed Touch + Q Auto-Pull & 3s Static CD + E Tantrum CDR
 // ---------------------------------------------------------------------------
-const cursedHookedUnits = new WeakSet<Unit>();
-
 function applyCursedTouch(w: RiftWorld, h: Hero, u: Unit) {
-  if (!h.lolRules || !u.hp || u.side === h.side || u.type === 'structure' || u.type === 'ward') return;
-  ensureWorldDamageTracker(w);
-  setMark(w, h, u, 'cursed_touch', 1, 1, 60);
-  if (cursedHookedUnits.has(u)) return;
-  cursedHookedUnits.add(u);
-  const prior = u.afterHit;
-  let processing = false;
-  u.afterHit = (world, source, dealt, hitKind) => {
-    prior?.(world, source, dealt, hitKind);
-    if (processing || dealt <= 0 || !u.hp) return;
-    const mark = u.marks.cursed_touch;
-    if (!mark || mark.expiresTick <= world.tick) return;
-    const amumuHero = world.heroes[mark.sourceSeat];
-    const attackerSide = owner(source)?.side ?? source?.side;
-    if (!amumuHero || attackerSide !== amumuHero.side) return;
-    const frame = currentDamageFrame(u);
-    if (frame?.type !== 'magic') return;
-    const bonusTrue = Math.max(1, Math.round(dealt * 0.1));
-    processing = true;
-    try {
-      const creditHero = owner(source) ?? amumuHero;
-      world.damage(creditHero, u, bonusTrue, 'true', 'proc', false, undefined, creditHero);
-    } finally {
-      processing = false;
-    }
-  };
+  if (h.lolRules && u.hp && u.side !== h.side && u.type !== 'structure' && u.type !== 'ward')
+    setMark(w, h, u, 'cursed_touch', 1, 1, 60);
 }
 
 export const amumu: ChampionHooks = {
-  init(w, h) {
-    if (!h.lolRules) return;
-    ensureWorldDamageTracker(w);
-  },
-
   attackImpact(w, h, u) {
     applyCursedTouch(w, h, u);
   },
@@ -504,7 +443,7 @@ export const amumu: ChampionHooks = {
 
   hit(w, h, u, token) {
     if (!h.lolRules || !u.hp || u.side === h.side) return;
-    if (token.slot === 'W' || token.slot === 'E' || token.slot === 'R') {
+    if (token.slot === 'R' || (token.slot === 'W' && (u.marks.cursed_touch?.expiresTick ?? 0) > w.tick)) {
       applyCursedTouch(w, h, u);
     }
     if (token.slot === 'Q') {
@@ -525,19 +464,13 @@ export const amumu: ChampionHooks = {
     }
   },
 
-  beforeDamage(w, h, source) {
-    if (!h.lolRules || !h.skills.E.cooldownTicks) return;
-    ensureWorldDamageTracker(w);
-    const frame = currentDamageFrame(h);
-    const isBasicAttack = frame
-      ? frame.hit === 'attack'
-      : source !== null &&
-        (source.type === 'minion' ||
-          source.type === 'monster' ||
-          source.type === 'structure' ||
-          source.exposed === w.tick);
-    if (isBasicAttack) {
-      h.skills.E.cooldownTicks = Math.max(0, h.skills.E.cooldownTicks - 10);
+  beforeDamage(_w, h, _source, amount, hit, type) {
+    if (!h.lolRules || !h.skills.E.rank) return;
+    if (hit === 'attack' && h.skills.E.cooldownTicks)
+      h.skills.E.cooldownTicks = Math.max(0, h.skills.E.cooldownTicks - Math.round(20 * frozenValue(h, 'E', 'CDROnHit')));
+    if (type === 'physical') {
+      const block = Math.min(amount * frozenValue(h, 'E', 'FlatDamageReductionMax'), frozenCalculation(h, 'E', 'DamageReduction'));
+      return Math.round(amount - Math.max(0, block));
     }
   },
 };
@@ -693,11 +626,20 @@ export const wukong: ChampionHooks = {
 // 6. Sejuani — Fury of the North (Frost Armor + Frost Stacks + E + Icebreaker)
 // ---------------------------------------------------------------------------
 function applySejuaniFrost(w: RiftWorld, sej: Hero, u: Unit) {
-  if (!sej.lolRules || !u.hp || u.side === sej.side || u.type === 'structure' || u.type === 'ward') return;
+  if (!sej.lolRules || !sej.skills.E.rank || !u.hp || u.side === sej.side || (u.type !== 'hero' && u.type !== 'monster')) return;
+  if ((u.marks.permafrost_immunity?.expiresTick ?? 0) > w.tick) return;
   if ((u.marks.icebreaker?.expiresTick ?? 0) > w.tick) return;
   const prior = u.marks.sejuani_frost;
-  const count = prior && prior.expiresTick > w.tick ? prior.stacks : 0;
+  const count = prior?.sourceSeat === sej.seatId && prior.expiresTick > w.tick ? prior.stacks : 0;
   setMark(w, sej, u, 'sejuani_frost', Math.min(4, count + 1), 4, 100);
+}
+
+function freezeTarget(w: RiftWorld,h: Hero,u: Unit,ticks: number) {
+  hardControl(w,h,u,'stun',ticks);
+  if (!u.hp || u.stunned <= w.tick) return;
+  delete u.marks.sejuani_frost;
+  setMark(w,h,u,'icebreaker',1,1,40);
+  if (u.type === 'hero') setMark(w,h,u,'permafrost_immunity',1,1,ticksAt(h,'E','PerChampionCD'));
 }
 
 function consumeIcebreaker(w: RiftWorld, sej: Hero, u: Unit): boolean {
@@ -736,7 +678,7 @@ export const sejuani: ChampionHooks = {
           if (
             h.hp > 0 &&
             attacker.stats.attackRange < RANGED_ATTACK_MIN_RANGE &&
-            distance2(attacker.position, h.position) <= 450 ** 2
+            distance2(attacker.position, h.position) <= frozenValue(h,'E','AuraRange') ** 2
           ) {
             applySejuaniFrost(world, h, target);
           }
@@ -763,16 +705,7 @@ export const sejuani: ChampionHooks = {
     if (!champOrTower) return;
     h.stacks.sejuani_champ_tower_hit = w.tick;
     if ((h.stacks.frost_armor ?? 0) > 0 && !(h.stacks.frost_armor_linger ?? 0)) {
-      const until = w.tick + 50;
-      h.stacks.frost_armor_linger = until;
-      w.later(50, () => {
-        if ((h.stacks.frost_armor_linger ?? 0) === until) {
-          h.stacks.frost_armor = 0;
-          h.stacks.frost_armor_linger = 0;
-          delete h.marks.frost_armor;
-          refresh(h, w.tick);
-        }
-      });
+      h.stacks.frost_armor_linger = w.tick + ticksAt(h,'P','FrostArmorDuration');
     }
   },
 
@@ -780,8 +713,8 @@ export const sejuani: ChampionHooks = {
     if (!h.lolRules || !(h.stacks.frost_armor ?? 0)) return;
     const bonusArmor = Math.max(0, h.stats.armor - baseStat(h, 'armor'));
     const bonusMR = Math.max(0, h.stats.magicResist - baseStat(h, 'magicResist'));
-    h.stats.armor += 20 + Math.round(bonusArmor * 0.75);
-    h.stats.magicResist += 20 + Math.round(bonusMR * 0.75);
+    h.stats.armor += frozenValue(h,'P','BonusArmorBase') + Math.round(bonusArmor * frozenValue(h,'P','BonusArmorRatio'));
+    h.stats.magicResist += frozenValue(h,'P','BonusMRBase') + Math.round(bonusMR * frozenValue(h,'P','BonusMRRatio'));
   },
 
   moveSpeed(w, h) {
@@ -805,7 +738,7 @@ export const sejuani: ChampionHooks = {
         clearSejuaniSlows(w, h);
       }
     } else {
-      const oocTicks = Math.round(240 - (120 * (h.level - 1)) / 17);
+      const oocTicks = Math.round(20*frozenCalculation(h,'P','FrostArmorOOC'));
       if (w.tick - (h.stacks.sejuani_champ_tower_hit ?? -10000) >= oocTicks) {
         h.stacks.frost_armor = 1;
         h.stacks.frost_armor_linger = 0;
@@ -826,11 +759,67 @@ export const sejuani: ChampionHooks = {
     if (!h.lolRules || slot !== 'E') return true;
     if (!target || !target.hp || target.side === h.side) return false;
     const frost = target.marks.sejuani_frost;
-    return !!frost && frost.expiresTick > w.tick && frost.stacks >= 4;
+    return frost?.sourceSeat === h.seatId && frost.expiresTick > w.tick && frost.stacks >= 4;
   },
 
-  primitive({ w, h, p, target, rank, token }) {
-    if (!h.lolRules || token.slot !== 'E') return;
+  primitive({ w, h, p, target, rank, token, aim, origin }) {
+    if (!h.lolRules) return;
+    if (token.slot === 'Q' && p.id === 'P20') {
+      const distance = Math.min(frozenValue(h,'Q','MaxTravelDistance'),Math.sqrt(distance2(origin,aim)));
+      const ticks = Math.max(1,Math.ceil(distance*20/frozenValue(h,'Q','DashSpeed')));
+      h.dash = { end:w.nav.landing(origin,toward(origin,aim,distance),true), remaining:ticks, through:true, rank, token,
+        hit:new Set(), damage:p.damage, unstoppable:false, collideHeroes:true };
+      onRuneMobility(h,w.tick);
+      return true;
+    }
+    if (token.slot === 'W') {
+      if (p.id === 'P06') {
+        token.onImpact = u => {
+          if (!u.hp) return;
+          const end = toward(u.position,origin,-150);
+          if (u.type === 'minion') forceMove(w,h,u,end,4);
+          if (isKnockbackableMonster(u)) w.place(u,w.nav.landing(u.position,end));
+        };
+      } else if (p.id === 'P02') {
+        const second = nextImpact(token);
+        second.onImpact = u => slow(w,u,Math.round(frozenValue(h,'W','SlowAmount')*10000),ticksAt(h,'W','SlowDuration'),h);
+        w.later(6,() => {
+          if (h.hp && h.stasis <= w.tick) w.skills.launch(h,p,aim,rank,second);
+        });
+        return true;
+      }
+    }
+    if (token.slot === 'R') {
+      if (p.id !== 'P01') return true;
+      const zone = activeKit(h).R.primitives.find(x=>x.id==='P19');
+      const m = w.skills.launch(h,p,aim,rank,token);
+      m.interceptHeroes = true;
+      m.onContact = (u,pos) => {
+        if (u.type !== 'hero') return 'pierce';
+        if (!w.skills.hit(h,u,p.damage,rank,token)) return 'stop';
+        const long = distance2(origin,pos) >= (p.range / 4) ** 2;
+        const stun = ticksAt(h,'R',long?'EmpoweredStunDuration':'BaseStunDuration');
+        freezeTarget(w,h,u,stun);
+        u.revealedUntil = Math.max(u.revealedUntil,w.tick + stun);
+        if (long && zone?.damage) {
+          const damage = zone.damage, end = w.tick + ticksAt(h,'R','ZoneDuration');
+          w.skills.fields.push(w.skills.field(h,'P19',pos,{shape:'circle',center:pos,radius:zone.radius},end));
+          const storm = () => {
+            const blast = w.tick >= end;
+            for (const enemy of w.enemiesIn(h,pos,zone.radius)) {
+              if (blast && !w.skills.hit(h,enemy,damage,rank,nextImpact(token))) continue;
+              slow(w,enemy,100*frozenValue(h,'R',blast?'ExplosionSlowAmount':'ZoneSlowAmount'),
+                blast ? ticksAt(h,'R','ExplosionSlowDuration') : 5,h);
+            }
+            if (!blast) w.later(5,storm);
+          };
+          storm();
+        }
+        return 'stop';
+      };
+      return true;
+    }
+    if (token.slot !== 'E') return;
     if (p.id === 'P22') return true;
     if (p.id === 'P01') {
       const u = target ?? token.unitTarget;
@@ -840,8 +829,7 @@ export const sejuani: ChampionHooks = {
       delete u.marks.sejuani_frost;
       procMark(w, h, u, 'sejuani_frost', 4);
       if (w.skills.hit(h, u, p.damage, rank, token) && u.hp > 0) {
-        hardControl(w, h, u, 'stun', 20);
-        setMark(w, h, u, 'icebreaker', 1, 1, 40);
+        freezeTarget(w,h,u,ticksAt(h,'E','CCDuration'));
       }
       return true;
     }
@@ -849,7 +837,8 @@ export const sejuani: ChampionHooks = {
 
   hit(w, h, u, token) {
     if (!h.lolRules || !u.hp || u.side === h.side) return;
-    if (token.slot !== 'E' && consumeIcebreaker(w, h, u)) return;
+    if (token.slot === 'Q') airborne(w,u,ticksAt(h,'Q','KnockupDurationTOOLTIPONLY'),h);
+    if (token.slot !== 'E') consumeIcebreaker(w,h,u);
     if (token.slot === 'W') {
       applySejuaniFrost(w, h, u);
     }
@@ -1522,6 +1511,24 @@ function detonateGragasBarrel(w: RiftWorld, h: Hero, barrel: GragasBarrelState, 
 }
 
 export const gragas: ChampionHooks = {
+  incomingMultiplier(w, h, _source, _hit, type) {
+    if (!h.lolRules || type === 'true' || (h.stacks.gragasDefense ?? 0) <= w.tick) return 10000;
+    return Math.max(0, 10000 - Math.round(frozenCalculation(h, 'W', 'DamageReduction') * 10000));
+  },
+  attackReach(w, h) {
+    if (h.lolRules && h.empower?.token.slot === 'W' && h.empower.until > w.tick)
+      return h.stats.attackRange + frozenValue(h, 'W', 'AttackRangeBuff');
+  },
+  attackImpact(w, h, target, released) {
+    const empower = released?.empower;
+    if (!h.lolRules || empower?.token.slot !== 'W' || !empower.p.onHitDamage) return;
+    const d = empower.p.onHitDamage;
+    for (const u of w.enemiesIn(h, target.position, 250)) {
+      if (u === target || u.type === 'ward' || u.type === 'structure') continue;
+      const cap = u.type === 'monster' ? frozenValue(h, 'W', 'MonsterDamageCap') : Infinity;
+      w.damage(h, u, Math.min(cap, skillPower(h, d, empower.rank, u)), d.type, 'effect');
+    }
+  },
   canCast(_w, h, slot) {
     if (!h.lolRules || slot !== 'Q') return true;
     const barrel = gragasBarrels.get(h);
@@ -1530,7 +1537,18 @@ export const gragas: ChampionHooks = {
   },
 
   cast(w, h, slot, _target, token, aim) {
-    if (!h.lolRules || slot !== 'Q') return;
+    if (!h.lolRules) return;
+    if (!token.stage && w.tick >= h.passiveAt) {
+      // Spend the same passive timer as the catalog's on_cast fallback.
+      h.passiveAt = w.tick + Math.round(20 * frozenCalculation(h, 'P', 'HealCooldown'));
+      heal(w, h, h, frozenCalculation(h, 'P', 'HealAmount'));
+    }
+    if (slot === 'W') h.stacks.gragasDefense = w.tick + Math.round(20 * frozenValue(h, 'W', 'DefenseDuration'));
+    if (slot === 'E') token.onImpact = () => {
+      delete token.onImpact;
+      h.skills.E.cooldownTicks = Math.round(h.skills.E.cooldownTicks * (1 - frozenValue(h, 'E', 'CooldownRefund')));
+    };
+    if (slot !== 'Q') return;
     const existing = gragasBarrels.get(h);
 
     if (token.stage && existing && !existing.detonated) {
@@ -1664,9 +1682,19 @@ export const gragas: ChampionHooks = {
     });
   },
 
-  primitive({ h, token }) {
+  primitive({ w, h, token, origin, aim, p, rank }) {
     if (!h.lolRules) return;
     if (token.slot === 'Q') return true;
+    if (token.slot !== 'R') return;
+    if (p.id === 'P25') return true;
+    if (p.id === 'P04') {
+      const kick = h.spec.kit.R.primitives.find(x => x.id === 'P25')!;
+      const center = distance2(origin, aim) > p.range ** 2 ? toward(origin, aim, p.range) : aim;
+      token.onImpact = u => {
+        const from = distance2(u.position, center) ? center : token.origin ?? origin;
+        forceMove(w, h, u, toward(u.position, from, -kick.knockbackDistance), kick.knockbackTicks, undefined, rank);
+      };
+    }
   },
 
   death(w, h) {

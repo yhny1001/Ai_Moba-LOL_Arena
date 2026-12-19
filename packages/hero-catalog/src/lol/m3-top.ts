@@ -107,7 +107,9 @@ export const m3Top = {
   }),
   gnar: champion('eclipse_chakram', 'dual_agile', 'stone_quake', 'diver', 'mid', {
     Q: (s) => s.direction('boomerang_throw', s.line('physical', 110)),
-    W: (s) => s.unit('aa_shoot_recoil', { ...s.mark('hyper', 3, 70, { kind: 'damage', damage: s.formula('magic', 'MiniTotalDamage+MiniPercentHPDamage') }), attackTrigger:'always', spellStacks:['Q','E'] }),
+    W: (s) => s.unit('aa_shoot_recoil', { ...s.mark('hyper', 3, 70, { kind: 'damage', damage: {
+      ...s.formula('magic', 'MiniTotalDamage+MiniPercentHPDamage'), monsterCapByRank: s.values('MiniMonsterCap'),
+    } }), attackTrigger:'always', spellStacks:['Q','E'] }),
     E: (s) => s.point('high_arc_pounce', s.dash(475), s.blast('physical', 200, 475, 6)),
     R: (s) => s.direction('sweep_wide', { ...s.kick('physical', s.value('RKnockbackDistance'), s.ticks('RCCDuration')),
       radius: s.value('RAoESize'), wallDamage: s.formula('physical', 'Damage', 100 / (s.value('RWallHitDamageMultiplier') - 100)) }),

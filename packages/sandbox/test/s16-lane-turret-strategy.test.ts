@@ -17,7 +17,7 @@ const versions = ['best-checkpoint','latest'];
 function workspace(seat: string, version: string) {
   const root = join(vault,seat,version);
   const paths = readdirSync(root,{recursive:true,encoding:'utf8'}).filter(p => p.endsWith('.js'));
-  return SeatWorkspace.fromFiles(Object.fromEntries(paths.map(p => [p,readFileSync(join(root,p),'utf8')])));
+  return SeatWorkspace.fromFiles(Object.fromEntries(paths.map(p => [p.replaceAll('\\', '/'),readFileSync(join(root,p),'utf8')])));
 }
 function frame(id: SeatId = 'B4', tick = 12500) {
   const o = PlayerObservationSchema.parse(createSmokeObservation(id,tick));
@@ -1078,7 +1078,12 @@ it.each([
     const hp = e.hp, soldierHp = soldier.hp;
     seat.step(14);
     expect(seat.actions[0]?.cast?.slot).toBe(allowed ? slot : undefined);
-    expect(soldier.hp < soldierHp).toBe(allowed);
+    // The macro only checks tower risk. Primordial Burst also requires a champion target.
+    if (slug === 'veigar') {
+      expect(soldier.hp).toBe(soldierHp);
+      expect(h.skills.R.cooldownTicks).toBe(0);
+      expect(h.bill.skillHitRateBySlot.R.attempts).toBe(0);
+    } else expect(soldier.hp < soldierHp).toBe(allowed);
     expect(e.hp).toBe(hp);
     expect(w.turretCalls.size).toBe(0);
     expect(tower.target?.id).toBe(cannon.id);

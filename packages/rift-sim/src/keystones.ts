@@ -40,7 +40,7 @@ export function createKeystoneState(): KeystoneState {
     distanceRemainder: 0, graspSince: -1, graspLastCombat: -1000, goldRemainder: 0, swapReadyAt: V.unsealed_spellbook.firstSwapTicks,
     graspEmpowerUntil: 0, resetStacks: 0, conquerorEffectAt: -1000, swapCount: 0 };
 }
-const ranged = (h: Hero) => h.spec.baseStats.attackRange >= RANGED_ATTACK_MIN_RANGE;
+const ranged = (h: Hero) => (h.spec.slug === 'gnar' ? h.stats.attackRange : h.spec.baseStats.attackRange) >= RANGED_ATTACK_MIN_RANGE;
 const lvl = (h: Hero) => Math.max(1, Math.min(18, h.level));
 const at = (table: readonly number[], h: Hero) => table[lvl(h) - 1]!;
 const milli = (table: readonly number[], h: Hero) => at(table, h) / 1000;

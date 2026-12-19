@@ -1,6 +1,8 @@
+import { frozenValue } from './frozen-numbers.js';
 import { cancelHomeguard, updateHomeguard } from './homeguard.js';
 import { clearWardVision } from './vision-score.js';
 import { channelControlled } from './hooks/channel.js';
+import { zapDamage } from './hooks/zeri.js';
 import { pitMonsterRetired } from './s16-epics.js';
 import { closeRecast, consumeEmpower, endForm, insideStage, releaseAttack, setMark, stackMark } from './advanced.js';
 import { ITEM_CATALOG, LOL_S16_CONSTANTS, RANGED_ATTACK_MIN_RANGE, RIFT_MAP_SPEC, TICK_RATE_HZ, lolRespawnTicks, lolSharedXpFactorBps, lolStatCentiAtLevel, resolveItemSpec } from '@arena/protocol';
@@ -46,9 +48,13 @@ export function owner(u: Unit | null): Hero | null { return u?.type === 'hero' ?
 function corrosion(h: Hero, tick: number) {
   return h.corrosionUntil > tick ? h.corrosionHalfPoints / 2 : 0;
 }
+function diceMultiplier(u: Unit, tick: number) {
+  const mark = u.marks.dice;
+  return mark && mark.expiresTick > tick ? 1 - (mark.payload ?? 0) / 10000 : 1;
+}
 function armorAfterShred(h: Hero, tick: number) {
   const perStack = h.lolRules ? LOL_S16_CONSTANTS.blackCleaverShredPerStackBps / 10000 : 0.05;
-  return (h.stats.armor - corrosion(h, tick)) * (1 - (h.shredUntil > tick ? h.armorStacks * perStack : 0));
+  return (h.stats.armor - corrosion(h, tick)) * (1 - (h.shredUntil > tick ? h.armorStacks * perStack : 0)) * diceMultiplier(h, tick);
 }
 export function mitigated(source: Hero | null, target: Unit, raw: number, type: DamageSpec['type'], tick: number, platingResist = 0): number {
   let resist = 0, negativeResistance = 0;
@@ -58,7 +64,7 @@ export function mitigated(source: Hero | null, target: Unit, raw: number, type: 
     if (target.type === 'hero') {
       resist = armorAfterShred(target, tick);
       if (target.corrosionUntil > tick) negativeResistance = Math.min(0, resist);
-    } else resist = target.type === 'structure' ? target.resistance + platingResist : target.type === 'minion' || target.type === 'monster' ? target.armor : target.resists?.armor ?? 10;
+    } else resist = target.type === 'structure' ? target.resistance + platingResist : target.type === 'minion' || target.type === 'monster' ? target.armor * diceMultiplier(target, tick) : target.resists?.armor ?? 10;
     if (!ignoresPenetration) {
       const pctPen = Math.max(source?.items.armorPenBps ?? 0, extraPen?.armorPenBps ?? 0);
       const flatPen = (source?.items.armorPen ?? 0) + (extraPen?.flatArmorPen ?? 0);
@@ -178,7 +184,7 @@ function expireShields(w: RiftWorld, h: Hero) {
     h.shield -= w.overhealShield[i]!; w.overhealShield[i] = w.overhealUntil[i] = 0;
   }
 }
-function absorbShield(w: RiftWorld, h: Hero, amount: number, attacker?: Unit | null, hit?: Hit) {
+export function absorbShield(w: RiftWorld, h: Hero, amount: number, attacker?: Unit | null, hit?: Hit) {
   let reactions: ((attacker: Unit, hit: Hit) => void)[] | undefined;
   const absorbed = Math.min(h.shield, amount), i = h.index;
   if (h.lolRules && absorbed) {
@@ -301,6 +307,7 @@ export function basicAttack(w: RiftWorld, h: Hero, target: Unit, opening: Damage
     if (h.blinded > w.tick || h.suppressed > w.tick || h.polymorphed > w.tick ||
         (h.taunted > w.tick && (h.tauntMode === 'charm' || h.tauntMode === 'fear' || (!h.tauntMode && target !== h.tauntSource)))) return;
     if (target.type === 'ward') { w.damage(h, target, 1, 'physical', 'attack'); return; }
+    if (h.spec.slug === 'zeri' && h.hooks?.replaceAttack?.(w, h, target)) return;
   }
   const conquerorImpact = h.lolRules && beginConquerorImpact(h);
   const impactHook = h.hooks?.attackImpact;
@@ -309,13 +316,15 @@ export function basicAttack(w: RiftWorld, h: Hero, target: Unit, opening: Damage
   const structure = target.type === 'structure' ? structureAttack(h) : undefined;
   const power = structure?.power ?? h.stats.attackDamage, lolStruct = h.lolRules && target.type === 'structure';
   let raw = power;
-  let basicAttackDamage = power;
+  if (target.type === 'hero' && h.spec.slug === 'kled' && h.stacks.dismounted)
+    raw *= 1 - (h.stacks.attackPenalty ?? 0) / 10000;
+  let basicAttackDamage = raw;
   if (!lolStruct && h.lolRules && target.type === 'minion' && h.passives.has('focus_minion')) raw += 5;
   if (!lolStruct && h.lolRules && h.passives.has('magnification')) {
     raw *= 1 + 0.1 * Math.min(1, Math.sqrt(distance2(h.position, target.position)) / 750);
   }
   if (!lolStruct && h.passives.has('mist_edge')) raw += Math.min(target.type === 'hero' ? Infinity : 100, target.hp * 0.08);
-  const attack = released ?? (h.empower || h.spec.resourceType === 'ammo' ? releaseAttack(w,h,false) : undefined);
+  const attack = released ?? (h.empower || h.spec.resourceType === 'ammo' ? releaseAttack(w,h,false,target) : undefined);
   const fourth = attack?.fourth;
   if (fourth && !lolStruct) raw += (target.maxHp - target.hp) * (h.level >= 11 ? 0.25 : h.level >= 6 ? 0.2 : 0.15);
   let sunderedCrit = false;
@@ -341,7 +350,7 @@ export function basicAttack(w: RiftWorld, h: Hero, target: Unit, opening: Damage
       const bonus = critChanceBps(h) * (1 + (h.passives.has('crit_amp') ? LOL_S16_CONSTANTS.infinityEdgeCritBonusBps / 10000 : 0));
       raw += power * bonus / 10000 * (target.type === 'hero' && target.passives.has('crit_guard') ? 0.75 : 1);
     }
-    slow(w, target, Math.round((2000 + (h.level - 1) * 1000 / 17) * (crit ? 2 : 1)), 40, h);
+    slow(w, target, frostSlow(h, crit), 40, h);
   } else if (crit) {
     const guard = target.type === 'hero' && target.passives.has('crit_guard');
     if (h.lolRules) {
@@ -363,8 +372,9 @@ export function basicAttack(w: RiftWorld, h: Hero, target: Unit, opening: Damage
   if (opening && !lolStruct) w.damage(h, target, skillPower(h, opening, 1, h.lolRules ? target : undefined), opening.type, 'effect');
   if (h.nextHit) w.skills.armedStrike(h, target);
   const empoweredPower = attack?.empower && h.hooks?.empoweredAttackDamage?.(w, h, target, attack.empower);
-  if (empoweredPower !== undefined && empoweredPower !== null) raw += empoweredPower - power;
-  const dealt = w.damage(h, target, raw, empoweredPower != null || structure?.magic ? 'magic' : 'physical', 'attack');
+  const empoweredType = typeof empoweredPower === 'number' ? 'magic' : empoweredPower?.type;
+  if (empoweredPower != null) raw += (typeof empoweredPower === 'number' ? empoweredPower : empoweredPower.amount) - power;
+  const dealt = w.damage(h, target, raw, empoweredType ?? (structure?.magic ? 'magic' : 'physical'), 'attack');
   if (lolStruct && dealt && target.hp && target.overgrowthActive && target.overgrowthReadyAt !== undefined &&
       w.space.nearest(target.position, 900, siegeSupport, h.side)) {
     const sumMinus5 = w.teams[h.side].reduce((total, hero) => total + hero.level, 0) - 5;
@@ -423,7 +433,11 @@ export function basicAttack(w: RiftWorld, h: Hero, target: Unit, opening: Damage
     callForHelp(w, h, target);
   if (conquerorImpact) finishConquerorImpact(h, w.tick);
 }
+export function frostSlow(h: Hero, critical = false) {
+  return Math.round((2000 + (h.level - 1) * 1000 / 17) * (critical ? 2 : 1));
+}
 export function slow(w: RiftWorld, h: Unit, bps: number, ticks: number, caster?: Hero) {
+  if (h.type === 'hero' && h.stacks.frost_armor) return;
   if (caster && w.untargetableFrom(h, caster)) return;
   if (w.lolRules && h.type === 'hero' && h.passives.has('slow_resist')) bps = Math.max(1, Math.round(bps * 0.75));
   const until = w.tick + controlDuration(h, ticks, w.tick);
@@ -698,7 +712,7 @@ export function dealDamage(w: RiftWorld, source: Unit | null, target: Unit, raw:
   if (target.type === 'summon' && (target.variant === 'brush' || target.variant === 'spell_shard' || target.variant === 'sand_soldier')) return 0;
   if (target.hp > 0 && target.type === 'summon' && target.receiveHit) return target.receiveHit(w, source, raw, hit, cast);
   let berserkCredit: Hero | null | false = false;
-  if (target.hp <= 0 || (source?.side && source.side === target.side && (berserkCredit = berserkFriendlyCredit(w, source, target, hit)) === false) ||
+  if (target.hp <= 0 || target.marks.force_of_will || (source?.side && source.side === target.side && (berserkCredit = berserkFriendlyCredit(w, source, target, hit)) === false) ||
       (target.type === 'structure' && (!vulnerable(target) || (target.kind === 'nexus' && w.winner)))) return 0;
   const h = owner(source), t = w.tick;
   const creditHero = berserkCredit !== false ? berserkCredit : h;
@@ -740,7 +754,7 @@ export function dealDamage(w: RiftWorld, source: Unit | null, target: Unit, raw:
     }
     if (target.lolRules && target.shield) expireShields(w, target);
     if (amount > 0 && target.hooks?.incomingMultiplier) amount = Math.round(amount * target.hooks.incomingMultiplier(w, target, source, hit, type) / 10000);
-    if (amount > 0) target.hooks?.beforeDamage?.(w, target, source);
+    if (amount > 0) amount = target.hooks?.beforeDamage?.(w, target, source, amount, hit, type) ?? amount;
     if (!w.lolRules && type !== 'true' && w.soul[target.side] === 'mountain') amount = Math.round(amount * 0.9);
     if (hit === 'attack' && target.passives.has('attack_guard') && !(w.lolRules && source?.type === 'structure')) amount = target.lolRules ?
       Math.round(amount * (10000 - LOL_S16_CONSTANTS.steelcapsAttackReductionBps) / 10000) : Math.round(amount * 0.88);
@@ -1004,8 +1018,16 @@ export function dealDamage(w: RiftWorld, source: Unit | null, target: Unit, raw:
   if (dealt > 0) {
     h?.hooks?.outgoingDamage?.(w, h, target, dealt, hit);
     target.afterHit?.(w, source, dealt, hit);
-    if (source?.type === 'hero' && source.enchantedHit && (hit === 'attack' || hit === 'spell'))
-      source.enchantedHit(w, source, target, hit);
+    const curse = type === 'magic' && target.hp && target.marks.cursed_touch;
+    if (curse && curse.expiresTick > t) {
+      const mummy = w.heroes[curse.sourceSeat];
+      if (mummy && (h?.side ?? source?.side) === mummy.side)
+        w.damage(h ?? mummy, target, Math.max(1, Math.round(dealt * 0.1)), 'true', 'proc');
+    }
+    if (source?.type === 'hero' && (hit === 'attack' || hit === 'spell')) {
+      source.enchantedHit?.(w, source, target, hit, cast);
+      source.tidecallerHit?.(w, source, target, hit, cast);
+    }
   }
   if (soulAtImpact && h?.hp) {
     const eligible = soulAtImpact === 'ocean' ? dealt > 0 && hit !== 'deferred' : soulContact;
@@ -1125,6 +1147,7 @@ function killHero(w: RiftWorld, victim: Hero, killer: Hero | null, source: Unit 
   if (victim.form) endForm(w, victim);
   victim.empower = victim.forcedMove = null; victim.airborneUntil = victim.castLockUntil = 0; victim.marks = {};
   delete victim.enchantedHit;
+  delete victim.tidecallerHit;
   for (const slot of ['Q','W','E','R'] as const) {
     if (victim.skills[slot].stage || victim.recasts[slot]) closeRecast(victim,slot);
     delete victim.skills[slot].activeUntil;
@@ -1358,8 +1381,9 @@ export function unitSpellCallForHelp(w: RiftWorld, attacker: Hero, victim: Hero)
   callForHelp(w, attacker, victim);
 }
 export function hastedCooldownTicks(w: RiftWorld, h: Hero, slot: SkillSlot, baseTicks: number, t: number): number {
+  const sphereHaste = slot === 'Q' && h.spec.slug === 'syndra' ? h.skills.R.rank * frozenValue(h, 'R', 'QHastePerRank') : 0;
   return Math.max(1, Math.round(baseTicks * 100 /
-    (100 + (h.items.abilityHaste ?? 0) + s16ExtraAbilityHaste(h, slot, t) + (h.lolRules ? runeAbilityHaste(h, slot) : 0) + (h.blueBuff > t ? 15 : 0) + (w.lolRules ? h.dragonBuffs.hextech * dragons.hextech.abilityHaste + (h.elementalNav?.hextechField(h.position)?.abilityHaste ?? 0) : w.soul[h.side] === 'cloud' && slot === 'R' ? 20 : 0))));
+    (100 + sphereHaste + (h.items.abilityHaste ?? 0) + s16ExtraAbilityHaste(h, slot, t) + (h.lolRules ? runeAbilityHaste(h, slot) : 0) + (h.blueBuff > t ? 15 : 0) + (w.lolRules ? h.dragonBuffs.hextech * dragons.hextech.abilityHaste + (h.elementalNav?.hextechField(h.position)?.abilityHaste ?? 0) : w.soul[h.side] === 'cloud' && slot === 'R' ? 20 : 0))));
 }
 function advanceSkillStates(w: RiftWorld, h: Hero) {
   const t = w.tick;
@@ -1529,10 +1553,15 @@ function projectileContactTick(firstStep: number, from: Vec2, to: Vec2, speed: n
   return Infinity;
 }
 export function estimate(w: RiftWorld, h: Hero, slot: SkillSlot | 'AA', u: Unit, executionTick = w.tick): number {
-  if (w.untargetableFrom(u, h) || (w.lolRules && h.hooks?.channelGrove && isGroveCamp(u))) return 0;
+  if (u.marks.force_of_will || w.untargetableFrom(u, h) || (w.lolRules && h.hooks?.channelGrove && isGroveCamp(u))) return 0;
+  if (slot === 'R' && (h.spec.slug === 'veigar' || h.spec.slug === 'syndra') && u.type !== 'hero') return 0;
   if (h.lolRules && u.type === 'ward') return slot === 'AA' && h.blinded <= executionTick ? (h.passives.has('blackout') ? 3 : 1) : 0;
   if (slot === 'AA') {
     if (h.lolRules && (h.blinded > executionTick || h.polymorphed > executionTick || h.suppressed > executionTick)) return 0;
+    if (h.lolRules && h.spec.slug === 'zeri' && u.type !== 'structure') {
+      const zap = zapDamage(h, u);
+      return projectedDamage(w, h, u, zap.amount, zap.type, false);
+    }
     const structure = u.type === 'structure' ? structureAttack(h) : undefined;
     const attack = projectedDamage(w, h, u, structure?.power ?? h.stats.attackDamage, structure?.magic ? 'magic' : 'physical', true) +
       (h.lolRules ? s16EstimateAutoBonus(h, u, executionTick, (raw, type, atk) => projectedDamage(w, h, u, raw, type, atk)) : 0);
@@ -1560,7 +1589,7 @@ export function estimate(w: RiftWorld, h: Hero, slot: SkillSlot | 'AA', u: Unit,
     }
     return total + projectedSoulStrike(w, h, u, impact, total);
   }
-  if (h.lolRules && u.type === 'structure') return 0;
+  if (h.lolRules && u.type === 'structure' && !(h.spec.slug === 'zeri' && slot === 'Q')) return 0;
   const rank = h.skills[slot].rank;
   if (!rank) return 0;
   const monster = h.lolRules && u.type === 'monster' ? u : null;
@@ -1651,7 +1680,14 @@ export function estimate(w: RiftWorld, h: Hero, slot: SkillSlot | 'AA', u: Unit,
         raw = Math.max(raw, 40 + (rank - 1) * 15);
         if (u.type === 'monster') raw = Math.min(raw, 140 + (rank - 1) * 15);
       }
-      const damage = projectedDamage(w, h, u, (raw + bonus) * factor, type, false);
+      const burst = h.lolRules && h.spec.slug === 'zeri' && slot === 'Q';
+      if (burst && u.type !== 'structure' && critChanceBps(h) === 10000)
+        factor *= lolCritMultiplierBps(h) / 10000 * (u.type === 'hero' && u.passives.has('crit_guard') ? 0.75 : 1);
+      const damage = projectedDamage(w, h, u, (raw + bonus) * factor, type, burst);
+      if (burst && u.type !== 'structure' && (h.skills.E.activeUntil ?? 0) > executionTick) {
+        const emp = h.spec.kit.E.primitives.find(part => part.id === 'P29')?.onHitDamage;
+        if (emp) total += projectedDamage(w, h, u, skillPower(h, emp, h.skills.E.rank, u), emp.type, false);
+      }
       total += damage;
       if ((p.id === 'P07' || p.id === 'P19' || p.id === 'P20') && p.secondaryDamage) {
         total += projectedDamage(w,h,u,skillPower(h,p.secondaryDamage,rank,u),p.secondaryDamage.type,false);

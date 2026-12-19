@@ -667,6 +667,7 @@ function updateMonsters(w: RiftWorld) {
   }
   if (!w.activeMonsters.size) return;
   for (const m of w.activeMonsters) {
+    if (m.marks.force_of_will) continue;
     if (w.lolRules && (m.kind === 'baron' || m.kind === 'herald' || m.kind === 'voidgrubs')) { updatePitCombat(w, m); continue; }
     let target = m.target;
     const crab = w.lolRules && m.kind === 'scuttle', leashCenter = crab ? m.position : m.home;

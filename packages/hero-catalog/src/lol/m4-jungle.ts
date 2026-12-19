@@ -60,9 +60,9 @@ export const m4Jungle = {
   }, { passive: (r) => on('on_attack', { kind: 'primitive', primitive: { ...geometry, id: 'P04', kind: 'DELAYED_CIRCLE_BLAST', radius: innateValue(r, 'Radius'), detonationTicks: 1, knockupTicks: 0, damage: innateDamage('physical', 0, { attackDamageBps: Math.round((innateValue(r, 'TotalDamageNoCritADRatio') - 1) * 10000) }) } }, 20 * innateValue(r, 'Cooldown')) }),
   nunu: champion('nunu_signature', 'martial_brawler', 'martial_ki', 'diver', 'mid', {
     Q: (s) => s.unit('place_ground', s.blast(s.formula('magic', 'TotalChampionDamage'), 70, 125), s.aid('heal', 'BaseHealing', 1, 0, 'ChampionHealing')),
-    W: (s) => s.point('powerball_roll', s.charge('magic', s.value('MaximumSnowballRollDistance'), s.value('MaximumSnowballRadius'), 20)),
-    E: (s) => s.direction('rapid_cast', s.line('magic', 100), s.tether(15, 60, 650, 650)),
-    R: (s) => s.point('place_ground', s.blast('magic', 650, 0, Math.round(20 * s.value('ChannelDuration'))), s.aid('shield', 'BaseShieldAmount', 1, s.ticks('MaxShieldDuration'), 'TotalShieldAmount')),
+    W: (s) => ({ ...s.point('powerball_roll', s.charge('magic', s.value('MaximumSnowballRollDistance'), s.value('MaximumSnowballRadius'), 20)), recastWindowTicks: s.ticks('MaxDuration') }),
+    E: (s) => ({ ...s.direction('rapid_cast', s.line('magic', 100), s.tether(15, 60, 650, 650)), recastWindowTicks: s.ticks('TotalSpellDuration') }),
+    R: (s) => ({ ...s.point('place_ground', s.blast('magic', 650, 0, Math.round(20 * s.value('ChannelDuration'))), s.aid('shield', 'BaseShieldAmount', 1, s.ticks('MaxShieldDuration'), 'TotalShieldAmount')), recastWindowTicks: s.ticks('ChannelDuration') }),
   }, { passive: (r) => on('on_attack', { kind: 'stat_bonus', stat: 'attack_speed', bonusBps: Math.round(innateValue(r, 'ASIncrease') * 10000), durationTicks: innateValue(r, 'BloodBoilBaseDuration') * 20 }, Math.round(20 * r.passive.communityDragon!.cooldownTime![1]!)) }),
   rammus: champion('rammus_signature', 'tower_shield', 'stone_quake', 'hook_engage', 'balanced', {
     Q: (s) => s.point('powerball_roll', s.charge('magic', 1000, 180, Math.round(20 * s.value('StunDuration')))),

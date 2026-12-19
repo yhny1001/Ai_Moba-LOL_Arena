@@ -2,6 +2,7 @@ import { setMark, stackMark } from '../advanced.js';
 import { heal, slow, unitSpellCallForHelp } from '../combat.js';
 import { forceMove } from '../displacement.js';
 import { baseAttackDamage, refresh, skillPower } from '../entities.js';
+import { frozenValue } from '../frozen-numbers.js';
 import type { Hero, Unit } from '../entities.js';
 import { distance2, toward } from '../navigation.js';
 import type { RiftWorld } from '../world.js';
@@ -37,6 +38,18 @@ function bleed(w: RiftWorld, h: Hero, u: Unit) {
 }
 export const darius: ChampionHooks = {
   attack: bleed,
+  canCast(_w, h, slot, target) {
+    return !h.lolRules || slot !== 'R' || (target?.type === 'hero' && target.side !== h.side);
+  },
+  armorPenetrationBps(h) {
+    return h.lolRules && h.skills.E.rank ? 100 * frozenValue(h, 'E', 'PassivePercentArmorPen') : 0;
+  },
+  attackImpact(_w, h, u, released) {
+    const token = released?.empower?.token;
+    if (!h.lolRules || token?.slot !== 'W' || u.hp) return;
+    h.mana = Math.min(h.maxMana, h.mana + (token.manaCost ?? 0));
+    h.skills.W.cooldownTicks = Math.round(h.skills.W.cooldownTicks * (1 - frozenValue(h, 'W', 'PercentCDRefund') / 100));
+  },
   death(w, h) {
     const deadline = h.marks.guillotine_reset?.payload;
     if (deadline !== undefined) h.skills.R.cooldownTicks = Math.max(0, deadline - w.tick);
@@ -74,7 +87,7 @@ export const darius: ChampionHooks = {
       for (const u of w.enemiesIn(h, origin, p.radius)) {
         const outer = distance2(origin, u.position) >= p.innerRadius ** 2;
         if (w.skills.hit(h, u, p.damage, rank, token, outer ? 1 : p.innerDamageBps / 10000) && outer) {
-          bleed(w, h, u); if (u.type === 'hero') champions++;
+          bleed(w, h, u); if (u.type === 'hero' || (h.lolRules && u.type === 'monster')) champions++;
         }
       }
       heal(w, h, h, (h.maxHp - h.hp) * Math.min(3, champions) * 0.17);

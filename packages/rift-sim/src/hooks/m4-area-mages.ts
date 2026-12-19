@@ -1,10 +1,11 @@
 import { channelControlled } from './channel.js';
 import { frozenCalculation, frozenValue } from '../frozen-numbers.js';
 import type { Vec2 } from '@arena/protocol';
-import { heal } from '../combat.js';
+import { heal, slow as applySlow } from '../combat.js';
+import { closeRecast, setMark } from '../advanced.js';
 import { airborne, forceMove } from '../displacement.js';
 import type { CastToken, Hero, Unit } from '../entities.js';
-import { opposite, skillPower } from '../entities.js';
+import { nextImpact, opposite, skillPower } from '../entities.js';
 import { distance2, toward } from '../navigation.js';
 import { hardControl } from '../s16-mechanics.js';
 import type { RiftWorld } from '../world.js';
@@ -500,29 +501,84 @@ export const taliyah: ChampionHooks = {
   },
 };
 const doom = new WeakSet<CastToken>();
+
+function resetShadowSurge(w: RiftWorld, h: Hero) {
+  if (!h.hp || !h.skills.R.cooldownTicks) return;
+  const ready = w.tick + h.skills.R.cooldownTicks;
+  closeRecast(h, 'R');
+  h.skills.R.cooldownTicks = 0;
+  setMark(w, h, h, 'shadow_surge_reset', 1, 1, Math.round(20 * frozenValue(h, 'R', 'ResetWindow')), ready,
+    current => { if (current) h.skills.R.cooldownTicks = Math.max(0, ready - w.tick); });
+}
+
+function refundDoom(w: RiftWorld, h: Hero, u: Unit) {
+  const share = frozenValue(h, 'P', u.type === 'hero' ? 'GloomCDChamp' : 'GloomCDNonChamp');
+  h.stacks.doomReady = Math.max(w.tick, (h.stacks.doomReady ?? 0) - Math.round(20 * frozenCalculation(h, 'P', 'DoomCD') * share));
+}
+
+function consumeGloom(w: RiftWorld, h: Hero, u: Unit) {
+  const m = u.marks.gloom;
+  if (!m || m.sourceSeat !== h.seatId || m.expiresTick <= w.tick) return;
+  delete u.marks.gloom;
+  w.damage(h, u, frozenCalculation(h, 'P', 'GloomProcCalc'), 'magic', 'effect');
+  refundDoom(w, h, u);
+}
+
 export const vex: ChampionHooks = {
   cast(w, h, s, _u, t) {
+    if (s === 'R' && !t.stage) delete h.marks.shadow_surge_reset;
     if (s !== 'R' && (h.stacks.doomReady ?? 0) <= w.tick) {
       doom.add(t);
       h.stacks.doomReady = w.tick + Math.round(20 * frozenCalculation(h, 'P', 'DoomCD'));
     }
   },
+  primitive({ w, h, p, aim, origin, rank, token }) {
+    if (!h.lolRules) return;
+    if (token.slot === 'Q' && p.id === 'P02') {
+      const bolt = w.skills.launch(h, { ...p, width: 360 }, aim, rank, token);
+      bolt.onTravel = () => {
+        if (bolt.distance < 500) return;
+        bolt.p = p;
+        bolt.speed = 160;
+        if (bolt.geometry.shape === 'line') bolt.geometry = { ...bolt.geometry, width: p.width };
+        bolt.onTravel = undefined;
+      };
+      return true;
+    }
+    if (token.slot === 'E' && p.id === 'P04' && p === h.spec.kit.E.primitives[0]) {
+      const travel = Math.max(1, Math.ceil(Math.min(p.range, Math.sqrt(distance2(origin, aim))) / 65));
+      const radius = Math.min(frozenValue(h, 'E', 'MaxRadius'), frozenValue(h, 'E', 'StartingRadius') +
+        Math.round(travel * frozenValue(h, 'E', 'RadiusGrowthRate')));
+      w.skills.apply(h, { ...p, radius, detonationTicks: travel }, aim, null, rank, token);
+      return true;
+    }
+    if (token.slot === 'R' && p.id === 'P01') {
+      const range = h.spec.kit.R.castRangeByRank?.[rank - 1] ?? p.range;
+      const shadow = w.skills.launch(h, p, aim, rank, token, range);
+      shadow.onContact = u => {
+        if (u.type !== 'hero') {
+          w.skills.hit(h, u, p.damage, rank, nextImpact(token));
+          return 'pierce';
+        }
+        w.skills.hit(h, u, p.damage, rank, token);
+        return 'stop';
+      };
+      return true;
+    }
+  },
+  attackImpact: consumeGloom,
   hit(w, h, u, t) {
     if (doom.has(t)) flee(w, h, u, Math.round(20 * frozenCalculation(h, 'P', 'FearDuration')));
-    if (t.slot === 'E')
-      u.marks.gloom = {
-        stacks: 1,
-        maxStacks: 1,
-        sourceSeat: h.seatId,
-        expiresTick: w.tick + Math.round(20 * frozenValue(h, 'P', 'GloomDuration')),
-      };
-    if (t.slot === 'R' && t.stage)
-      u.marks.shadow_surge = {
-        stacks: 1,
-        maxStacks: 1,
-        sourceSeat: h.seatId,
-        expiresTick: w.tick + Math.round(20 * frozenValue(h, 'R', 'TakedownWindow')),
-      };
+    if (t.slot === 'Q' || t.slot === 'W') consumeGloom(w, h, u);
+    if (t.slot === 'E') {
+      if (!u.hp) { refundDoom(w, h, u); return; }
+      applySlow(w, u, Math.round(10000 * frozenValue(h, 'E', 'SlowAmount', t.rank)), Math.round(20 * frozenValue(h, 'E', 'SlowDuration')), h);
+      setMark(w, h, u, 'gloom', 1, 1, Math.round(20 * frozenValue(h, 'P', 'GloomDuration')));
+    }
+    if (t.slot === 'R' && u.type === 'hero') {
+      if (!u.hp) resetShadowSurge(w, h);
+      else setMark(w, h, u, 'shadow_surge', 1, 1, Math.round(20 * frozenValue(h, 'R', 'TakedownWindow')));
+    }
   },
   tick(w, h) {
     if (w.tick % 2) return;
@@ -535,19 +591,12 @@ export const vex: ChampionHooks = {
           expiresTick: w.tick + Math.round(20 * frozenValue(h, 'P', 'GloomDuration')),
         };
   },
-  outgoingDamage(w, h, u, _n, kind) {
-    const m = u.marks.gloom;
-    if (!m || m.sourceSeat !== h.seatId || m.expiresTick <= w.tick || (kind !== 'attack' && kind !== 'spell')) return;
-    delete u.marks.gloom;
-    w.damage(h, u, frozenCalculation(h, 'P', 'GloomProcCalc'), 'magic', 'effect');
-    h.stacks.doomReady = Math.max(
-      w.tick,
-      (h.stacks.doomReady ?? 0) -
-        Math.round(20 * frozenCalculation(h, 'P', 'DoomCD') * frozenValue(h, 'P', u.type === 'hero' ? 'GloomCDChamp' : 'GloomCDNonChamp')),
-    );
-  },
   championDeath(w, h, u) {
-    if ((u.marks.shadow_surge?.expiresTick ?? 0) > w.tick && u.marks.shadow_surge?.sourceSeat === h.seatId) h.skills.R.cooldownTicks = 0;
+    if ((u.marks.shadow_surge?.expiresTick ?? 0) > w.tick && u.marks.shadow_surge?.sourceSeat === h.seatId) resetShadowSurge(w, h);
+  },
+  death(w, h) {
+    const ready = h.marks.shadow_surge_reset?.payload;
+    if (ready !== undefined) h.skills.R.cooldownTicks = Math.max(0, ready - w.tick);
   },
 };
 const bloodCharges = new WeakMap<Hero, { start: number; token: CastToken }>();

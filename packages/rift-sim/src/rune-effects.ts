@@ -41,7 +41,7 @@ export interface RuneFx {
   cashBack: number;
 }
 
-const ranged = (h: Hero) => h.spec.baseStats.attackRange >= RANGED_ATTACK_MIN_RANGE;
+const ranged = (h: Hero) => (h.spec.slug === 'gnar' ? h.stats.attackRange : h.spec.baseStats.attackRange) >= RANGED_ATTACK_MIN_RANGE;
 const lvl = (h: Hero) => Math.max(1, Math.min(18, h.level));
 const at = (table: readonly number[], h: Hero) => table[lvl(h) - 1]!;
 const bonusAD = (h: Hero) => Math.max(0, h.stats.attackDamage - baseAttackDamage(h));

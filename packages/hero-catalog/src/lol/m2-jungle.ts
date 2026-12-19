@@ -55,7 +55,7 @@ export const m2Jungle = {
       Q: (s) => s.direction('hook_throw_pull', s.shot('magic')),
       W: (s) => s.self('channel_aoe_burst', s.zone('magic', 350, 60, 10, { damagePeriod: 'perSecond', followCaster: true })),
       E: (s) => s.self('spin_360', s.blast('magic', 350, 0)),
-      R: (s) => s.self('channel_aoe_burst', s.blast('magic', 550, 0), s.mark('sad_mummy', 1, 30, { kind: 'stun', durationTicks: 30 })),
+      R: (s) => s.self('channel_aoe_burst', { ...s.blast('magic', 550, 0), control: { kind: 'stun', durationTicks: s.ticks('RDuration') } }),
     },
     { signatures: { R: 'amumu_curse' } }
   ),
@@ -69,14 +69,14 @@ export const m2Jungle = {
       Q: (s) =>
         s.point(
           'place_ground',
-          s.zone('none', 250, 80, 20, { slowBps: 4000 }),
+          s.zone('none', 250, 80, 20),
           s.recast('cast', 100, { kind: 'detonate', radius: 250, damage: s.formula('magic', 'MinDamage') }, { cooldownMode: 'on_finish', autoDetonateOnExpire: true })
         ),
       W: (s) => s.self('shield_brace', s.empower({
         ...s.formula('magic', 'TotalDamage'), targetMaxHealthBpsByRank: s.formula('magic', 'MaxHPPercentDamage').targetMaxHealthBpsByRank,
       }, 100)),
       E: (s) => s.point('headbutt_ram', s.charge('magic', 600, 180, 20)),
-      R: (s) => s.point('boomerang_throw', s.blast('magic', 400), s.kick('none', 550)),
+      R: (s) => s.point('boomerang_throw', s.blast('magic', 400), s.kick('none', s.value('KnockbackDistance'))),
     },
     {
       passive: (row) =>

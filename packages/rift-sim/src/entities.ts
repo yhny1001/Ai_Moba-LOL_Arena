@@ -26,7 +26,7 @@ export interface CastToken { stasisWindow?: StasisCastWindow; slot: SkillSlot | 
   stage?: number; anchor?: Deployable; origin?: Vec2; recast?: Part<'P23'>; opened?: boolean; firstTarget?: Unit; unitTarget?: Unit;
   attack?: ReleasedAttack; contacts?: Set<number>; maxHits?: number; onImpact?: (u: Unit) => void; rank?: number; restored?: boolean;
   caster?: Hero; credit?: CastToken; tether?: Part<'P12'>; pendingStage?: number; cancelled?: boolean; checkChannel?: () => void; barrageFactor?: number;
-  keystoneTargets?: number; conquerorAt?: number; nextAttackControl?: HardControl; supportPoked?: boolean;
+  keystoneTargets?: number; conquerorAt?: number; nextAttackControl?: HardControl; supportPoked?: boolean; manaCost?: number;
   recastMissile?: import('./skills.js').Missile;
   chargeDamage?: { channel: Part<'P11'>; fraction: number } }
 /** A replacement effect revokes the prior cast permission, even at the same expiry. */
@@ -54,7 +54,7 @@ export function nextImpact(token: CastToken): CastToken {
 export interface ForcedMove {
   ignoreTeamWall?: boolean;
   from: Vec2; end: Vec2; start: number; ticks: number; hostile: boolean; source: Hero; slam?: Part<'P25'>; rank: number; hit: Set<number>;
-  unitTargeted?: boolean; hitWall?: boolean;
+  unitTargeted?: boolean; hitWall?: boolean; onLand?: () => void;
 }
 export type Recast = {
   p: Part<'P23'>; token: CastToken; target: Unit | null; point: Vec2; rank: number;
@@ -110,7 +110,8 @@ export interface Hero extends Body {
   nearsightUntil?: number; nearsightRadius?: number; dodgeAttackUntil?: number;
   tauntMode?: 'charm' | 'fear' | 'berserk';
   preventDeath?: (w: RiftWorld, h: Hero, source: Unit | null) => boolean;
-  enchantedHit?: (w: RiftWorld, bearer: Hero, target: Unit, hit: 'attack' | 'spell') => void;
+  enchantedHit?: (w: RiftWorld, bearer: Hero, target: Unit, hit: 'attack' | 'spell', cast?: CastToken) => void;
+  tidecallerHit?: Hero['enchantedHit'];
   lastActivatedItem?: ItemId;
   type: 'hero'; side: Side; seatId: SeatId; spec: LolChampionSpec; stats: Mutable<LolChampionSpec['baseStats']>;
   readonly lolRules: boolean; attackRemainder: number; hpRegenRemainder: number; mpRegenRemainder: number;
@@ -126,7 +127,7 @@ export interface Hero extends Body {
   attackMarks?: readonly {slot: SkillSlot; primitive: Part<'P22'>}[];
   chargeSlots: SkillSlot[]; reloadUntil: number; lastCombat: number; castLockUntil: number; revealedUntil: number;
   form: { p: Part<'P28'>; until: number; slot: SkillSlot | null } | null;
-  empower: { p: Part<'P29'>; left: number; until: number; rank: number; token: CastToken } | null;
+  empower: { p: Part<'P29'>; left: number; until: number; rank: number; token: CastToken; championsOnly?: boolean } | null;
   lastMarked: Unit | null; hookReady: number; counter: number;
   mana: number; maxMana: number; level: number; experience: number; cs: number; kills: number; deaths: number; assists: number;
   gold: number; earned: number; damageDealt: number; jungleCs: number; junglePetReady: number; visionScore: number; visionScoreCenti: number; wardsCleared: number; supportMinionsShared?: number; shield: number; shieldUntil: number; respawnAt: number; recallAt: number; lastRecall: number;
@@ -425,7 +426,7 @@ export function refresh(h: Hero, tick: number) {
   if (steroid) stats.moveSpeed += Math.round(stats.moveSpeed * steroid.moveSpeedBps / 10000);
   stats.attackRange = base.attackRange + g.attackRange * levels;
   const steroidAttackSpeed = activeSteroid?.spec.attackSpeedBpsByRank?.[activeSteroid.rank - 1] ?? steroid?.attackSpeedBps ?? 0;
-  let bonusAsBps = (b.attackSpeedBps ?? 0) + steroidAttackSpeed + (h.inspired > tick ? 2500 : 0) +
+  let bonusAsBps = (b.attackSpeedBps ?? 0) + steroidAttackSpeed + (h.inspired > tick ? 2500 : 0) + ((h.marks.call_of_the_freljord?.expiresTick ?? 0) > tick ? h.marks.call_of_the_freljord!.payload ?? 0 : 0) +
     (h.lolRules ? h.dragonBuffs.hextech * LOL_S16_CONSTANTS.dragons.hextech.attackSpeedBps + s16BonusAttackSpeedBps(h, tick) + runeAttackSpeed(h, tick) + (h.hooks?.bonusAttackSpeedBps?.(h) ?? 0) : 0);
   if (h.attackMarks) for (const {slot,primitive} of h.attackMarks) {
     bonusAsBps += primitive.passiveAttackSpeedBpsByRank?.[h.skills[slot].rank - 1] ?? 0;
@@ -474,6 +475,8 @@ export function refresh(h: Hero, tick: number) {
   }
   h.hooks?.stats?.(h, tick);
   if (h.lolRules) {
+    stats.armor += h.marks.stand_behind_me_armor?.payload ?? 0;
+    stats.magicResist += h.marks.stand_behind_me_mr?.payload ?? 0;
     const campfire = h.marks.milio_campfire_range;
     if (campfire?.payload && campfire.expiresTick > tick)
       stats.attackRange += Math.round(base.attackRange * campfire.payload / 10000);

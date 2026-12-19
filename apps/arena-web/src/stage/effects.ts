@@ -2515,8 +2515,12 @@ export class TacticalCommsFx {
       if (!s || e.kind !== 'skillshot') continue;
       this.faction = sideOf(e.owner);
       const shot=bindings.missiles.get(e.id), last=shot?.contacts.at(-1);
-      const terminatedOnLast = last && (last.kind === 'missile_blocked' || !index.frame(last.tick + 1)[i]);
-      if (terminatedOnLast && t>=last.tick) continue;
+      // A contact may precede the removal delta. A piercing shot still advances after impact.
+      const contact = last && t > last.tick - 1 ? last : undefined;
+      const after = contact && index.frame(contact.tick + 1)[i];
+      const at = contact && index.frame(contact.tick)[i];
+      const terminal = contact && (contact.kind === 'missile_blocked' || !after || (at?.x === after.x && at.y === after.y));
+      if (terminal && t >= contact.tick) continue;
       const theme=shot?.skill?.vfxTheme ?? champions[e.owner].vfxTheme;
       const base=skillPalette(champions[e.owner].class,e.owner);
       const palette=theme ? {...base,core:elementThemes[theme].core,accent:elementThemes[theme].accent} : base;
@@ -2548,10 +2552,8 @@ export class TacticalCommsFx {
           }
         }
       } else if (g.shape === 'line') {
-        const nextContact=shot?.contacts.find(c=>c.tick>t);
         const head = vec(s);
-        const terminatesNext = nextContact && (nextContact.kind === 'missile_blocked' || !index.frame(nextContact.tick + 1)[i]);
-        if (terminatesNext && nextContact.tick-t<1) head.lerp(vec(nextContact.position),1-(nextContact.tick-t));
+        if (terminal) head.lerp(vec(contact.position), 1 - (contact.tick - t));
         const cast = shot?.cast, slot = cast && skillSlot(cast.slot);
         if (cast && slot && shot.skill) {
           const hero = champions[e.owner], stage = stageOfCast(index, cast, shot.skill);

@@ -451,6 +451,8 @@ export class Fog {
     this.visibilityGeneration++;
   }
   visible(side: Side, u: Unit): boolean {
+    // Held units have left the battlefield. Do not advertise them as selectable lane or jungle targets.
+    if (u.marks.force_of_will) return false;
     if (u.side === side) return true;
     if (u.type === 'hero') return this.seen[u.index]!.visible;
     if (this.w.lolRules && u.type === 'monster' && u.marks.hunted && u.marks.hunted.expiresTick > this.w.tick &&
@@ -520,9 +522,10 @@ export class Fog {
       let runeStates: Record<string, { stacks?: number; cooldownTicks?: number; activeTicks?: number; value?: number }> | undefined;
       if (h.runeFx) { runeStates = {}; minorRuneStates(h, t, runeStates); }
       const stacks = cloneStacks(h.stacks);
-      if (h.spec.slug === 'yunara') {
-        // Her Q consumes the entire attack resource. The cast hook also knows when R waives it.
-        stacks.yunaraQResource = h.counter;
+      if (h.spec.slug === 'yunara' || h.spec.slug === 'ashe') {
+        // Project cast availability without starting the ordinary charge-recovery clock.
+        if (h.spec.slug === 'yunara') stacks.yunaraQResource = h.counter;
+        if (h.spec.slug === 'ashe' && h.steroid && h.steroid.expires > t) skills.Q.activeUntil = h.steroid.expires;
         skills.Q.maxCharges = 1;
         skills.Q.charges = h.hooks?.canCast?.(this.w, h, 'Q', null, h.position) ? 1 : 0;
       }

@@ -45,7 +45,7 @@ export const m2Top = {
     {
       Q: (s) => s.self('spin_360', s.blast('physical', 400, 0)),
       W: (s) => s.self('aa_slash_combo', s.empower(s.attackBonus('physical', 'BasicTotalDamage'), 120, 1, { kind: 'stun', durationTicks: 15 })),
-      E: (s) => s.direction('dash_lean', s.dash(450, 'physical')),
+      E: (s) => ({ ...s.direction('dash_lean', s.dash(450, 'physical')), recastWindowTicks: s.ticks('DiceTimer') }),
       R: (s) =>
         s.self('summon_raise', s.form('dominus', { durationTicks: 300, transformGear: { id: 'renekton_dominus', scaleBps: 12000 } })),
     },

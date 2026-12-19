@@ -54,7 +54,7 @@ export class PoseTimeline {
     const moving = movement !== undefined || state.pose === 'move';
     const heroIdx = this.index.heroes[id];
     const speed = moving && heroIdx >= 0 ? this.index.speed(heroIdx, t) : 0;
-    const ranged = hero.baseStats.attackRange >= 400;
+    const ranged = hero.baseStats.attackRange >= 400 || (championKey(hero) === 'gnar' && !(form?.active && form.formId === 'mega_gnar'));
     const aaLife = ranged ? 8 : 9;
     const input: LayeredAnimInput = {
       timeSec: t / 20,

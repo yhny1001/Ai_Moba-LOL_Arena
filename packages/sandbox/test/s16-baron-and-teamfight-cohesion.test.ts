@@ -70,7 +70,7 @@ function pit(active?: (id: SeatId) => boolean, slugs = lineup, equipment = build
   return { w, vm, m, at, redRetreat, orders };
 }
 
-it.each(['uncontested', 'wall', 'peel', 'secure'] as const)('executes a full-health 20-minute Baron call (%s)', async mode => {
+it.each(['uncontested', 'wall', 'peel', 'lateContest', 'secure'] as const)('executes a full-health 20-minute Baron call (%s)', async mode => {
   const { w, vm, m, at, redRetreat, orders } = pit(), jungler = w.heroes.B2;
   try {
     const actual = w.damage.bind(w), attacks = new Set<string>(), spellTicks = new Set<number>();
@@ -98,7 +98,11 @@ it.each(['uncontested', 'wall', 'peel', 'secure'] as const)('executes a full-hea
     });
     expect(distance(jungler.position, m.home)).toBeGreaterThan(550);
     for (let n = 0; n < 600 && m.hp; n++) {
-      if (!exposed && mode !== 'uncontested' && m.hp <= m.maxHp * (mode === 'secure' ? .18 : .8)) {
+      // Darius's passive armor penetration shifts the 18% crossing ahead of the team's finishing volley.
+      // Keep that contest and exercise the committed finish at two Smites of remaining health.
+      const entryHp = mode === 'secure' ? smiteDamage(jungler, w.tick) * 2 : m.maxHp * (mode === 'lateContest' ? .18 : .8);
+      if (!exposed && mode !== 'uncontested' && m.hp <= entryHp) {
+        if (mode === 'secure') expect(m.hp).toBeGreaterThan(smiteDamage(jungler, w.tick));
         exposed = true; contactTick = w.tick;
         for (const p of w.projectiles) preExposedTokens.add(p.token.credit ?? p.token);
         for (const [i, h] of w.teams.red.slice(0, mode === 'wall' ? 2 : 3).entries()) w.place(h, at(mode === 'wall' ? 1430 : 450, i * 55));
@@ -151,7 +155,12 @@ it.each(['uncontested', 'wall', 'peel', 'secure'] as const)('executes a full-hea
       expect(history).toContain('争夺史诗资源');
       expect(history.slice(history.indexOf('争夺史诗资源'))).not.toContain('推线');
     }
-    expect(peeled).toBe(mode === 'peel');
+    expect(peeled).toBe(mode === 'peel' || mode === 'lateContest');
+    if (mode === 'lateContest') {
+      expect(focusSeats.has('B2')).toBe(true);
+      const history = tagHistory.B2;
+      expect(history.lastIndexOf('争夺史诗资源')).toBeGreaterThan(history.lastIndexOf('集火英雄'));
+    }
     expect(w.heroList.flatMap(h => h.bill.faults)).toEqual([]);
     console.info('Baron', mode, (w.tick - 24000) / 20, 's, Smite distance', executeDistance, 'spell ticks', spellTicks.size, 'seats', [...spellSeats], 'visible frames', visibleFrames);
   } finally { await vm.close(); }

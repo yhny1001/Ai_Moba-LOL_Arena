@@ -25,10 +25,11 @@ export const m2Bot = {
     'balanced',
     {
       Q: (s) => s.self('aa_shoot_recoil', s.steroid(s.ticks('BuffDuration'), Math.round(s.value('BonusAS') * 100), 0,
-        { onHitDamage: s.attackBonus('physical', 'EmpoweredDamage') })),
+        { attackSpeedBpsByRank: s.values('BonusAS').map(percent => Math.round(percent * 100)),
+          onHitDamage: s.attackBonus('physical', 'EmpoweredDamage') })),
       W: (s) => s.direction('sweep_wide', s.cone('physical', 1200, 57, 2000, 40)),
       E: (s) => s.point('aa_shoot_recoil', s.ward(1000, 100)),
-      R: (s) => s.direction('aa_shoot_recoil', { ...s.line('magic', 260), heroesOnly: true }, s.tether(20)),
+      R: (s) => s.direction('aa_shoot_recoil', { ...s.line('magic', 260), heroesOnly: true }),
     },
     { signatures: { R: 'ashe_arrow' } }
   ),

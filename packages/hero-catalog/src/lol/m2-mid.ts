@@ -40,8 +40,8 @@ export const m2Mid = {
   ),
   syndra: champion('syndra_crown', 'staff_orb', 'void_venom', 'control_orb', 'late', {
     Q: (s) => ({ ...s.point('rapid_cast', s.spawn('orb', 120, 7), s.blast('magic', 210, 800, 12)), castWhileMoving: true }),
-    W: (s) => ({ ...s.point('rapid_cast', s.blast('magic', 225)), castWhileMoving: true }),
-    E: (s) => s.direction('sweep_wide', { ...s.cone('magic', 650, 60), control: { kind: 'knockback', distance: 400, durationTicks: 8 } }),
+    W: (s) => ({ ...s.point('rapid_cast', s.blast('magic', 225)), castWhileMoving: true, recastWindowTicks: 100 }),
+    E: (s) => s.direction('sweep_wide', { ...s.cone('magic', 650, s.value('ConeAngle')), control: { kind: 'knockback', distance: 400, durationTicks: 8 } }),
     R: (s) => s.unit('summon_raise', s.shot('magic', 75)),
   }),
   annie: champion(

@@ -1,0 +1,290 @@
+import { expect, it } from 'vitest';
+import { spawnMinion } from '../src/battlefield.js';
+import { advance, statParityArena } from './fixtures.js';
+
+it.each([55, 65, 75])('cleanses Alistar and reduces non-true damage by %i percent for 7 seconds', reduction => {
+  const { w, h, e } = statParityArena('alistar', 'darius');
+  h.stunned = h.suppressed = h.rooted = h.silenced = h.slow = 50;
+  h.skills.R.rank = (reduction - 45) / 10;
+  expect(w.skills.cast(h, { slot: 'R' })).toBe(true);
+  expect(h.stunned + h.suppressed + h.rooted + h.silenced + h.slow).toBe(0);
+  h.stats.armor = h.stats.magicResist = 0;
+  expect(w.damage(e, h, 100, 'physical')).toBe(100 - reduction);
+  expect(w.damage(e, h, 100, 'magic')).toBe(100 - reduction);
+  expect(w.damage(e, h, 100, 'true')).toBe(100);
+  advance(w, 140);
+  h.stats.armor = 0;
+  expect(w.damage(e, h, 100, 'physical')).toBe(100);
+});
+
+it('stuns and curses every Amumu R victim and only refreshes an existing curse with W', () => {
+  const { w, h, e, other } = statParityArena('amumu', 'lux');
+  w.place(other, { x: 7350, y: 8000 });
+  expect(w.skills.cast(h, { slot: 'R' })).toBe(true);
+  advance(w, 1);
+  for (const foe of [e, other]) {
+    expect(foe.stunned - w.tick).toBe(30);
+    expect(foe.marks.cursed_touch?.expiresTick).toBe(61);
+  }
+  w.place(other, { x: 8100, y: 8000 });
+  expect(w.skills.cast(h, { slot: 'W' })).toBe(true);
+  advance(w, 11);
+  expect(e.marks.cursed_touch?.expiresTick).toBe(71);
+  expect(other.marks.cursed_touch?.expiresTick).toBe(61);
+});
+
+it('blocks each Volley arrow on first contact, never hitting one unit twice', () => {
+  const { w, h, e, other } = statParityArena('ashe', 'lux');
+  w.place(other, { x: 8400, y: 8000 });
+  e.stats.armor = 0;
+  const hp = e.hp, behind = other.hp;
+  expect(w.skills.cast(h, { slot: 'W', targetPos: e.position })).toBe(true);
+  expect(w.skills.missiles).toHaveLength(7);
+  advance(w, 14);
+  expect(hp - e.hp).toBe(60);
+  expect(e.slow).toBeGreaterThan(w.tick);
+  expect(other.hp).toBe(behind);
+});
+
+it('moves Hawkshot sight before the five-second destination reveal', () => {
+  const { w, h } = statParityArena('ashe', 'darius');
+  expect(w.skills.cast(h, { slot: 'E', targetPos: { x: 10400, y: 8000 } })).toBe(true);
+  const hawk = w.deployables.find(d => d.owner === h && d.kind === 'beacon')!;
+  expect(h.skills.E.charges).toBe(1);
+  advance(w, 20);
+  expect(hawk.position.x).toBe(9000);
+  advance(w, 20);
+  expect(hawk.position.x).toBe(10400);
+  expect(hawk.expires - w.tick).toBe(100);
+});
+
+it.each([[300, 20], [3200, 70]])('stops Ashe R at the first champion at %i units and only slows nearby victims', (range, duration) => {
+  const { w, h, e, other } = statParityArena('ashe', 'darius');
+  const rear = w.heroes.R3;
+  w.place(h, { x: 4500, y: 8000 });
+  w.place(e, { x: 4500 + range!, y: 8000 });
+  w.place(other, { x: e.position.x, y: 8300 });
+  w.place(rear, { x: e.position.x + 700, y: 8000 });
+  const nearby = other.hp, hp = rear.hp;
+  expect(w.skills.cast(h, { slot: 'R', targetPos: e.position })).toBe(true);
+  for (let i = 0; i < 65 && !e.stunned; i++) advance(w, 1);
+  expect(e.stunned - w.tick).toBe(duration);
+  expect(other.hp).toBeLessThan(nearby);
+  expect(other.stunned).toBe(0);
+  expect(other.slow).toBeGreaterThan(w.tick);
+  advance(w, 12);
+  expect(rear.hp).toBe(hp);
+  expect(w.skills.missiles.some(m => m.owner === h)).toBe(false);
+});
+
+it('Braum W guards both champions for three seconds and cannot jump to himself', () => {
+  const { w, h, ally } = statParityArena('braum', 'darius');
+  w.place(ally, { x: 7300, y: 8000 });
+  const before = [h.stats.armor, ally.stats.magicResist];
+  expect(w.skills.cast(h, { slot: 'W', targetUnitId: h.id })).toBe(false);
+  expect(w.skills.cast(h, { slot: 'W', targetUnitId: ally.id })).toBe(true);
+  advance(w, 6);
+  expect([h.stats.armor, ally.stats.magicResist]).toEqual(before.map(x => x + 20));
+  advance(w, 60);
+  expect([h.stats.armor, ally.stats.magicResist]).toEqual(before);
+});
+
+it('Braum E absorbs the first front missile, mitigates the second and leaves rear hits alone', () => {
+  const { w, h, e, ally } = statParityArena('braum', 'ezreal');
+  w.place(ally, { x: 7330, y: 8000 });
+  w.fog.refresh();
+  expect(w.skills.cast(h, { slot: 'E', targetPos: e.position })).toBe(true);
+  const fire = () => {
+    e.skills.Q.cooldownTicks = 0;
+    expect(w.skills.cast(e, { slot: 'Q', targetPos: ally.position })).toBe(true);
+    advance(w, 9);
+  };
+  fire();
+  expect(h.healthDamageTaken).toBe(0);
+  fire();
+  expect(h.healthDamageTaken).toBeGreaterThan(0);
+  expect(ally.healthDamageTaken).toBe(0);
+  const reduced = h.healthDamageTaken;
+  w.place(e, { x: 7060, y: 8000 });
+  w.place(ally, { x: 8050, y: 8000 });
+  fire();
+  expect(h.healthDamageTaken - reduced).toBeGreaterThan(reduced);
+});
+
+it('Braum still receives crowd control from the fully blocked projectile', () => {
+  const { w, h, e, ally } = statParityArena('braum', 'ashe');
+  w.place(ally, { x: 7300, y: 8000 });
+  w.fog.refresh();
+  w.skills.cast(h, { slot: 'E', targetPos: e.position });
+  w.skills.cast(e, { slot: 'R', targetPos: ally.position });
+  advance(w, 12);
+  expect(h.healthDamageTaken).toBe(0);
+  expect(h.stunned).toBeGreaterThan(w.tick);
+  expect(ally.stunned).toBe(0);
+});
+
+it('Essence Flux ignores minions, sticks to just one champion and guides Arcane Shift to that champion', () => {
+  const { w, h, e, other } = statParityArena('ezreal', 'darius');
+  w.place(other, { x: 8110, y: 8000 });
+  const minion = spawnMinion(w, 'red', 'mid', 'melee', { x: 7760, y: 8000 });
+  minion.stunned = 100;
+  h.mana = 180;
+  w.fog.refresh();
+  w.skills.cast(h, { slot: 'W', targetPos: other.position });
+  advance(w, 9);
+  expect(e.marks.essence_flux).toBeDefined();
+  expect(other.marks.essence_flux).toBeUndefined();
+  expect(e.healthDamageTaken).toBe(0);
+  const mana = h.mana;
+  w.skills.cast(h, { slot: 'E', targetPos: { x: 7750, y: 8000 } });
+  advance(w, 10);
+  expect(h.position).toEqual({ x: 7750, y: 8000 });
+  expect(h.mana).toBe(mana + 60);
+  expect(e.marks.essence_flux).toBeUndefined();
+  expect(e.healthDamageTaken).toBeGreaterThan(100);
+  expect(minion.hp).toBe(minion.maxHp);
+  expect(other.healthDamageTaken).toBe(0);
+});
+
+it.each([1, 2, 3])('ends Mega Gnar R with a rank %i wall stun or an immediate open-ground slow', rank => {
+  for (const wall of [true, false]) {
+    const { w, h, e } = statParityArena('gnar', 'darius');
+    const x = wall ? 2850 : 2490;
+    w.place(h, { x: x - 200, y: 8250 }); w.place(e, { x, y: 8250 });
+    h.skills.R.rank = rank;
+    expect(w.skills.cast(h, { slot: 'R', targetPos: e.position })).toBe(false);
+    h.mana = 100;
+    advance(w, 1);
+    expect(w.skills.cast(h, { slot: 'R', targetPos: { x: x + 250, y: 8250 } })).toBe(true);
+    w.place(h, { x: x - 200, y: 8310 });
+    const hp = e.hp, duration = 20 + 5 * rank;
+    advance(w, 5);
+    const initial = hp - e.hp;
+    expect(e.forcedMove?.end).toEqual({ x: x + 500, y: 8250 });
+    for (let i = 0; i < 6 && e.forcedMove; i++) advance(w, 1);
+    expect(w.nav.isWalkable(e.position)).toBe(true);
+    if (wall) {
+      expect(e.position.x).toBeLessThan(x + 500);
+      expect(e.stunned - w.tick).toBe(duration);
+      expect(e.slow).toBe(0);
+      expect(Math.abs((hp - e.hp) - initial * 1.5)).toBeLessThanOrEqual(1);
+    } else {
+      expect(e.position.x).toBe(x + 500);
+      expect(e.slow - w.tick).toBe(duration);
+      expect(e.slowBps).toBe(4500);
+      expect(e.stunned).toBe(0);
+      expect(hp - e.hp).toBe(initial);
+    }
+  }
+});
+
+it('does not apply a delayed off-wall slow after a failed Gnar throw against immunity', () => {
+  const { w, h, e } = statParityArena('gnar', 'olaf');
+  h.mana = 100; advance(w, 1);
+  e.stacks.ragnarok = 100;
+  expect(w.skills.cast(h, { slot: 'R', targetPos: e.position })).toBe(true);
+  const x = e.position.x;
+  advance(w, 15);
+  expect(e.position.x).toBe(x);
+  expect(e.slow + e.stunned).toBe(0);
+});
+
+it('uses the actual splash center for Gragas R without requiring a unit target', () => {
+  const { w, h, e, other } = statParityArena('gragas', 'lux');
+  w.place(other, { x: 8300, y: 8000 });
+  const hp = e.hp;
+  expect(w.skills.cast(h, { slot: 'R', targetPos: { x: 8100, y: 8000 } })).toBe(true);
+  advance(w, 6);
+  expect(e.hp).toBeLessThan(hp);
+  expect(e.forcedMove?.end.x).toBe(7000);
+  expect(other.forcedMove?.end.x).toBe(9200);
+});
+
+it('extends Ice Shard through the first target and slows the target behind it too', () => {
+  const { w, h, e, other } = statParityArena('lissandra', 'lux');
+  w.place(other, { x: 8410, y: 8000 });
+  expect(w.skills.cast(h, { slot: 'Q', targetPos: e.position })).toBe(true);
+  advance(w, 18);
+  expect(e.slow).toBeGreaterThan(w.tick);
+  expect(other.slow).toBeGreaterThan(e.slow);
+  expect(other.slowBps).toBe(2000);
+});
+
+it('Maokai R scales the root with distance, stops each vine on contact and grants decaying haste', () => {
+  const durations = [300, 2350].map(distance => {
+    const { w, h, e, other } = statParityArena('maokai', 'darius');
+    w.place(e, { x: 7600 + distance, y: 8000 });
+    w.place(other, { x: 7850 + distance, y: 8000 });
+    w.skills.cast(h, { slot: 'R', targetPos: e.position });
+    while (!e.rooted && w.tick < 45) advance(w, 1);
+    const root = e.rooted - w.tick;
+    expect(root).toBeGreaterThanOrEqual(15);
+    expect(root).toBeLessThanOrEqual(45);
+    expect(h.fastBps).toBe(4000);
+    advance(w, 8);
+    expect(h.fastBps).toBeLessThan(4000);
+    expect(other.healthDamageTaken).toBe(0);
+    return root;
+  });
+  expect(durations[1]).toBeGreaterThan(durations[0]!);
+});
+
+it('knocks up both early and distant Tidal Wave contacts and grants a longer slow at range', () => {
+  const { w, h, e, other, ally } = statParityArena('nami', 'lux');
+  w.place(ally, { x: 8150, y: 8000 }); w.place(other, { x: 9300, y: 8000 });
+  expect(w.skills.cast(h, { slot: 'R', targetPos: { x: 10000, y: 8000 } })).toBe(true);
+  advance(w, 10);
+  expect(e.airborneUntil - w.tick).toBe(10);
+  const slow = e.slow - w.tick;
+  expect(other.airborneUntil).toBe(0);
+  for (let i = 0; i < 40 && !other.airborneUntil; i++) advance(w, 1);
+  expect(other.airborneUntil - w.tick).toBe(10);
+  expect(other.slow - w.tick).toBeGreaterThan(slow);
+  expect(ally.marks.surging_tides?.payload).toBe(200);
+});
+
+it('Glacial Prison passes minions, stuns only its first champion and creates a storm only after long travel', () => {
+  for (const distance of [300, 800, 1750]) {
+    const { w, h, e, other } = statParityArena('sejuani', 'darius');
+    w.place(e, { x: 7600 + distance, y: 8000 });
+    w.place(other, { x: 7800 + distance, y: 8000 });
+    const m = spawnMinion(w, 'red', 'mid', 'melee', { x: 7750, y: 8000 });
+    m.stunned = 100;
+    w.fog.refresh();
+    w.skills.cast(h, { slot: 'R', targetPos: e.position });
+    advance(w, 16);
+    expect(m.hp).toBe(m.maxHp);
+    expect(other.stunned).toBe(0);
+    expect(other.healthDamageTaken).toBe(0);
+    if (distance < 1300) {
+      expect(e.stunned - (e.marks.icebreaker!.expiresTick - 40)).toBe(distance === 300 ? 20 : 30);
+      expect(e.revealedUntil).toBeGreaterThanOrEqual(e.stunned);
+    } else expect(e.healthDamageTaken).toBe(0);
+    advance(w, 40);
+    expect(other.healthDamageTaken > 0).toBe(distance === 800);
+  }
+});
+
+it('Primordial Burst samples missing HP at impact, not at the start of its flight', () => {
+  const { w, h, e } = statParityArena('veigar', 'darius');
+  e.hp = e.maxHp = 2200;
+  expect(w.skills.cast(h, { slot: 'R', targetUnitId: e.id })).toBe(true);
+  advance(w, 1);
+  e.hp = 600;
+  advance(w, 10);
+  expect(e.healthDamageTaken).toBeGreaterThan(240);
+});
+
+it.each([true, false])('turns Zeri W into a delayed multi-target beam only at a wall (%s)', wall => {
+  const { w, h, e, other } = statParityArena('zeri', 'lux');
+  const x = wall ? 3000 : 7600, y = wall ? 8250 : 8000;
+  w.place(h, { x, y });
+  w.place(e, { x: x + (wall ? 1250 : 280), y });
+  w.place(other, { x: e.position.x + 230, y });
+  expect(w.skills.cast(h, { slot: 'W', targetPos: other.position })).toBe(true);
+  advance(w, 16);
+  expect(e.hp === e.maxHp).toBe(wall);
+  advance(w, 21);
+  expect(e.slow).toBeGreaterThan(w.tick);
+  expect(other.hp < other.maxHp).toBe(wall);
+});

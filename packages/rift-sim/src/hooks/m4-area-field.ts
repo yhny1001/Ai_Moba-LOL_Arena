@@ -1,11 +1,14 @@
+import { close, ticksAt } from './m4-b-roster-common.js';
+import { setMark } from '../advanced.js';
 import { canTargetCamp } from '../companions.js';
 import { watchChannel, channelControlled } from './channel.js';
 import { frozenCalculation, frozenValue } from '../frozen-numbers.js';
 import type { Vec2 } from '@arena/protocol';
-import { airborne } from '../displacement.js';
-import { heal, shield } from '../combat.js';
+import { onRuneMobility } from '../rune-effects.js';
+import { airborne, forceMove } from '../displacement.js';
+import { heal, shield, slow as applySlow } from '../combat.js';
 import type { Hero, Unit, CastToken, Deployable } from '../entities.js';
-import { nextImpact, opposite, refresh, skillPower } from '../entities.js';
+import { isGroveCamp, nextImpact, opposite, refresh, skillPower } from '../entities.js';
 import { capsuleEntry, distance2, point, toward } from '../navigation.js';
 import { hardControl } from '../s16-mechanics.js';
 import type { RiftWorld } from '../world.js';
@@ -139,12 +142,36 @@ export const fiddlesticks: ChampionHooks = {
     return true;
   },
 };
-const saplings = new WeakSet<Deployable>();
+const saplings = new WeakMap<Deployable, CastToken>();
+function sapMagic(w: RiftWorld, h: Hero, monster = false) {
+  h.hookReady = Math.max(w.tick, h.hookReady - ticksAt(h,'P',monster ? 'JungPassCooldownReduction' : 'PassiveCooldownReduction'));
+}
+
+function natureHaste(w: RiftWorld,h: Hero) {
+  const duration = ticksAt(h,'R','HasteDuration'), start = w.tick, end = start + duration;
+  const speed = Math.round(frozenValue(h,'R','MoveHaste') * 10000);
+  if (h.fast > w.tick && h.fastBps > speed) return;
+  h.fast = end;
+  const fade = () => {
+    if (h.fast !== end || w.tick >= end || !h.hp) return;
+    h.fastBps = Math.round(speed * (end-w.tick) / duration);
+    w.later(1,fade);
+  };
+  fade();
+}
 export const maokai: ChampionHooks = {
-  cast(w, h) {
-    h.hookReady = Math.max(w.tick, h.hookReady - Math.round(20 * frozenValue(h, 'P', 'PassiveCooldownReduction')));
+  cast(w,h) { sapMagic(w,h); },
+  beforeDamage(w,h,source,_amount,hit) {
+    if (source?.type === 'monster' && (hit === 'attack' || hit === 'spell')) sapMagic(w,h,true);
+    else if (source && source.side !== h.side && hit === 'spell') sapMagic(w,h);
   },
-  attack(w, h) {
+  untargetableFrom(_w,h,source) {
+    return source.side !== h.side && h.dash?.token.slot === 'W';
+  },
+  canCast(_w,h,slot,target) {
+    return slot !== 'W' || (!!target && target.side !== h.side && (target.type === 'hero' || target.type === 'minion' || target.type === 'monster'));
+  },
+  attackImpact(w, h) {
     if (h.hp < h.maxHp * frozenValue(h, 'P', 'PassiveHealthThreshold') && h.hookReady <= w.tick) {
       heal(w, h, h, frozenCalculation(h, 'P', 'PassiveHealingTotal'));
       h.hookReady = w.tick + Math.round(20 * frozenCalculation(h, 'P', 'PassiveCooldown'));
@@ -152,9 +179,27 @@ export const maokai: ChampionHooks = {
   },
   primitive(c) {
     const { w, h, token, target, p, rank, aim } = c;
-    if (token.slot === 'W' && p.id === 'P07' && target?.type === 'hero') {
+    if (token.slot === 'Q') {
+      if (p.id !== 'P06') return true;
+      const dx = aim.x - h.position.x, dy = aim.y - h.position.y;
+      const cosine = Math.cos(p.angleDeg * Math.PI / 360);
+      for (const u of w.enemiesIn(h,h.position,p.range)) {
+        const x = u.position.x-h.position.x, y = u.position.y-h.position.y;
+        const near = x*x + y*y <= (frozenValue(h,'Q','LolipopRadius') + u.radius) ** 2;
+        if (!near && x*dx+y*dy < cosine*Math.hypot(x,y)*Math.hypot(dx,dy)) continue;
+        const bonus = u.type === 'monster' ? packet(frozenValue(h,'Q','BonusMonsterDamage')) : undefined;
+        if (!w.skills.hit(h,u,p.damage,rank,token,1,bonus) || !u.hp) continue;
+        applySlow(w,u,Math.round(10000*frozenValue(h,'Q','SlowAmount')),ticksAt(h,'Q','SlowDuration'),h);
+        if (near) {
+          const dist = frozenValue(h,'Q','KnockbackDistance');
+          forceMove(w,h,u,toward(u.position,h.position,-dist),Math.round(20*dist/frozenValue(h,'Q','KnockbackSpeed')));
+        }
+      }
+      return true;
+    }
+    if (token.slot === 'W' && p.id === 'P07' && target) {
       const ticks = Math.max(1, Math.ceil(Math.sqrt(distance2(h.position, target.position)) / (frozenValue(h, 'W', 'DashSpeed') / 20)));
-      h.invulnerableUntil = w.tick + ticks;
+      onRuneMobility(h,w.tick);
       h.dash = {
         end: target.position,
         track: target,
@@ -165,7 +210,7 @@ export const maokai: ChampionHooks = {
         hit: new Set(),
         landing: () => {
           if (target.hp && w.skills.hit(h, target, p.damage, rank, token))
-            hardControl(w, h, target, 'root', Math.round(20 * frozenValue(h, 'W', 'RootDuration')));
+            hardControl(w,h,target,target.type === 'hero' ? 'root' : 'stun',ticksAt(h,'W','RootDuration'));
         },
       };
       return true;
@@ -178,13 +223,41 @@ export const maokai: ChampionHooks = {
         d.damage = Math.round(frozenCalculation(h, 'E', 'TotalDamage'));
         d.charged = w.nav.isBrush(d.position);
         if (d.charged) d.expires = w.tick + Math.round(20 * frozenCalculation(h, 'E', 'EmpoweredSaplingDuration'));
-        saplings.add(d);
+        saplings.set(d,token);
+      }
+      return true;
+    }
+    if (token.slot === 'R') {
+      if (p.id !== 'P02') return true;
+      delete token.tether;
+      const origin = {...h.position};
+      const length = Math.sqrt(distance2(origin,aim)) || 1;
+      const struck = new Set<number>();
+      // Five advancing vines stop independently on the first champion in their path.
+      for (let i=-2;i<=2;i++) {
+        const offset = i*p.width/5;
+        const x = (origin.y-aim.y)*offset/length, y = (aim.x-origin.x)*offset/length;
+        const from = point(origin.x+x,origin.y+y);
+        const vine = w.skills.launch(h,{...p,width:p.width/5},point(aim.x+x,aim.y+y),rank,token,p.range,undefined,from);
+        vine.onContact = (u,pos) => {
+          if (!struck.has(u.index)) {
+            struck.add(u.index);
+            if (w.skills.hit(h,u,p.damage,rank,token) && u.hp) {
+              const min = ticksAt(h,'R','MinRootDuration'), max = ticksAt(h,'R','MaxRootDuration');
+              const fraction = Math.min(1,Math.sqrt(distance2(from,pos))/p.range);
+              hardControl(w,h,u,u.type === 'hero' ? 'root' : 'stun',Math.round(min + (max-min)*fraction));
+              if (u.type === 'hero') natureHaste(w,h);
+            }
+          }
+          return u.type === 'hero' ? 'stop' : 'pierce';
+        };
       }
       return true;
     }
   },
   companion(w, d) {
-    if (!saplings.has(d)) return;
+    const token = saplings.get(d);
+    if (!token) return;
     if (w.tick < (d.born ?? 0) + Math.round(20 * frozenValue(d.owner, 'E', 'GrowthDuration'))) return true;
     const target = d.target?.hp && canTargetCamp(w, d, d.target)
       ? d.target
@@ -193,12 +266,17 @@ export const maokai: ChampionHooks = {
           .find((u) => (u.type === 'hero' || u.type === 'minion' || u.type === 'monster') && canTargetCamp(w, d, u));
     if (!target) return true;
     d.target = target;
-    if (distance2(d.position, target.position) > (65 + target.radius) ** 2) w.walkUnit(d, target.position, 25);
+    if (distance2(d.position, target.position) > (65 + target.radius) ** 2) w.walkUnit(d,target.position,Math.round(frozenCalculation(d.owner,'E','SaplingMoveSpeed')/20));
     else {
       d.hp = 0;
-      for (const u of w.enemiesIn(d.owner, d.position, 200)) {
+      let refunded = false;
+      for (const u of w.enemiesIn(d.owner, d.position, d.charged ? 300 : 200)) {
         if (!canTargetCamp(w, d, u)) continue;
-        w.damage(d.owner, u, d.damage, 'magic', 'spell');
+        if (!w.skills.hit(d.owner,u,packet(d.damage),token.rank ?? 1,token)) continue;
+        if (!refunded && (u.type === 'hero' || (u.type === 'monster' && !isGroveCamp(u)))) {
+          refunded = true;
+          sapMagic(w,d.owner);
+        }
         slow(
           w,
           u,
@@ -232,16 +310,9 @@ const volleys = new WeakMap<Hero, SnowVolley>();
 const snowballs = new WeakMap<Hero, Snowball>();
 function snowImpact(w: RiftWorld, h: Hero, ball: Snowball, pos: Vec2, radius: number, fraction: number) {
   for (const u of w.enemiesIn(h, pos, radius)) {
-    w.damage(
-      h,
-      u,
-      frozenCalculation(h, 'W', 'NoImpactSnowballDamage') +
-        (frozenCalculation(h, 'W', 'MaximumSnowballDamage') - frozenCalculation(h, 'W', 'NoImpactSnowballDamage')) * fraction,
-      'magic',
-      'spell',
-      false,
-      ball.token,
-    );
+    const base = frozenCalculation(h, 'W', 'NoImpactSnowballDamage');
+    const amount = base + (frozenCalculation(h, 'W', 'MaximumSnowballDamage') - base) * fraction;
+    if (!w.skills.hit(h, u, packet(amount), ball.rank, ball.token) || !u.hp) continue;
     airborne(
       w,
       u,
@@ -255,11 +326,11 @@ function roll(w: RiftWorld, h: Hero, release: boolean) {
   if (!ball) return;
   const endRoll = () => {
     snowballs.delete(h);
-    h.skills.W.stage = 0;
-    delete h.skills.W.recastUntil;
+    if (h.castLockUntil === h.skills.W.activeUntil) h.castLockUntil = w.tick;
+    close(h, 'W');
     delete h.skills.W.activeUntil;
   };
-  if (!h.hp || channelControlled(h, w.tick)) {
+  if (!h.hp || h.rooted > w.tick || channelControlled(h, w.tick)) {
     endRoll();
     return;
   }
@@ -270,7 +341,15 @@ function roll(w: RiftWorld, h: Hero, release: boolean) {
         (frozenValue(h, 'W', 'MaximumSnowballRadius') - frozenValue(h, 'W', 'MinimumSnowballRadius')) * fraction,
     );
   const input = w.moveIntent(h);
-  if (input && (input.x || input.y)) ball.direction = { ...input };
+  if (input && (input.x || input.y)) {
+    const from = Math.atan2(ball.direction.y, ball.direction.x);
+    const angle = Math.atan2(input.y, input.x) - from;
+    const turn = Math.atan2(Math.sin(angle), Math.cos(angle));
+    const band = Math.min(3, Math.floor(age / 20));
+    const limit = Math.PI / 40 * (band ? frozenValue(h, 'W', 'TurnRateMultiplier' + band) : 1);
+    const heading = from + Math.max(-limit, Math.min(limit, turn));
+    ball.direction = point(1000 * Math.cos(heading), 1000 * Math.sin(heading));
+  }
   const length = Math.hypot(ball.direction.x, ball.direction.y) || 1,
     dx = ball.direction.x / length,
     dy = ball.direction.y / length;
@@ -322,7 +401,13 @@ export const nunu: ChampionHooks = {
     if (snowballs.has(h)) roll(w, h, false);
   },
   canCast(_w, h, s, u) {
-    return s !== 'Q' || (!!u && u.side !== h.side);
+    if (snowballs.has(h)) return s === 'W';
+    return s !== 'Q' || (!!u && u.hp > 0 && u.side !== h.side && u.type !== 'ward' && u.type !== 'structure');
+  },
+  death(_w, h) {
+    snowballs.delete(h);
+    volleys.delete(h);
+    for (const slot of ['W','E','R'] as const) close(h,slot);
   },
   primitive(c) {
     const { w, h, token, p, target, rank } = c;
@@ -351,10 +436,13 @@ export const nunu: ChampionHooks = {
       }
       const volley = active;
       volley.salvos++;
-      state.stage = volley.salvos < 3 ? 1 : 0;
-      state.recastUntil = volley.salvos < 3 ? volley.ends : undefined;
+      const interval = ticksAt(h, 'E', 'DelayBetweenSnowballs');
+      if (volley.salvos < 3) {
+        state.stage = volley.salvos;
+        state.recastUntil = volley.ends;
+        state.recastReadyAt = w.tick + 3 * interval;
+      } else close(h, 'E');
       const contacts = new Map<Unit, number>();
-      const interval = Math.round(20 * frozenValue(h, 'E', 'DelayBetweenSnowballs'));
       for (let i = 0; i < 3; i++)
         w.later(i * interval, () => {
           if (!h.hp || volleys.get(h) !== volley) return;
@@ -375,24 +463,51 @@ export const nunu: ChampionHooks = {
       if (snowballs.has(h)) roll(w, h, true);
       else {
         snowballs.set(h, { start: w.tick, direction: { x: c.aim.x - h.position.x, y: c.aim.y - h.position.y }, token, rank });
+        h.attackAt = 0;
         h.skills.W.stage = 1;
         h.skills.W.activeUntil = h.skills.W.recastUntil = w.tick + Math.round(20 * frozenValue(h, 'W', 'MaxDuration')) + 1;
+        h.castLockUntil = h.skills.W.activeUntil;
       }
       return true;
     }
     if (token.slot === 'R' && p.id === 'P04') {
+      if (token.stage) {
+        close(h, 'R');
+        return true;
+      }
       const origin = { ...h.position },
         channelDuration = Math.round(20 * frozenValue(h, 'R', 'ChannelDuration')),
         end = w.tick + channelDuration;
-      h.castLockUntil = end;
+      h.skills.R.stage = 1;
+      h.skills.R.recastUntil = end;
+      h.skills.R.recastReadyAt = w.tick + 1;
       watchChannel(w, h, token, end, true);
       shield(w, h, h, frozenCalculation(h, 'R', 'TotalShieldAmount'), Math.round(20 * frozenValue(h, 'R', 'MaxShieldDuration')), 'R');
+      const layer = h.temporaryShields.find(x => x.effect === 'R' && x.source === h.seatId);
       const channel = () => {
         token.checkChannel?.();
         const elapsed = channelDuration - (end - w.tick),
           interrupted =
             token.cancelled || !h.hp || channelControlled(h, w.tick) || (!h.lolRules && distance2(origin, h.position) > 40 ** 2);
-        if (interrupted || w.tick >= end) {
+        if (interrupted || !h.skills.R.stage || w.tick >= end) {
+          close(h, 'R');
+          delete h.skills.R.activeUntil;
+          if (layer?.amount && h.hp) {
+            const duration = ticksAt(h, 'R', 'ShieldDecayDuration'), start = w.tick, initial = layer.amount;
+            const decay = () => {
+              if (!layer.amount || !h.temporaryShields.includes(layer)) return;
+              const left = Math.max(0, Math.round(initial * (1 - (w.tick - start) / duration)));
+              const removed = Math.max(0, layer.amount - left);
+              layer.amount -= removed;
+              h.shield -= removed;
+              if (layer.amount) w.later(1, decay);
+              else {
+                h.temporaryShields.splice(h.temporaryShields.indexOf(layer), 1);
+                h.shieldUntil = h.temporaryShields.at(-1)?.expires ?? 0;
+              }
+            };
+            w.later(1, decay);
+          }
           if (h.hp)
             for (const u of w.enemiesIn(h, origin, 650))
               w.skills.hit(
@@ -428,7 +543,7 @@ export const nunu: ChampionHooks = {
     }
     if (token.slot === 'R' && p.id === 'P17') return true;
     if (token.slot === 'Q' && target) {
-      if (p.id !== 'P04') return true;
+      if (p.id !== 'P04' || !target.hp) return true;
       {
         if (target.type === 'hero') {
           if (!w.skills.hit(h, target, p.damage, rank, token)) return true;
@@ -444,23 +559,29 @@ export const nunu: ChampionHooks = {
       }
     }
   },
-  attack(w, h, u) {
-    if ((u.type !== 'hero' && u.type !== 'monster') || h.hookReady > w.tick) return;
-    h.hookReady = w.tick + Math.round(20 * frozenValue(h, 'P', 'cooldownTime'));
-    const duration = Math.round(20 * frozenValue(h, 'P', 'BloodBoilBaseDuration'));
-    const moveBonus = Math.round(10000 * frozenValue(h, 'P', 'MSIncrease'));
-    h.fast = w.tick + duration;
-    h.fastBps = moveBonus;
-    h.bonusUntil = w.tick + duration;
-    refresh(h, w.tick);
-    const a = w.teams[h.side]
-      .filter((t) => t !== h && t.hp && distance2(t.position, h.position) <= 1000 ** 2)
-      .sort((a, b) => b.stats.attacksPerThousandTicks - a.stats.attacksPerThousandTicks)[0];
-    if (a) {
-      a.inspired = w.tick + duration;
-      a.fast = w.tick + duration;
-      a.fastBps = moveBonus;
-      refresh(a, w.tick);
+  attackImpact(w, h, u) {
+    if (h.hookReady <= w.tick && (u.type === 'hero' || u.type === 'monster' || u.type === 'structure')) {
+      h.hookReady = w.tick + Math.round(20 * frozenValue(h, 'P', 'cooldownTime'));
+      const duration = Math.round(20 * frozenValue(h, 'P', 'BloodBoilBaseDuration'));
+      const moveBonus = Math.round(10000 * frozenValue(h, 'P', 'MSIncrease'));
+      h.fast = w.tick + duration;
+      h.fastBps = moveBonus;
+      h.bonusUntil = w.tick + duration;
+      refresh(h, w.tick);
+      const a = w.teams[h.side]
+        .filter((t) => t !== h && t.hp && distance2(t.position, h.position) <= 1000 ** 2)
+        .sort((a, b) => b.stats.attacksPerThousandTicks - a.stats.attacksPerThousandTicks)[0];
+      if (a) {
+        setMark(w, h, a, 'call_of_the_freljord', 1, 1, duration, Math.round(10000 * frozenValue(h, 'P', 'ASIncrease')),
+          current => { if (current) refresh(a, w.tick); });
+        a.fast = w.tick + duration;
+        a.fastBps = moveBonus;
+        refresh(a, w.tick);
+      }
+    }
+    if (h.bonusUntil > w.tick) {
+      for (const nearby of w.enemiesIn(h, u.position, 250))
+        if (nearby !== u) w.damage(h, nearby, frozenCalculation(h, 'P', 'CleaveDamage', nearby), 'physical', 'effect');
     }
   },
 };

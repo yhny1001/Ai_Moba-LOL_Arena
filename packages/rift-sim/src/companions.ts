@@ -69,14 +69,15 @@ function lightLantern(w: RiftWorld, d: Deployable) {
 export function advanceCompanion(w: RiftWorld, d: Deployable) {
   const kind = d.companionKind!;
   if (kind === 'shadow') d.heading = d.owner.heading;
-  if (w.lolRules && !d.variant && kind === 'orb' && distance2(d.position, d.owner.position) > 1350 ** 2) returnOrb(w, d);
+  const tethered = w.lolRules && !d.variant && kind === 'orb' && d.owner.spec.slug !== 'syndra';
+  if (tethered && distance2(d.position, d.owner.position) > 1350 ** 2) returnOrb(w, d);
   if (d.attachedTo && !d.attachedTo.hp) d.attachedTo = d.owner;
   const goal = d.attachedTo?.position ?? d.destination;
   if (goal && distance2(d.position, goal)) {
     const dist = Math.sqrt(distance2(d.position, goal));
     w.place(d, toward(d.position, goal, Math.min(dist, d.speed ?? dist)));
   }
-  if (w.lolRules && !d.variant && kind === 'orb' && distance2(d.position, d.owner.position) > 1350 ** 2) returnOrb(w, d);
+  if (tethered && distance2(d.position, d.owner.position) > 1350 ** 2) returnOrb(w, d);
   else if (goal && !distance2(d.position, goal)) {
     d.destination = undefined;
     if (d.arrival) { const arrived = d.arrival; d.arrival = undefined; arrived(); }
