@@ -292,19 +292,8 @@ export class SkillSystem {
     } else if (skillSlot && h.recasts[slot] && (h.skills[slot].recastUntil ?? 0) > t) {
       const entry = h.recasts[slot]!;
       if (h.silenced > t || t < entry.readyAt || h.hooks?.canCast?.(w, h, slot, target, aim) === false) return false;
-      const recastToken: Token = {
-        slot,
-        hit: false,
-        opening: revealOpening(w, h),
-        caster: h,
-        origin: { ...h.position },
-        stage: 1,
-        rank: entry.rank,
-        credit: entry.token.credit ?? entry.token,
-      };
       if (slot === 'R' && w.lolRules) witnesses = w.fog.castWitnesses(h);
-      h.hooks?.cast?.(w, h, slot, target ?? entry.target, recastToken, aim);
-      if (h.recasts[slot] === entry && !followup(w, h, slot, entry, aim)) return false;
+      if (!followup(w, h, slot, entry, aim)) return false;
       if (h.lolRules) { h.bill.skillHitRateBySlot[slot].attempts++; this.onCast(h, entry.target); }
     } else if (skillSlot) {
       if (h.silenced > t && !rage && !cleanse) return false;

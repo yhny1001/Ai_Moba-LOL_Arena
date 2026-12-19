@@ -7,6 +7,38 @@ import { distance2 } from '../src/navigation.js';
 import { advance, controller, statParityArena } from './fixtures.js';
 
 describe('S16 authentic champion passives & two-stage recast lifecycles', () => {
+  it('does not spend or refresh a passive when Resonating Strike is rejected', () => {
+    const { w, h, e } = statParityArena('lee_sin', 'darius');
+    expect(w.skills.cast(h, { slot: 'Q', targetPos: e.position })).toBe(true);
+    advance(w, 15);
+    const entry = h.recasts.Q;
+    expect(entry?.target).toBe(e);
+    h.mana = 24;
+    h.counter = 0;
+    const ready = h.hookReady, exposed = h.exposed;
+    expect(w.skills.cast(h, { slot: 'Q' })).toBe(false);
+    expect(h.recasts.Q).toBe(entry);
+    expect([h.counter, h.hookReady, h.mana, h.exposed]).toEqual([0, ready, 24, exposed]);
+    h.mana = 25;
+    expect(w.skills.cast(h, { slot: 'Q' })).toBe(true);
+    expect([h.counter, h.hookReady, h.mana]).toEqual([2, w.tick + 60, 0]);
+    expect(h.dash?.track).toBe(e);
+  });
+
+  it('checks who saw Wind Slash before the recast breaks stealth', () => {
+    const { w, h, e } = statParityArena('riven', 'lux');
+    expect(w.skills.cast(h, { slot: 'R' })).toBe(true);
+    advance(w, 12);
+    h.stealth = w.tick + 100;
+    w.fog.refresh();
+    expect(w.fog.visibleTo(e, h)).toBe(false);
+    expect(w.skills.cast(h, { slot: 'R', targetPos: e.position })).toBe(true);
+    w.fog.refresh();
+    const visible = w.observation(e.seatId).sense.visibleEnemies.find(v => v.id === h.id);
+    expect(visible).toBeDefined();
+    expect(visible?.observedCasts).not.toContainEqual({ slot: 'R', tick: w.tick });
+  });
+
   it.each([true, false])('removes a dead Lissandra’s E during missile resolution (claw launched first: %s)', (first) => {
     const { w, h, e } = statParityArena('lissandra', 'ahri');
     w.place(e, { x: 7520, y: 8000 });
@@ -330,6 +362,13 @@ describe('S16 authentic champion passives & two-stage recast lifecycles', () => 
     advance(rivScene.w, 9);
     const luxHp = rivScene.e.hp;
     expect(rivScene.w.skills.cast(rivScene.h, { slot: 'R', targetPos: rivScene.e.position })).toBe(true);
+    expect(rivScene.h.stacks.runic_blade).toBe(2);
+    rivScene.w.fog.refresh();
+    const seen = rivScene.w.observation(rivScene.e.seatId).sense.visibleEnemies.find(v => v.id === rivScene.h.id);
+    expect(seen?.observedCasts).toContainEqual({ slot: 'R', tick: rivScene.w.tick });
+    const waves = rivScene.w.skills.missiles.filter(m => m.owner === rivScene.h && m.token.slot === 'R');
+    expect(waves).toHaveLength(3);
+    expect(new Set(waves.map(m => m.seen)).size).toBe(1);
     advance(rivScene.w, 8);
     expect(rivScene.e.hp).toBeLessThan(luxHp);
 

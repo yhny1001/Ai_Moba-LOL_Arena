@@ -93,6 +93,13 @@ export function followup(w: RiftWorld, h: Hero, slot: SkillSlot, entry: Recast, 
   const cost = forced ? 0 : (h.hooks?.recastCost?.(slot) ?? 0);
   if (h.mana < cost) return false;
   h.mana -= cost;
+  const token: CastToken = h.lolRules ? { slot, hit: false, rank, stage: 1, caster: h, opening: aim ? revealOpening(w, h) : null,
+    anchor: entry.token.anchor, origin: entry.token.origin, credit: aim ? undefined : entry.token } : entry.token;
+  // Valid manual recasts notify the champion once. Ornn and Gragas can consume the entry here.
+  if (aim && h.lolRules) {
+    h.hooks?.cast?.(w, h, slot, target, token, aim);
+    if (h.recasts[slot] !== entry) return true;
+  }
   const tracked = entry.token.recastMissile;
   if (tracked) {
     entry.token.recastMissile = undefined;
@@ -102,9 +109,6 @@ export function followup(w: RiftWorld, h: Hero, slot: SkillSlot, entry: Recast, 
   }
   const point = { ...entry.point };
   closeRecast(h, slot);
-  const token: CastToken = h.lolRules ? { slot, hit: false, rank, stage: 1, caster: h, opening: aim ? revealOpening(w, h) : null,
-    anchor: entry.token.anchor, origin: entry.token.origin, credit: aim ? undefined : entry.token } : entry.token;
-  if (aim && h.lolRules) h.hooks?.cast?.(w, h, slot, target, token, aim);
   if (f.kind === 'dash_to_mark' && target) {
     if (h.lolRules && activeKit(h)[slot].targeting === 'unit') token.unitTarget = target;
     h.dash = {
