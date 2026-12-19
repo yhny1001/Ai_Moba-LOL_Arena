@@ -17,7 +17,7 @@ function arc(s: Stroke, center: Vector3, radius: number, start: number, angle: n
 }
 function desertStorm(s: Stroke, sand: number, fire: number, arms: number) {
   const f = progress(s),
-    r = Math.max(0.52, s.radius) * (0.65 + 0.48 * Math.sin(Math.PI * f));
+    r = s.radius * (0.65 + 0.35 * Math.sin(Math.PI * f));
   s.brush.ring(s.from, r, sand, 'shockwave');
   for (let i = 0; i < arms * 3; i++) {
     const a = (tau * i) / arms + f * 8,
@@ -31,11 +31,13 @@ function barrage(s: Stroke, fan: number, rounds: number, core: number, edge: num
   const { d } = axes(s),
     heading = Math.atan2(d.z, d.x),
     t = progress(s);
-  const range = Math.max(0.95, s.from.distanceTo(s.to));
+  const cast = s.skill?.primitives[0];
+  const range = cast?.range ? cast.range / 1000 : s.from.distanceTo(s.to);
+  if (cast?.id === 'P06') fan = cast.angleDeg * Math.PI / 360;
   const origin = point(s.from, 0, 0.27, 0);
   for (let i = 0; i < rounds; i++) {
     const f = (t * 2.4 + i / rounds) % 1;
-    const angle = heading + fan * Math.sin(i * 2.4 + Math.floor(t * 3));
+    const angle = heading + fan * Math.sin(i * 2.4 + t * 1.2);
     const head = polar(origin, angle, range * f);
     s.brush.line(polar(origin, angle, range * Math.max(0, f - 0.16)), head, i % 2 ? 0.017 : 0.027, i % 2 ? core : edge);
     s.brush.chip('spark', head, 0.025, 0.025, 0.025, edge);
@@ -119,13 +121,13 @@ export const starUltimates = {
     for (let i = 0; i < 3; i++)
       arc(s, star, (0.21 + 0.09 * i) * impactFade, f * 7 + i * 2, 2.4, 0.028, i % 2 ? 0x8f70ed : 0x75d6ff);
     if (f > 0.6) {
-      s.brush.ring(s.to, 0.2 + (f - 0.6) * 3, 0xbb8cff, 'shockwave');
-      cracks(s.brush, s.to, 0.72, ice);
+      s.brush.ring(s.to, s.radius * (.4 + (f - .6) * 1.5), 0xbb8cff, 'shockwave');
+      cracks(s.brush, s.to, s.radius, ice);
     }
   }),
   gangplank_barrage: signature('gunpowder_shot', [97, 42, 0.8, 0.6, 2.1], 112, (s) => {
     const f = progress(s),
-      r = Math.max(0.65, s.radius);
+      r = s.radius;
     for (let i = 0; i < 7; i++) {
       const p = polar(s.to, i * 2.4, r * (0.3 + 0.1 * i)),
         phase = (f * 4 + i * 0.37) % 1;
@@ -141,7 +143,7 @@ export const starUltimates = {
   }),
   fiddle_crowstorm: signature('shadow_blade', [208, 62, 1.7, 0.41, 3.4], 100, (s) => {
     const f = progress(s),
-      r = Math.max(0.65, s.radius);
+      r = s.radius;
     for (let i = 0; i < 16; i++) {
       const a = i * 2.4 + f * 9,
         p = polar(s.from, a, r * (0.55 + (i % 3) * 0.22), 0.14 + (i % 5) * 0.15);
@@ -149,7 +151,7 @@ export const starUltimates = {
         s.brush.line(p, polar(p, a + sign * 1.8, 0.13, 0.08 * Math.sin(i + f * 28)), 0.045, i % 3 ? 0x302638 : 0x942944);
     }
     cracks(s.brush, s.from, r, 0xad294b);
-    s.brush.ring(s.from, r * (0.5 + f * 0.7), 0x992843, 'shockwave');
+    s.brush.ring(s.from, r * (0.5 + f * 0.5), 0x992843, 'shockwave');
   }),
   malzahar_grasp: signature('void_venom', [145, 73, 1.1, 0.5, 2.1], 52, (s) => {
     const f = progress(s),
@@ -370,7 +372,7 @@ export const starUltimates = {
     }
   }),
   jarvan_cataclysm: signature('stone_quake', [184, 38, 0.94, 0.86, 1.32], 22, (s) => {
-    const r = Math.max(0.52, s.radius),
+    const r = s.radius,
       rise = Math.min(1, (s.age + 1) / 6);
     cracks(s.brush, s.to, r * 1.25, 0xd5a262);
     for (let i = 0; i < 13; i++) {
@@ -383,7 +385,7 @@ export const starUltimates = {
   }),
   amumu_curse: signature('spirit_flame', [320, 94, 1.12, 0.21, 3.31], 23, (s) => {
     const f = progress(s),
-      r = Math.max(0.75, s.radius) * Math.min(1, (s.age + 2) / 7);
+      r = s.radius * Math.min(1, (s.age + 2) / 7);
     s.brush.ring(s.from, r, 0x72ffd2);
     s.brush.ring(s.from, r * 0.78, 0x36a885);
     for (let i = 0; i < 9; i++) {
@@ -423,33 +425,31 @@ export const starUltimates = {
       s.brush.chip('spark', point(p, sign * 0.06, 0.45, 0.1), 0.026, 0.026, 0.02, gold);
     }
     if (s.age >= 5) {
-      const r = 0.16 + (s.age - 5) * 0.045;
+      const r = s.radius * (.55 + .45 * progress(s));
       s.brush.ring(s.to, r, 0xff6e29);
       for (let i = 0; i < 8; i++)
         s.brush.chip('dragonBreath', polar(s.to, (i * tau) / 8, r, 0.08), 0.06, 0.14, 0.06, gold);
     }
   }),
   xerath_barrage: signature('arcane_beam', [912, 193, 1.34, 0.27, 2.77], 30, (s) => {
-    for (let i = 0; i < 3; i++) {
-      const age = s.age - i * 7;
-      if (age < 0 || age > 15) continue;
-      const p = polar(s.to, i * 2.4, i ? 0.24 : 0);
-      s.brush.ring(p, 0.12 + Math.min(age, 5) * 0.036, 0x7eb5ff);
-      if (age > 3) {
-        s.brush.line(point(p, 0.12, 1.7, 0), p, 0.085 * (1 - age / 16), 0x87a6ff);
-        s.brush.chip('star', point(p, 0, 0.13, 0), 0.22, 0.22, 0.22, 0xe5ebff, age * 0.15);
-      }
+    // Each recorded shot has its own cast, mark exactly one landing.
+    const blast = s.skill?.primitives.find(p => p.id === 'P04');
+    const age = s.age - (blast?.detonationTicks ?? 14);
+    s.brush.ring(s.to, s.radius, 0x7eb5ff);
+    if (age >= -4) {
+      s.brush.line(point(s.to, 0.12, 1.7, 0), s.to, .065 * (1 - Math.max(age, 0) / 12), 0x87a6ff);
+      s.brush.chip('star', point(s.to, 0, .13, 0), .14, .14, .14, 0xe5ebff, age * .15);
     }
   }),
   galio_arrival: signature('holy_bloom', [208, 82, 1.35, 0.41, 2.02], 30, (s) => {
     const f = progress(s),
-      r = Math.max(0.72, s.radius);
+      r = s.radius;
     s.brush.ring(s.to, r, gold);
     s.brush.ring(s.to, r * 0.77, ivory, 'arc', f * tau);
     wingSeal(s, f < 0.52 ? 0.03 : Math.max(0, 1.9 - (f - 0.52) * 7));
     if (f > 0.78) {
       cracks(s.brush, s.to, r, 0xd89859);
-      s.brush.ring(s.to, r + (f - 0.78) * 2, ivory, 'shockwave');
+      s.brush.ring(s.to, r * (.56 + (f - .78) * 2), ivory, 'shockwave');
     }
   }),
   ezreal_barrage: signature('arcane_beam', [351, 825, 0.94, 0.16, 2.51], 27, (s) => {
@@ -570,7 +570,7 @@ export const starUltimates = {
     }
   }),
   blitz_static_field: signature('lightning_arc', [1320, 99, 0.66, 0.53, 3.13], 15, (s) => {
-    const r = 0.38 + progress(s) * 0.7;
+    const r = s.radius * (.45 + progress(s) * .55);
     for (let i = 0; i < 10; i++) {
       const a = (tau * i) / 10,
         mid = polar(s.from, a + 0.27, r * 0.65, 0.23);
@@ -598,11 +598,11 @@ export const starUltimates = {
     }
   }),
   leona_solar: signature('holy_bloom', [726, 293, 0.99, 0.1, 3.0], 21, (s) => {
-    const r = Math.max(0.4, s.radius),
+    const r = s.radius,
       p = s.to;
     s.brush.ring(p, r, gold);
     for (let i = 0; i < 12; i++)
-      s.brush.line(polar(p, (i * tau) / 12, r * 0.79), polar(p, (i * tau) / 12, r * 1.17), 0.024, gold);
+      s.brush.line(polar(p, (i * tau) / 12, r * 0.79), polar(p, (i * tau) / 12, r), 0.017, gold);
     if (s.age >= 6) {
       const w = 0.045 + 0.14 * Math.sin((Math.PI * (s.age - 6)) / (s.life - 6));
       s.brush.line(p, point(p, 0, 2.1, 0), w, gold);
@@ -613,18 +613,17 @@ export const starUltimates = {
     const f = progress(s);
     for (let i = 0; i < 14; i++) {
       const a = (i * tau) / 14 + f * 12,
-        r = 0.28 + ((f * 2 + i * 0.38) % 1) * 0.59,
+        r = s.radius * (.36 + .4 * ((f * 2 + i * .38) % 1)),
         y = 0.17 + (i % 3) * 0.07;
       const p = polar(s.from, a, r, y),
-        tip = polar(s.from, a + 0.25, r + 0.16, y + 0.04);
+        tip = polar(s.from, a + 0.25, r + s.radius * .24, y + 0.04);
       s.brush.line(p, tip, 0.027, 0xff5c74);
       s.brush.line(polar(s.from, a - 0.09, r - 0.04, y), polar(s.from, a + 0.08, r - 0.04, y), 0.026, 0xa72445);
       s.brush.line(p, polar(s.from, a - 0.48, r * 0.86, y), 0.015, 0x8b1839);
     }
   }),
   yone_fate: signature('shadow_blade', [482, 82, 0.81, 0.25, 1.53], 19, (s) => {
-    const { d, cross } = axes(s),
-      end = s.from.clone().addScaledVector(d, Math.max(1.6, s.from.distanceTo(s.to)));
+    const { cross } = axes(s), end = s.to;
     const width = s.age < 7 ? 0.23 : Math.max(0.016, 0.23 * (1 - (s.age - 7) / 8));
     for (const side of [-1, 1]) {
       const edge = s.from.clone().addScaledVector(cross, width * side);

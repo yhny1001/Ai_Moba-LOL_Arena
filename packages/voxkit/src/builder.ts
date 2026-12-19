@@ -210,6 +210,26 @@ export class VoxelMeshBuilder {
     return this;
   }
 
+  /** Keep the dominant pigment in each block; a single bright stitch must not tint the entire coat. */
+  coarsen(factor: 2 | 3) {
+    const shift = (factor - 1) / 2;
+    const [x, y, z] = this.pivot;
+    const reduced = new VoxelMeshBuilder({ voxelSize: this.voxelSize * factor,
+      pivot: [(x - shift) / factor, (y - shift) / factor, (z - shift) / factor] });
+    const votes = new Map<number | string, Map<VoxelPaint, number>>();
+    for (const cell of this.cells.values()) {
+      const i = Math.floor(cell.x / factor), j = Math.floor(cell.y / factor), k = Math.floor(cell.z / factor);
+      const key = cellKey(i, j, k);
+      let block = votes.get(key);
+      if (!block) votes.set(key, block = new Map());
+      const count = (block.get(cell.paint) ?? 0) + 1;
+      block.set(cell.paint, count);
+      const best = reduced.cells.get(key);
+      if (!best || count > block.get(best.paint)!) reduced.set(i, j, k, cell.paint);
+    }
+    return reduced;
+  }
+
   /** Scenery also bakes ground-to-crown shading and a byte of surface finish per vertex. */
   buildGeometry(scenery?: { polished: readonly Pigment[] }): BufferGeometry {
     const positions: number[] = [], normals: number[] = [], colors: number[] = [];

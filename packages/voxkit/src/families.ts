@@ -102,7 +102,7 @@ export class FamilyRig extends Sculpture {
     this.armR.rotation.z = -0.35; this.armL.rotation.z = 0.35;
     this.armR.rotation.x = -0.72; this.armL.rotation.x = -0.64;
 
-    this.part(this.body, 'bodice-and-hem', b => dress(b, familyId, p), detail);
+    this.part(this.body, 'bodice-and-hem', b => dress(b, familyId, p), detail, this.materials, true);
     this.part(this.head, 'cheeks', b => {
       b.ellipsoid(0, 3.1, -0.1, 3.99, 3.45, 3.32, skin)
         .box(-3, 2, 2, 3, 4, 3, skin).box(-2, 1, 2, 2, 1, 3, skin)
@@ -110,9 +110,9 @@ export class FamilyRig extends Sculpture {
     });
     this.part(this.head, 'crown-fringe-and-ornaments', b => {
       scalp(b, familyId, p); headwear(b, familyId, p);
-    }, detail);
+    }, detail, this.materials, true);
     addJewellery(this,this.head,familyId);
-    this.part(this.hairBack, 'layered-back-locks', b => backHair(b, familyId, p), detail);
+    this.part(this.hairBack, 'layered-back-locks', b => backHair(b, familyId, p), detail, this.materials, true);
     this.faces = {
       open: this.joint(this.head, 'open'), tight: this.joint(this.head, 'tight'), happy: this.joint(this.head, 'happy'),
       fierce: this.joint(this.head, 'fierce'), dizzy: this.joint(this.head, 'dizzy'),
@@ -122,7 +122,7 @@ export class FamilyRig extends Sculpture {
 
     for (const s of [-1, 1]) {
       const suffix = s === 1 ? 'L' : 'R';
-      this.part(s === 1 ? this.tailL : this.tailR, 'side-lock-' + suffix, b => sideHair(b, familyId, s, p), detail);
+      this.part(s === 1 ? this.tailL : this.tailR, 'side-lock-' + suffix, b => sideHair(b, familyId, s, p), detail, this.materials, true);
       this.part(s === 1 ? this.armL : this.armR, 'sleeve-' + suffix, b => {
         const bare = ['gemini', 'gpt', 'seed'].includes(familyId);
         b.ellipsoid(0, -1, 0, 1.9, 2.1, 1.9, bare ? skin : p.coat)

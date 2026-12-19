@@ -1,4 +1,4 @@
-import { ChampionClassSchema, MonsterKindSchema, REPLAY_POSES } from '@arena/protocol';
+import { ChampionClassSchema, FAMILY_IDS, MonsterKindSchema, REPLAY_POSES } from '@arena/protocol';
 import { Box3, Group, Mesh, Vector3 } from 'three';
 import type { BufferGeometry } from 'three';
 import { describe, expect, it, vi } from 'vitest';
@@ -32,6 +32,32 @@ function boundsAndCost(root: Group) {
 const poses: FamilyPose[] = [...REPLAY_POSES, 'victory'];
 
 describe('class silhouettes', () => {
+  it('reduces small voxels at distance and restores the same face, joints and detailed meshes', () => {
+    for (const family of FAMILY_IDS) {
+      const rig = createFamilyRig(family);
+      const full = boundsAndCost(rig.root);
+      const dress = rig.root.getObjectByName('bodice-and-hem') as Mesh;
+      const face = rig.root.getObjectByName('cheeks') as Mesh;
+      const initial = dress.geometry, cheeks = face.geometry;
+      let last = full.triangles;
+      for (const level of [1, 2] as const) {
+        rig.setDetailLevel(level);
+        const cost = boundsAndCost(rig.root);
+        expect(cost.triangles, family).toBeLessThan(last);
+        expect(cost.calls).toBeLessThanOrEqual(full.calls);
+        expect(face.geometry).toBe(cheeks);
+        rig.root.traverseVisible(node => {
+          if (node instanceof Mesh && Array.isArray(node.material))
+            for (const group of node.geometry.groups) expect(node.material[group.materialIndex!]).toBeDefined();
+        });
+        last = cost.triangles;
+      }
+      rig.setDetailLevel(0);
+      expect(dress.geometry).toBe(initial);
+      expect(boundsAndCost(rig.root)).toEqual(full);
+      rig.dispose();
+    }
+  });
   it('gives the same family six distinct profiles with bounded geometry and draw calls', () => {
     const plain = createFamilyRig('dpsk'), base = boundsAndCost(plain.root), hashes = new Set<number>();
     for (const championClass of ChampionClassSchema.options) {

@@ -65,6 +65,7 @@ export interface CombatNumber {
   lastHit?: true;
   amount: number;
   major: boolean;
+  parts?: number;
   damageStyle?: DamageStyle;
   procTag?: 'ignite' | 'keystone' | 'rune';
 }
@@ -583,8 +584,29 @@ export class CombatCues {
     return major ? 'crit' : 'physical';
   }
 
-  numbers(t: number, impacts: readonly Impact[]) {
+  numbers(t: number, impacts: readonly Impact[], mergeDamage = false) {
     const numbers: CombatNumber[] = [];
+    const groups = new Map<string, CombatNumber>();
+    const add = (n: CombatNumber, target?: number, small = false) => {
+      if (!mergeDamage || n.kind !== 'damage' || n.major || n.damageStyle === 'crit' || target === undefined) {
+        if (!small) numbers.push(n);
+        return;
+      }
+      // Fixed 300 ms windows are deterministic on rewind. Expire the whole
+      // group together so a displayed total can never count backwards.
+      const tick = n.tick - n.tick % 6;
+      const id = [tick, target, n.damageStyle, n.procTag].join('/');
+      const prev = groups.get(id);
+      if (!prev) {
+        groups.set(id, { ...n, id, tick, parts: 1 });
+        if (!small) numbers.push(groups.get(id)!);
+      } else {
+        prev.amount += n.amount;
+        prev.parts = prev.parts! + 1;
+        prev.position = n.position;
+        if ((!small || prev.amount >= 28) && !numbers.includes(prev)) numbers.push(prev);
+      }
+    };
     const recorded = new Map<string, number>();
     const occurrences = new Map<string, number>();
     for (const e of this.index.window(this.index.combatProcs, t - 15, t)) {
@@ -603,11 +625,11 @@ export class CombatCues {
       occurrences.set(key, occurrence + 1);
       const keystone = keystoneDamage.has(e.proc) || e.proc === 'fleet_footwork';
       const minor = minorDamage.has(e.proc) || e.proc === 'triumph';
-      numbers.push({ id: key + '/' + occurrence, tick: e.tick,
+      add({ id: key + '/' + occurrence, tick: e.tick,
         position: e.position, amount: e.amount, kind, major: keystone,
         procTag: e.proc === 'ignite_tick' ? 'ignite' : keystone ? 'keystone' : minor ? 'rune' : undefined,
         damageStyle: heal ? undefined : e.damageType === 'physical' || e.damageType === 'magic' || e.damageType === 'true' ? e.damageType :
-          burnProcs.has(e.proc) ? 'true' : undefined });
+          burnProcs.has(e.proc) ? 'true' : undefined }, target);
     }
     for (const impact of impacts) {
       const base = impact.tick + '/' + impact.entity;
@@ -618,9 +640,10 @@ export class CombatCues {
       const skillPoke = !!(h.skillHit || ctx?.proc || ctx?.missileHit || ctx?.nearbySkillCast);
       const tradeHit = !!(h.cast && !h.tower && (h.damage >= 55 || h.damage >= h.maxHp * 0.055));
       const ignite = h.seat && h.damage >= 10 && h.damage <= 110 && !h.cast && !h.tower && h.hpBefore > h.hpAfter && this.index.legacyIgnitePulse(h.seat, h.tick);
-      if (h.damage > 0 && (ignite || h.smite || isBurst(h.damage, h.maxHp) || (skillPoke && h.damage >= 28) || tradeHit)) {
+      const visible = ignite || h.smite || isBurst(h.damage, h.maxHp) || (skillPoke && h.damage >= 28) || tradeHit;
+      if (h.damage > 0 && (visible || (mergeDamage && h.seat && (skillPoke || h.cast)))) {
         const major = !!h.smite || h.damage >= h.maxHp * .18;
-        numbers.push({
+        add({
           id: id + '/d',
           tick: h.tick,
           position: h.position,
@@ -629,7 +652,7 @@ export class CombatCues {
           major,
           procTag: ignite ? 'ignite' : undefined,
           damageStyle: ignite ? 'true' : this.classifyDamage(h, major, ctx ?? { proc: undefined, missileHit: undefined, nearbySkillCast: undefined }),
-        });
+        }, h.entity, !visible);
       }
       if (h.heal >= h.maxHp * .08) numbers.push({ id: id + '/h', tick: h.tick, position: h.position,
         amount: h.heal, kind: 'heal', major: false });

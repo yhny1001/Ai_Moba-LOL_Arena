@@ -7,13 +7,14 @@ const minionRadius: Record<MinionState['kind'], number> = {
 };
 
 function radialShadow() {
-  const size = 32, pixels = new Uint8Array(size * size * 4);
+  const size = 64, pixels = new Uint8Array(size * size * 4);
   for (let y = 0; y < size; y++) {
     const v = (y + .5) * 2 / size - 1;
     for (let x = 0; x < size; x++) {
       const u = (x + .5) * 2 / size - 1;
       const falloff = Math.max(0, 1 - u * u - v * v);
-      pixels[4 * (y * size + x) + 3] = Math.round(255 * falloff * falloff);
+      // Tight ambient occlusion under the feet with a wide soft penumbra.
+      pixels[4 * (y * size + x) + 3] = Math.round(255 * (.56 * falloff ** 2 + .44 * falloff ** 7));
     }
   }
   const texture = new T.DataTexture(pixels, size, size);
@@ -56,9 +57,9 @@ export class ContactShadows {
     this.frustum.setFromProjectionMatrix(viewProjection);
   }
 
-  hero(x: number, z: number, surfaceY: number, lift: number, opacity: number) {
+  hero(x: number, z: number, surfaceY: number, lift: number, opacity: number, scale = .28) {
     const air = T.MathUtils.clamp(lift / .72, 0, 1);
-    this.write(x, z, surfaceY, .145 * (1 - .22 * air), .68 * opacity * (1 - .52 * air));
+    this.write(x, z, surfaceY, scale * .68 * (1 - .25 * air), .78 * opacity * (1 - .65 * air));
   }
 
   minion(x: number, z: number, surfaceY: number, kind: MinionState['kind']) {

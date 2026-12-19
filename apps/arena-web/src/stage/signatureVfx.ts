@@ -123,8 +123,8 @@ export const signatureStyles = {
   darius_guillotine: signature('heavy_blood', [146, 35, 0.7, 0.53, 2.12], 17, (s) => {
     const f = s.age / s.life;
     s.brush.line(point(s.to, -0.22, 0.92 * (1 - f), 0), s.to, 0.065 * (1 - f) + 0.008, 0xff4760);
-    cracks(s.brush, s.to, s.radius * (0.35 + f), 0xf25e4c);
-    s.brush.ring(s.to, s.radius * (0.22 + f), 0xffad83, 'shockwave');
+    cracks(s.brush, s.to, s.radius * (0.35 + .65 * f), 0xf25e4c);
+    s.brush.ring(s.to, s.radius * (0.22 + .78 * f), 0xffad83, 'shockwave');
   }),
   orianna_vortex: signature('clockwork_tech', [620, 71, 0.78, 0.07, 3.77], 18, (s) => {
     spiral(s, s.to, true);
@@ -141,7 +141,7 @@ export const signatureStyles = {
     }
     if (f === 1) {
       cracks(s.brush, s.to, s.radius, 0xc45139);
-      s.brush.ring(s.to, s.radius * (0.4 + s.age / s.life), 0xffc072);
+      s.brush.ring(s.to, s.radius, 0xffc072);
     }
   }),
   aatrox_sweetspot: signature('heavy_blood', [290, 61, 0.46, 0.42, 1.73], 15, sweetSpot),
@@ -314,10 +314,20 @@ export function signatureForCast(hero: ChampionProfile, slot: SkillSlot, stage: 
   if (id === 'yasuo_tornado' && stage !== 2) return;
   return id;
 }
+export function signatureLife(id: SignatureId, skill?: Stroke['skill']) {
+  const first = skill?.primitives[0];
+  if (!first) return signatureStyles[id].life;
+  const impact = first.castDelayTicks + (first.id === 'P04' ? first.detonationTicks : first.id === 'P20' ? first.dashTicks : 0);
+  const life = signatureStyles[id].life;
+  // A telegraph must survive the release. Fade acute bursts soon after the hit.
+  if (first.id === 'P04' && first.radius < 4000 && skill?.primitives.length === 1) return impact + 10;
+  if (id === 'mf_bullet_time' || id === 'lucian_culling')
+    return skill!.primitives.reduce((end, p) => end + p.castDelayTicks, 6);
+  return Math.max(life, impact + 8);
+}
 export function drawSignature(id: SignatureId, s: Omit<Stroke, 'life'>) {
-  const def = signatureStyles[id],
-    delay = s.skill?.primitives[0]?.castDelayTicks ?? 0;
-  const life = s.missileHead ? Math.max(s.age + 1, def.life) : id === 'lux_laser' ? Math.max(def.life, delay + 8) : def.life;
+  const def = signatureStyles[id];
+  const life = s.missileHead ? Math.max(s.age + 1, def.life) : signatureLife(id, s.skill);
   if (s.age < 0 || s.age >= life) return;
-  def.draw({ ...s, life, radius: clamp(s.radius || 0.65, 0.14, 4) });
+  def.draw({ ...s, life, radius: clamp(s.radius || .44, .04, 4) });
 }

@@ -23,6 +23,8 @@ import { laneFocusPosition } from './laneFocus.js';
 import { broadcastPitchDegrees, cameraImpact, frameEngagement, laningDistance, openingBeat, PredictiveDirectorCamera, recentlyFighting, type CameraMode } from './timeline.js';
 
 const HERO_RADIUS = 98;
+const CROWD_RADIUS = 122;
+const MAX_HERO_OFFSET = 212;
 const MIN_CAMERA_DISTANCE = 3;
 const OBSTACLE_CLEARANCE = 38;
 const OBSTACLE_CLEARANCE_SQ = OBSTACLE_CLEARANCE * OBSTACLE_CLEARANCE;
@@ -122,16 +124,32 @@ export class StageSpacingSolver {
       // Warm-start the contact normal so two almost coincident paths do not swap sides.
       bodies.push({ i, hero, radius, x: s.x + warm.x, y: s.y + warm.y });
     }
+    // Keep ordinary duels at replay scale. Give the third overlapping silhouette
+    // some room, including the foreshortening along the camera's depth axis.
+    const heroes = bodies.filter(b => b.hero);
+    for (const a of heroes) {
+      const p = states[a.i]!;
+      let neighbors = 0;
+      for (const b of heroes) {
+        if (a === b) continue;
+        const q = states[b.i]!;
+        if ((p.x - q.x) ** 2 + (p.y - q.y) ** 2 < 470 ** 2 && ++neighbors === 2) {
+          a.radius = CROWD_RADIUS;
+          break;
+        }
+      }
+    }
     for (let pass = 0; pass < 12; pass++) {
       bodies.sort((a, b) => a.x - b.x || a.i - b.i);
       let moved = false;
       for (const [i, a] of bodies.entries()) {
         for (let j = i + 1; j < bodies.length; j++) {
           const b = bodies[j]!, dx = b.x - a.x, dy = b.y - a.y;
-          if (dx > a.radius + HERO_RADIUS) break;
+          if (dx > a.radius + CROWD_RADIUS) break;
           const reach = a.radius + b.radius;
-          if (Math.abs(dy) >= reach) continue;
-          const distance = Math.hypot(dx, dy), overlap = reach - distance;
+          const depth = a.hero && b.hero && reach > HERO_RADIUS * 2 ? .84 : 1;
+          if (Math.abs(dy) * depth >= reach) continue;
+          const distance = Math.hypot(dx, dy * depth), overlap = reach - distance;
           if (overlap < .5) continue;
           const angle = ((a.i + 1) * 31 + b.i * 13) * 2.39996;
           const x = overlap * (distance ? dx / distance : Math.cos(angle));
@@ -145,7 +163,9 @@ export class StageSpacingSolver {
       if (!moved) break;
       for (const b of bodies) {
         const s = states[b.i]!;
-        const safe = clampDisplayOffset(s, b.x - s.x, b.y - s.y);
+        const dx = b.x - s.x, dy = b.y - s.y;
+        const scale = b.hero ? MAX_HERO_OFFSET / Math.max(MAX_HERO_OFFSET, Math.hypot(dx, dy)) : 1;
+        const safe = clampDisplayOffset(s, dx * scale, dy * scale);
         b.x = s.x + safe.x;
         b.y = s.y + safe.y;
       }

@@ -81,7 +81,8 @@ describe('pooled class and faction effects', () => {
     const fx = effects(), idx = indexOf([], [cast(10)]), seats = withPrimitive(id);
     const body = mesh(fx, 'beam'), spine = mesh(fx, 'ribbonSpine'), rim = mesh(fx, 'rimRibbon');
     const draw = (tick: number) => fx.update(idx, tick, [], seats, [], []);
-    draw(23);
+    const release = 10 + primitives.get(id)!.castDelayTicks;
+    draw(release + 2);
     expect([body.count, spine.count, rim.count, mesh(fx, 'shaft').count]).toEqual([1, 1, 1, 0]);
     expect([color(fx, 'beam'), color(fx, 'ribbonSpine'), color(fx, 'rimRibbon')]).toEqual([0xb983ff, 0xffffff, 0x38bdf8]);
     expect(body.material.blending).toBe(AdditiveBlending);
@@ -99,8 +100,8 @@ describe('pooled class and faction effects', () => {
     expect(Math.sign(original.elements[8]!)).toBe(id === 'P08' ? -1 : 1);
     const attributes = [body.instanceMatrix, body.instanceColor, body.geometry.index, pos];
     draw(8); expect(body.count).toBe(0);
-    draw(18); expect(transform(fx, 'beam').equals(original)).toBe(false);
-    draw(23); expect(transform(fx, 'beam')).toEqual(original);
+    draw(release + 1); expect(transform(fx, 'beam').equals(original)).toBe(false);
+    draw(release + 2); expect(transform(fx, 'beam')).toEqual(original);
     [body.instanceMatrix, body.instanceColor, body.geometry.index, body.geometry.getAttribute('position')]
       .forEach((value, i) => expect(value).toBe(attributes[i]));
   });

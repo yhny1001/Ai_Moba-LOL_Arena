@@ -4,7 +4,8 @@ import type { FamilyId, HighlightMarker, Lane, SeatId, Side } from '@arena/proto
 import type { ChampionProfile } from '../data/champion-profile.js';
 import type { ReplayIndex } from '../services/replayIndex.js';
 import { latest, summonerSpell } from '../services/replayIndex.js';
-import { blastAreas, hasControlPrimitive, missileBindings, skillSlot, stageOfCast, type Cast, type Lineup } from '../stage/skillPresentation.js';
+import { hasControlPrimitive, skillSlot, stageOfCast, type Cast, type Lineup } from '../stage/skillPresentation.js';
+import { skillResult } from '../stage/skillResults.js';
 import { bySeat, clamp, clock, familyName, laneNames } from '../data/catalog.js';
 import { sidesForReplay, teamsForMapSides } from '../data/teams.js';
 import { objectiveSchedules, upper } from '../data/demo-replay.js';
@@ -141,12 +142,13 @@ export function WorldOverlay({ ref, index, seats, tick }: {
           }
         }
         if (v.resource) {
-          el.dataset.resource=v.resource.type;
+          if (el.dataset.resource !== v.resource.type) el.dataset.resource = v.resource.type;
           el.style.setProperty('--resource',v.resource.fraction*100+'%');
           el.style.setProperty('--resource-color',v.resource.color);
         }
         const m=v.marks;
-        el.dataset.blood=String(m?.blood ?? 0);
+        const blood = String(m?.blood ?? 0);
+        if (el.dataset.blood !== blood) el.dataset.blood = blood;
         el.classList.toggle('execute',m?.execute!==undefined);
         if (m?.execute!==undefined) el.style.setProperty('--execute', m.execute*100+'%');
         const marks=el.querySelector<HTMLElement>('.head-marks');
@@ -176,9 +178,12 @@ export function WorldOverlay({ ref, index, seats, tick }: {
         const el = nodes.current.get('number/' + i);
         if (!el) continue;
         elements.set(n.id, el);
-        el.dataset.kind = n.kind;
-        el.dataset.proc = n.procTag ?? '';
-        el.dataset.damageStyle = (n as { damageStyle?: string }).damageStyle ?? (n.major ? 'crit' : 'physical');
+        const parts = n.parts && n.parts > 1 ? n.parts + '段' : '';
+        const style = n.damageStyle ?? (n.major ? 'crit' : 'physical');
+        if (el.dataset.kind !== n.kind) el.dataset.kind = n.kind;
+        if (el.dataset.proc !== (n.procTag ?? '')) el.dataset.proc = n.procTag ?? '';
+        if (el.dataset.parts !== parts) el.dataset.parts = parts;
+        if (el.dataset.damageStyle !== style) el.dataset.damageStyle = style;
         el.classList.toggle('major', n.major);
         el.style.opacity = String(Math.min(1, (1 - n.progress) * 3.3));
         const value = (n.kind === 'gold' || n.kind === 'heal' ? '+' : '−') + n.amount + (n.kind === 'gold' ? 'g' : '');
@@ -248,10 +253,9 @@ export function WorldOverlay({ ref, index, seats, tick }: {
       ) {
         dense.active = false;
       }
-      if (dense.active) {
-        panel.current.dataset.combatDense = 'true';
-      } else {
-        delete panel.current.dataset.combatDense;
+      if (dense.active !== (panel.current.dataset.combatDense === 'true')) {
+        if (dense.active) panel.current.dataset.combatDense = 'true';
+        else delete panel.current.dataset.combatDense;
       }
     },
   }), [solver]);
@@ -791,30 +795,8 @@ function skillReport(index: ReplayIndex, champions: Lineup, cast: Cast, t: numbe
     return;
   }
   const skill = hero.kit[slot];
-  if (slot !== 'R' && !hasControlPrimitive(skill, stageOfCast(index, cast, skill))) return;
-  const targets = new Set<SeatId>();
-  for (const hit of missileBindings(index, champions).casts.get(cast) ?? []) {
-    if (hit.tick > t || hit.kind !== 'missile_hit') continue;
-    const entity = index.replay.entities[index.ids.get(hit.targetId) ?? -1];
-    if (entity?.kind === 'hero' && sideOf(entity.seatId) !== sideOf(cast.seatId)) targets.add(entity.seatId);
-  }
-  const airborne = new Set<SeatId>();
-  for (const { position: center, tick, radius, knockup } of blastAreas(index, cast, skill)) {
-    if (!knockup || tick > t) continue;
-    for (const seat of SEAT_IDS) {
-      if (sideOf(seat) === sideOf(cast.seatId)) continue;
-      const entity = index.replay.entities[index.heroes[seat]];
-      const lift = entity && latest(index.airborne.get(entity.id) ?? [], tick);
-      if (lift?.tick !== tick || lift.durationTicks !== knockup ||
-          Math.hypot(lift.position.x - center.x, lift.position.y - center.y) > radius) continue;
-      const status = latest(index.statuses[seat], tick);
-      if (status?.tick === tick && status.sourceSeat && status.sourceSeat !== cast.seatId) continue;
-      airborne.add(seat);
-    }
-  }
-  const affected = [...(airborne.size ? airborne : targets)];
-  const result = affected.length ? (airborne.size ? '击飞 ' : '命中 ') +
-    (affected.length === 1 ? champions[affected[0]!].name : affected.length + ' 人') : undefined;
+  const important = slot === 'R' || hasControlPrimitive(skill, stageOfCast(index, cast, skill));
+  const result = skillResult(index, champions, cast, skill, t, important);
   if (slot !== 'R' && !result) return;
   return { slot, skillName: skill.name, result };
 }

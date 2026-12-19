@@ -1,7 +1,6 @@
 import type { ChampionProfile } from '../data/champion-profile.js';
 import {
   decodeReplayChunk,
-  readReplaySnapshot,
   RANGED_ATTACK_MIN_RANGE,
   SKILL_SLOTS,
   SEAT_IDS,
@@ -76,31 +75,49 @@ export function castAnchor(index: ReplayIndex, cast: Cast, orbital = false): Vec
   const cache = orbital ? anchors.orb : anchors.target;
   const cached = cache.get(cast);
   if (cached) return cached;
-  const states = readReplaySnapshot(index.replay.frames.chunks, cast.tick);
+  const states = index.frame(cast.tick);
   let point: Vec2 | undefined;
   if (orbital) {
     for (const [i, prop] of index.companions) {
       if (prop.owner !== cast.seatId || prop.companionKind !== 'orb') continue;
-      point = states.get(i);
+      point = states[i];
       if (point) break;
     }
-    point ??= cast.targetPos ?? states.get(index.heroes[cast.seatId]);
-  } else point = states.get(index.ids.get(cast.targetId!) ?? -1);
+    point ??= cast.targetPos ?? states[index.heroes[cast.seatId]];
+  } else point = states[index.ids.get(cast.targetId!) ?? -1];
   point ??= cast.position;
   cache.set(cast, point);
   return point;
 }
 
+const origins = new WeakMap<Cast, Map<number, Vec2>>();
+/** A mobile caster can move during wind-up. Sample the release once, independently
+ * of the playback cursor, so a subsequent seek cannot drag the indicator. */
+export function castOrigin(index: ReplayIndex, cast: Cast, delay: number) {
+  if (!delay) return cast.position;
+  let samples = origins.get(cast);
+  if (!samples) origins.set(cast, samples = new Map());
+  const found = samples.get(delay);
+  if (found) return found;
+  const point = index.frame(cast.tick + delay)[index.heroes[cast.seatId]] ?? cast.position;
+  samples.set(delay, point);
+  return point;
+}
+
+export function placement(origin: Vec2, aim: Vec2, range: number): Vec2 {
+  if (!range) return origin;
+  const dx = aim.x - origin.x, dy = aim.y - origin.y, dist = Math.hypot(dx, dy);
+  return dist <= range ? aim : { x: origin.x + dx * range / dist, y: origin.y + dy * range / dist };
+}
+
 // The feed and the ground indicator must agree on placement and detonation, including multi-stage delays.
 export function blastAreas(index: ReplayIndex, cast: Cast, skill: ActiveSkill) {
   const aim = castAnchor(index, cast);
-  const dx = aim.x - cast.position.x, dy = aim.y - cast.position.y, distance = Math.hypot(dx, dy);
   let windup = 0;
   return skill.primitives.flatMap(p => {
     windup += p.castDelayTicks;
     if (p.id !== 'P04') return [];
-    const fraction = distance ? Math.min(1, p.range / distance) : 0;
-    const position = { x: cast.position.x + dx * fraction, y: cast.position.y + dy * fraction };
+    const position = placement(castOrigin(index, cast, windup), aim, p.range);
     return [{ position, tick: cast.tick + windup + p.detonationTicks, radius: p.radius, knockup: p.knockupTicks }];
   });
 }
@@ -156,12 +173,14 @@ type Missile = Exclude<Contact, { kind: 'mark_proc' }>;
 export type MissileBinding = { seat: SeatId; cast?: Cast; skill?: ActiveSkill; contacts: readonly Missile[]; basic: boolean };
 const cache = new WeakMap<
   ReplayIndex,
-  { champions: Lineup; missiles: Map<string, MissileBinding>; casts: Map<Cast, Missile[]>; launches: Set<Cast> }
+  { champions: Lineup; missiles: Map<string, MissileBinding>; casts: Map<Cast, Missile[]>; launches: Set<Cast>;
+    finished: Map<Cast, number> }
 >();
 export function missileBindings(index: ReplayIndex, champions: Lineup) {
   const old = cache.get(index);
   if (old?.champions === champions) return old;
   const missiles = new Map<string, MissileBinding>(), casts = new Map<Cast, Missile[]>(), launches = new Set<Cast>();
+  const flying = new Map<number, Cast>(), finished = new Map<Cast, number>();
   const pending = new Set(
     [...index.missileContacts.keys()].map((id) => index.ids.get(id)).filter((i) => i !== undefined),
   );
@@ -188,17 +207,33 @@ export function missileBindings(index: ReplayIndex, champions: Lineup) {
     });
     const slot = cast && skillSlot(cast.slot);
     missiles.set(entity.id, { seat, cast, contacts, basic, skill: slot && hero.kit[slot] });
-    if (cast && entity.geometry.shape === 'line') launches.add(cast);
+    if (cast && entity.geometry.shape === 'line') {
+      launches.add(cast);
+      if (slot) {
+        // Legacy kits attach a tether to the same projectile. It cannot
+        // connect on its own. A second projectile or independent AoE can.
+        const releases = hero.kit[slot].primitives.filter(p => p.id !== 'P12');
+        if (releases.length === 1 && releases[0]!.id === entity.primitiveId) flying.set(i, cast);
+      }
+    }
     if (cast && contacts.length) casts.set(cast, [...(casts.get(cast) ?? []), ...contacts].sort((a, b) => a.tick - b.tick));
   }
   // Prefer the launch frame so a later spell cannot steal an in-flight projectile.
   for (const chunk of index.replay.frames.chunks) {
-    if (!pending.size) break;
+    if (!pending.size && !flying.size) break;
     let tick = chunk.startTick;
     for (const changes of decodeReplayChunk(chunk)) {
-      for (const change of changes)
+      for (const change of changes) {
         if (change.kind === 'spawn' && pending.delete(change.entity)) bind(change.entity, tick);
-      if (!pending.size) break;
+        if (change.kind === 'remove') {
+          const cast = flying.get(change.entity);
+          if (cast) {
+            finished.set(cast, tick);
+            flying.delete(change.entity);
+          }
+        }
+      }
+      if (!pending.size && !flying.size) break;
       tick++;
     }
   }
@@ -207,7 +242,8 @@ export function missileBindings(index: ReplayIndex, champions: Lineup) {
     const first = index.missileContacts.get(index.replay.entities[i]!.id)?.[0];
     if (first) bind(i, first.tick);
   }
-  const result = { champions, missiles, casts, launches };
+  for (const cast of flying.values()) finished.delete(cast);
+  const result = { champions, missiles, casts, launches, finished };
   cache.set(index, result);
   return result;
 }

@@ -353,12 +353,17 @@ export function MatchBroadcastView({
       }
       frame = requestAnimationFrame(loop);
     }
-    frame = requestAnimationFrame((now) => {
+    frame = requestAnimationFrame(async (now) => {
       try {
         field = new Battlefield(el, index, champions, () => changeMode('free'));
         if (quality.current !== 'auto') field.setQuality(quality.current);
         stage.current = field;
+        // Prefer the textured terrain on the very first frame, but keep the
+        // vertex-painted fallback playable over a slow connection.
+        await Promise.race([field.texturesReady, new Promise(resolve => setTimeout(resolve, 1000))]);
+        if (stage.current !== field) return;
         loop(now);
+        previous = 0; // Shader compilation and texture uploads are not elapsed match time.
         setReady(true);
       } catch (e) {
         field?.dispose();

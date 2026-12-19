@@ -12,7 +12,7 @@ import { latest, type ReplayIndex } from '../services/replayIndex.js';
 import { CombatCues } from './combatCues.js';
 import { hasChampionPresentation, type Lineup } from './skillPresentation.js';
 
-interface LabelAnchor { id: string; x: number; y: number; width: number; height: number; hero?: boolean; callout?: boolean; skillPill?: boolean; badgeWidth?: number; extraHeight?: number; compactExtra?: number }
+interface LabelAnchor { id: string; x: number; y: number; width: number; height: number; hero?: boolean; callout?: boolean; skillPill?: boolean; badgeWidth?: number; extraHeight?: number; compactExtra?: number; bodyHeight?: number }
 export interface LabelBox extends LabelAnchor { compact: boolean; anchorX: number; anchorY: number }
 const gap = 3;
 const overlaps = (x: number, y: number, w: number, h: number, box: LabelBox) =>
@@ -31,6 +31,12 @@ export class ScreenLabelSolver {
   layout(anchors: readonly LabelAnchor[], width: number, height: number, t: number, dt: number) {
     if (t < this.lastTick || t - this.lastTick > 10) this.reset();
     const placed: LabelBox[] = [], offsets = new Map<string, { x: number; y: number; compact: boolean }>();
+    // Reserve the projected faces before placing any name, spell pill or damage total.
+    for (const a of anchors) if (a.bodyHeight) {
+      placed.push({ id: a.id, x: a.x, y: a.y + a.bodyHeight + gap, anchorX: a.x, anchorY: a.y,
+        width: a.bodyHeight * 1.2, height: a.bodyHeight, compact: false });
+    }
+    const reserved = placed.length;
     const blend = 1 - Math.exp(-16 * dt);
     for (const a of anchors) {
       const old = this.offsets.get(a.id);
@@ -66,7 +72,7 @@ export class ScreenLabelSolver {
       offsets.set(a.id, { x: p.x - a.x, y: p.y - a.y, compact });
     }
     this.lastTick = t; this.offsets = offsets;
-    return placed;
+    return placed.slice(reserved);
   }
 }
 
@@ -92,6 +98,7 @@ export function worldLabelAnchors(
       id,
       extraHeight, compactExtra,
       badgeWidth: Math.max(nameWidth, 68 + (v?.statusBadges?.length ?? 0) * 22),
+      bodyHeight: head.bodyHeight,
       x: head.x,
       y: head.y,
       width: Math.max(callout ? 108 : 96, nameWidth + 20),
@@ -102,7 +109,8 @@ export function worldLabelAnchors(
     });
   }
   for (const bar of frame.worldBars) anchors.push({ id: 'bar/' + bar.id, x: bar.x, y: bar.y, width: 74, height: 23 });
-  for (const n of frame.numbers) anchors.push({ id: n.id, x: n.x, y: n.y - 12 - 32 * n.progress, width: n.major ? 76 : 62, height: n.major ? 27 : 23 });
+  for (const n of frame.numbers) anchors.push({ id: n.id, x: n.x, y: n.y - 12 - 32 * n.progress,
+    width: n.major ? 76 : (n.parts ?? 0) > 1 ? 88 : 62, height: n.major ? 27 : 23 });
   return anchors;
 }
 

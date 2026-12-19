@@ -1045,6 +1045,9 @@ body:has(.broadcast[data-hud-hidden='true']) > .equipment-tooltip {
   -webkit-text-stroke: 2.6px #2d140c; paint-order: stroke fill; text-shadow: 0 2px 3px rgba(14, 7, 4, 0.9);
 }
 .combat-number.major { font-size: 19.5px; line-height: 26px; font-weight: 900; }
+.combat-number:not([data-parts=""])::after {
+  content: attr(data-parts); margin-left: 3px; font-size: 11px; letter-spacing: 0;
+}
 .combat-number[data-damage-style="physical"] {
   color: #ff9452; -webkit-text-stroke-color: #2d140c; text-shadow: 0 2px 3px rgba(14, 7, 4, 0.92);
 }

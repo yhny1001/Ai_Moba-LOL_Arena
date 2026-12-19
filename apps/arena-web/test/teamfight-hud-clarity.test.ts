@@ -6,6 +6,8 @@ import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   encodeReplayChunk,
+  HERO_STATUS_BITS as B,
+  REPLAY_FRAME_ENCODING_V2,
   RIFT_MAP_SPEC as map,
   SEAT_IDS,
   type MatchReplayPackage,
@@ -26,7 +28,7 @@ import {
 } from '../src/hud/BroadcastHud.js';
 import { ReplayIndex } from '../src/services/replayIndex.js';
 import { ArenaAudio } from '../src/stage/audio.js';
-import type { Impact } from '../src/stage/combatCues.js';
+import { CombatCues, type Impact } from '../src/stage/combatCues.js';
 import {
   heroVitals,
   recentTradeCast,
@@ -94,6 +96,20 @@ afterEach(async () => {
 });
 
 describe('teamfight HP lag extension & minion coin number suppression', () => {
+  it('groups small damage by victim without merging bursts or shrinking the total as samples expire', () => {
+    const index = new ReplayIndex(buildReplay([]));
+    const cues = new CombatCues(index, bySeat(() => 1000), champions);
+    const hit = (tick: number, seat: SeatId, damage: number): Impact => ({
+      tick, seat, entity: index.heroes[seat], damage, heal: 0, position: center, skillHit: true,
+      maxHp: 1000, hpBefore: 1000, hpAfter: 1000 - damage,
+    });
+    const hits = [hit(12, 'B1', 16), hit(13, 'B2', 31), hit(14, 'B1', 26), hit(16, 'B1', 285)];
+    expect(cues.numbers(16, hits, true).map(n => n.amount).sort((a,b) => a-b)).toEqual([31, 42, 285]);
+    const merged = cues.numbers(16, hits, true).find(n => n.parts === 2)!;
+    expect(merged).toMatchObject({ tick: 12, amount: 42 });
+    expect(cues.numbers(28, hits.slice(1), true).filter(n => n.tick > 13).map(n => n.amount)).toEqual([285]);
+    expect(cues.numbers(14, hits.slice(0, 3), true)).toContainEqual(merged);
+  });
   it('preserves default 9-tick lagTicks compatibility while stretching burst damage trails under custom lagTicks', () => {
     const hit: Impact = {
       tick: 2,
@@ -339,6 +355,65 @@ describe('WorldOverlay anchor tethers and combat-dense nameplate decluttering', 
 });
 
 describe('computeLiveCombatFeed and <LiveCombatFeed />', () => {
+  it('counts newly stunned enemies once and omits ambiguous or pre-existing control', () => {
+    const amumu = S16_CATALOG.find(c => c.slug === 'amumu')!;
+    const lineup = { ...champions, B1: amumu, B2: amumu };
+    const cast = { kind: 'cast', tick: 7, seatId: 'B1', slot: 'R', position: center } as const;
+    const stun = (seatId: SeatId, tick = 8): ReplayEvent =>
+      ({ kind: 'hero_status', tick, seatId, bits: B.STUNNED, position: center });
+    const events = [cast, stun('R1'), stun('R2'), stun('B3'), stun('R3', 6), stun('R3')];
+    const index = new ReplayIndex(buildReplay(events));
+    expect(computeLiveCombatFeed(index, lineup, 8)[0]).toMatchObject({ result: '晕眩 2 人' });
+    expect(computeLiveCombatFeed(index, lineup, 7)[0]).toMatchObject({ result: undefined });
+    const ambiguous = new ReplayIndex(buildReplay([...events, { ...cast, seatId: 'B2' }]));
+    expect(computeLiveCombatFeed(ambiguous, lineup, 8).every(e => !('result' in e) || !e.result)).toBe(true);
+  });
+
+  it('distinguishes an in-flight projectile from a recorded block, miss and interrupted replay', () => {
+    const lineup = { ...champions, B1: S16_CATALOG.find(c => c.slug === 'ashe')! };
+    const replay = buildReplay([{ kind: 'cast', slot: 'R', tick: 1, position: center, seatId: 'B1' }]);
+    const entity = replay.entities.length;
+    const shot: Entity = { kind: 'skillshot', id: 'arrow', owner: 'B1', primitiveId: 'P02',
+      geometry: { shape: 'line', origin: center, direction: { x: 1, y: 0 }, width: 130, range: 25000 } };
+    const sample = (removed: boolean, blocked: boolean) => new ReplayIndex({
+      ...replay, entities: [...replay.entities, shot], events: blocked ? [...replay.events,
+        { kind: 'missile_blocked', tick: 4, position: center, missileId: 'arrow', blockerId: 'R1' }] : replay.events,
+      frames: { ...replay.frames, encoding: REPLAY_FRAME_ENCODING_V2, chunks: [encodeReplayChunk(0, [
+        [], [], [{kind: 'spawn', entity, state: frameState()}], [], removed ? [{kind: 'remove', entity}] : [],
+      ])] },
+    });
+    const miss = sample(true, false);
+    expect(computeLiveCombatFeed(miss, lineup, 4)[0]).toMatchObject({ result: '落空' });
+    expect(computeLiveCombatFeed(miss, lineup, 3)[0]).toMatchObject({ result: undefined });
+    expect(computeLiveCombatFeed(sample(false, false), lineup, 8)[0]).toMatchObject({ result: undefined });
+    expect(computeLiveCombatFeed(sample(true, true), lineup, 4)[0]).toMatchObject({ result: '被格挡' });
+  });
+
+  it('requires a recorded knockback trajectory or new wall collision stun, and never credits normal walking', () => {
+    const lineup = { ...champions, R1: S16_CATALOG.find(c => c.slug === 'gnar')! };
+    const wall = map.obstacles[0]!.polygon[0]!;
+    const target = { x: wall.x - 120, y: wall.y }, origin = { x: target.x - 260, y: target.y };
+    const sample = (dx: number, stun: boolean) => {
+      const events: ReplayEvent[] = [{ kind: 'cast', slot: 'R', tick: 1, position: origin,
+        seatId: 'R1', targetId: 'B1', targetPos: target }];
+      if (stun) events.push({ kind: 'hero_status', tick: 7, seatId: 'B1', bits: B.STUNNED, position: target });
+      const replay = buildReplay(events);
+      const chunks = [encodeReplayChunk(0, [
+        SEAT_IDS.map((seat, entity) => ({ kind: 'spawn' as const, entity,
+          state: frameState(seat === 'B1' ? target : seat === 'R1' ? origin : center) })),
+        [], [], [], [], [],
+        [{ kind: 'update', entity: 0, state: { hp: 900 } }],
+        [{ kind: 'update', entity: 0, state: { x: target.x + dx } }],
+        [{ kind: 'update', entity: 0, state: { x: target.x + 278 } }],
+      ])];
+      return new ReplayIndex({ ...replay, frames: { ...replay.frames, encoding: REPLAY_FRAME_ENCODING_V2, chunks } });
+    };
+    expect(computeLiveCombatFeed(sample(14, false), lineup, 8)[0]).toMatchObject({ result: undefined });
+    const slam = sample(77, true);
+    expect(computeLiveCombatFeed(slam, lineup, 7)[0]).toMatchObject({ result: '撞墙晕眩 ' + champions.B1.name });
+    expect(computeLiveCombatFeed(slam, lineup, 6)[0]).toMatchObject({ result: undefined });
+  });
+
   it('keeps a follow-up knockup legible and waits for its recorded result, also on rewind', () => {
     const alistar = S16_CATALOG.find(c => c.slug === 'alistar')!;
     const lineup = { ...champions, B1: alistar };

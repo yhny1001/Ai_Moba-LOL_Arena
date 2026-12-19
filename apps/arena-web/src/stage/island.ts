@@ -399,6 +399,8 @@ export class RiftIslandBuilder {
   private readonly scenery: SceneryBatch[] = [];
   private readonly fountainArches = new Map<Side, T.InstancedMesh<T.BufferGeometry, T.MeshStandardMaterial>>();
   private readonly wind: T.InstancedMesh[] = [];
+  private readonly motes: T.InstancedMesh[] = [];
+  private readonly toned = new WeakSet<T.Material>();
   private readonly climates = {
     infernal: new T.Group(),
     ocean: new T.Group(),
@@ -532,7 +534,7 @@ export class RiftIslandBuilder {
     };
     turf.name = 'island-turf';
     turf.castShadow = false;
-    turf.receiveShadow = false;
+    turf.receiveShadow = true;
     this.root.add(turf);
     const rim: Vec2[] = [];
     for (let i = 0; i < shore.length; i++) {
@@ -801,7 +803,7 @@ export class RiftIslandBuilder {
       const m = new T.Mesh(drum, [side, cap, side]);
       m.name = 'stone-platform';
       m.castShadow = false;
-      m.receiveShadow = false;
+      m.receiveShadow = true;
       m.position.set(x, y, z);
       this.root.add(m);
     };
@@ -852,7 +854,7 @@ export class RiftIslandBuilder {
     const water = new T.Mesh(waterGeometry, waterMaterial);
     water.name = 'river-surface';
     water.castShadow = false;
-    water.receiveShadow = false;
+    water.receiveShadow = true;
     water.renderOrder = .5; // Blended water precedes contact shadows (1) and bank foam (2).
     water.position.y = riverSurface;
     this.root.add(water);
@@ -1192,6 +1194,7 @@ export class RiftIslandBuilder {
         }
         if (cinders.length) instance(cube, cinders, this.climates.infernal);
         const motes = instance(cube, particles, this.climates[weather]);
+        this.motes.push(motes);
         motes.castShadow = motes.receiveShadow = false;
         motes.material.emissive.set(weather === 'ocean' ? '#57C9DD' : '#FF6A24');
         motes.material.onBeforeCompile = (shader) => {
@@ -1301,6 +1304,9 @@ export class RiftIslandBuilder {
       );
     }
     instance(cube, islets);
+    this.root.traverse(node => {
+      if (node instanceof T.Mesh && node !== turf) this.toneScenery(node);
+    });
     if (typeof Image === 'function' && typeof document !== 'undefined' && typeof document.createElementNS === 'function') {
       const loader = new T.TextureLoader().setPath('/assets/map/');
       const load = (name: string, apply: (texture: T.Texture) => void) => new Promise<boolean>(resolve => {
@@ -1332,6 +1338,24 @@ export class RiftIslandBuilder {
         }
       });
       this.texturesReady = Promise.all([albedo, roughness]).then(results => results.every(Boolean));
+    }
+  }
+  toneScenery(mesh: T.Mesh) {
+    for (const mat of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+      if (!(mat instanceof T.MeshStandardMaterial) || this.toned.has(mat)) continue;
+      this.toned.add(mat);
+      const original = mat.onBeforeCompile, key = mat.customProgramCacheKey();
+      mat.customProgramCacheKey = () => key + '/battle-focus';
+      mat.onBeforeCompile = (shader, renderer) => {
+        original.call(mat, shader, renderer);
+        shader.uniforms.battleFocus = this.combatMix;
+        shader.fragmentShader = 'uniform float battleFocus;\n' + shader.fragmentShader.replace('#include <opaque_fragment>', `
+          float backgroundLight = dot(outgoingLight, vec3(.2126,.7152,.0722));
+          outgoingLight = mix(outgoingLight, vec3(backgroundLight), .24 * battleFocus);
+          outgoingLight *= 1. - .16 * battleFocus;
+          #include <opaque_fragment>
+        `);
+      };
     }
   }
   cullScenery(viewProjection: T.Matrix4) {
@@ -1369,12 +1393,13 @@ export class RiftIslandBuilder {
         g.rotation.y = (i ? -1 : 1) * t * 1.7;
       });
     this.tide.value = t;
+    for (const batch of this.motes) batch.count = Math.round(batch.instanceMatrix.count * (1 - .7 * this.combatMix.value));
     this.wind.forEach((m, i) => {
       m.visible =
         i >= map.brushes.length
           ? element === 'ocean' || element === 'chemtech'
           : element !== 'infernal' || !map.elementalSites.some((s) => s.burnedBrush === map.brushes[i]!.id);
-      m.rotation.z = Math.sin(t * 1.6 + i) * 0.038;
+      m.rotation.z = Math.sin(t * 1.6 + i) * .038 * (1 - .65 * this.combatMix.value);
       const mat = m.material as T.MeshStandardMaterial;
       mat.opacity = opacity[i]!;
     });

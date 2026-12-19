@@ -121,7 +121,7 @@ export interface StageFrame {
   vignette?: number;
   labels?: ReturnType<ScreenLabelSolver['layout']>;
   reportReady: boolean;
-  heads: Record<SeatId, Projection & { nameWidth?: number }>;
+  heads: Record<SeatId, Projection & { nameWidth?: number; bodyHeight?: number }>;
   vitals: Record<SeatId, ReturnType<typeof heroVitals> & { stunned: boolean; cc?: ReturnType<typeof resolveCcBadge>; statusBadges?: readonly StatusBadge[]; level: number; resource?: ReturnType<typeof resourceBar>; marks?: WorldMarks }>;
   worldBars: WorldBar[];
   numbers: (CombatNumber & Projection & { progress: number })[];
@@ -145,7 +145,7 @@ export function selectCombatNumbers(candidates: StageFrame['numbers'], combatHea
   const inTeamfight = combatHeat >= TEAMFIGHT_NUMBER_HEAT_THRESHOLD;
   const crowded = combatHeat >= .8;
   const visible = candidates.filter(n => n.visible && n.progress < 1 && (!inTeamfight || !n.lastHit)
-    && (!crowded || n.major || n.kind === 'smite' || n.kind === 'gold'));
+    && (!crowded || n.major || n.kind === 'smite' || n.kind === 'gold' || ((n.parts ?? 0) > 1 && n.amount >= 80)));
   const goldReserve = inTeamfight ? 0 : GOLD_NUMBER_RESERVE;
   const selected = goldReserve > 0
     ? visible.filter(n => n.kind === 'gold')
@@ -270,7 +270,8 @@ export class StagePresentation {
       const h = heroes[id];
       if (!h) return { x: 0, y: 0, visible: false };
       const p = screen(h.position, .33 + h.lift);
-      return { ...p, nameWidth: this.champions[id].name.length * 12, visible: !h.dead && h.visible && p.visible };
+      return { ...p, bodyHeight: clamp(screen(h.position, h.lift).y - p.y, 12, 44),
+        nameWidth: this.champions[id].name.length * 12, visible: !h.dead && h.visible && p.visible };
     });
     const lagTicks = T.MathUtils.lerp(11, 17, T.MathUtils.smoothstep(viewportCombatHeat, 0.28, 0.50));
     const vitals = bySeat(id => {
@@ -320,11 +321,13 @@ export class StagePresentation {
       heads, vitals, worldBars, cameraDist, cameraMode: mode, projectViewport, impacts: hits, transitions,
       ...ults, skillCallouts, riftElement: element,
       viewportCombatHeat,
-      numbers: selectCombatNumbers(this.cues.numbers(t, hits).map(n => ({
+      numbers: selectCombatNumbers(this.cues.numbers(t, hits, true).map(n => ({
         ...n, ...screen(n.position, n.lastHit ? .19 : .7), progress: (numberTick - n.tick) / 15,
       })), viewportCombatHeat),
     };
-    const labels = clock?.offline ? this.labels.layout(worldLabelAnchors(overlay), width, height, t, dt) : undefined;
+    // Lay out against the known viewport before HUD writes. Reading DOM sizes
+    // after updating every health bar would force a synchronous layout per frame.
+    const labels = this.labels.layout(worldLabelAnchors(overlay), width, height, t, dt);
     const scale = 1 - T.MathUtils.smoothstep(shattered ? this.framing.finaleSeconds : -1, 0, .55);
     const shadow = jumped || view.change || Math.abs(t - this.lastShadow) >= 7 || scale !== this.archScale;
     if (shadow) this.lastShadow = t;

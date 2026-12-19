@@ -188,7 +188,7 @@ it('renders every primitive from a cast, places global effects at the recorded t
   const batches = fx.root.children.filter((o): o is InstancedMesh => o instanceof InstancedMesh);
   for (const p of [...primitives.values(), { ...heal, mode: 'shield' as const }]) {
     const seats = bySeat(() => ({ ...champ, kit: { ...champ.kit, Q: { ...champ.kit.Q, primitives: [p] } } }));
-    fx.update(index, p.id === 'P05' || p.id === 'P06' ? 13 : 24, [], seats, [], []);
+    fx.update(index, 10 + p.castDelayTicks + (p.id === 'P16' ? 8 : 2), [], seats, [], []);
     const active = batches.filter((mesh) => mesh.count > 0);
     expect(active.length, p.id).toBeGreaterThan(0);
     if (p.id === 'P16') {

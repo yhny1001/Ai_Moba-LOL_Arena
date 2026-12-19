@@ -3,6 +3,7 @@ import { InstancedMesh, Matrix4, Vector3 } from 'three';
 import {
   encodeReplayChunk,
   RIFT_MAP_SPEC as map,
+  SKILL_SLOTS,
   SkillPrimitiveSpecSchema,
   type ReplayEvent,
   type ReplayFrameChange,
@@ -11,7 +12,7 @@ import {
   type SkillPrimitiveSpecV2,
   type Vec2,
 } from '@arena/protocol';
-import { bySeat, CATALOG, resolveChampion } from '../src/data/catalog.js';
+import { bySeat, CATALOG, resolveChampion, S16_CATALOG } from '../src/data/catalog.js';
 import type { ChampionProfile } from '../src/data/champion-profile.js';
 import { createDemoReplay, type Entity } from '../src/data/demo-replay.js';
 import { ReplayIndex } from '../src/services/replayIndex.js';
@@ -200,6 +201,65 @@ const getMesh = (fx: TacticalCommsFx, name: string) =>
 const totalInstances = (fx: TacticalCommsFx) =>
   fx.root.children.reduce((sum, child) => sum + (child instanceof InstancedMesh ? child.count : 0), 0);
 
+it('draws finite, bounded strokes for every catalog slot and clears them on a seek', () => {
+  const fx = createFx(), projection = new Matrix4().makeScale(.23, .23, .23);
+  const entities = [heroEntity('B1'), heroEntity('R1'), heroEntity('B2')];
+  const frames = { ...demo.frames, chunks: [encodeReplayChunk(0, [spawnAll([stateAt(), stateAt(target), stateAt(target)])])] };
+  const missing: string[] = [];
+  for (const hero of S16_CATALOG) {
+    const lineup = bySeat(() => hero);
+    for (const slot of SKILL_SLOTS) {
+      const skill = hero.kit[slot], key = hero.slug + slot;
+      const events: ReplayEvent[] = [{ kind: 'cast', tick: 2, seatId: 'B1', slot, position: center,
+        targetPos: skill.targeting === 'self' ? center : target,
+        targetId: skill.targeting === 'unit' ? (skill.primitives[0]!.id === 'P17' ? 'B2' : 'R1') : undefined }];
+      if (key === 'melR') events.push({ kind: 'mark_proc', tick: 18, markId: 'mel_golden_eclipse',
+        sourceSeat: 'B1', targetId: 'R1', position: target, stacks: 4 });
+      const index = new ReplayIndex({ ...demo, events, entities, frames });
+      const view = { frame: index.frame(0), visible: () => true, crystals: new Map(), projection, pressureAt: () => 1, combatHeat: 1 };
+      let visible = false;
+      for (const age of [0, 1, 3, 6, 10, 14, 17, 20, 25, 35, 60, 90, 121]) {
+        fx.update(index, age + 2, view.frame, lineup, [], [], undefined, [], view);
+        for (const m of fx.root.children) {
+          if (!(m instanceof InstancedMesh) || !m.count || m.name === 'scorch') continue;
+          visible = true;
+          const a = m.instanceMatrix.array, fade = m.geometry.getAttribute('fxFade');
+          for (let i = 0; i < m.count; i++) {
+            const j = i * 16, opacity = fade.getX(i);
+            if (age > 120 || !(opacity >= 0 && opacity <= 1) || Math.hypot(a[j]!, a[j + 1]!, a[j + 2]!) > 4 ||
+              !a.subarray(j, j + 16).every(Number.isFinite)) throw new Error(`${key}: invalid ${m.name} at +${age}`);
+          }
+        }
+      }
+      if (!visible) missing.push(key);
+      fx.update(index, 0, view.frame, lineup, [], [], undefined, [], view);
+      expect(totalInstances(fx), key).toBe(0);
+    }
+  }
+  expect(missing).toEqual([]);
+});
+
+it('reserves independent local capacity for attacks and spell telegraphs', () => {
+  const fx = createFx(), hero = S16_CATALOG.find(c => c.slug === 'alistar')!;
+  const other = { x: center.x + 2600, y: center.y };
+  const events: ReplayEvent[] = Array.from({ length: 20 }, () =>
+    ({ kind: 'cast', tick: 0, position: center, targetPos: center, seatId: 'B1', slot: 'AA' }));
+  events.push({ kind: 'cast', tick: 0, position: other, targetPos: other, seatId: 'B2', slot: 'AA' },
+    { kind: 'cast', tick: 0, position: center, seatId: 'B1', slot: 'Q' });
+  const index = new ReplayIndex({ ...demo, entities: [], events });
+  const view = { frame: [], visible: () => true, crystals: new Map(), projection: new Matrix4().makeScale(.2, .2, .2), pressureAt: () => 1 };
+  const lineup = bySeat(() => hero);
+  for (const tick of [3, 0, 3]) {
+    fx.update(index, tick, [], lineup, [], [], undefined, [], view);
+    if (!tick) continue;
+    const sparks = getMesh(fx, 'aaSpark');
+    expect(sparks.count).toBe(8);
+    expect(sparks.instanceMatrix.array[7 * 16 + 12]).toBeCloseTo(2.6);
+    expect(getMesh(fx, 'ring').count).toBe(1);
+    expect(getMesh(fx, 'rimRing').count).toBe(1);
+  }
+});
+
 describe('P20-P30 primitive 3D VFX coverage', () => {
   it('renders non-zero unmistakable 3D geometry for every primitive P20 through P30 and clears on rewind', () => {
     expect(p20ToP30Fixtures.map((p) => p.id)).toEqual([
@@ -316,12 +376,14 @@ describe('P20-P30 primitive 3D VFX coverage', () => {
     expect(getMesh(fx, 'shockwave').count).toBeGreaterThan(0);
     expect(getMesh(fx, 'disc').count).toBeGreaterThan(0);
 
-    // E1 (t=112) does not draw P23's parallel shaft streaks; E2 recast (t=124, after E1 expires at 138 -> test isolated recast at 140)
+    // Only the recast draws parallel streaks. Check their shorter tail also expires.
     fx.update(idx, 112, idx.frame(112), lineup, [], []);
     expect(getMesh(fx, 'shaft').count).toBe(0);
-    fx.update(idx, 140, idx.frame(140), lineup, [], []);
+    fx.update(idx, 130, idx.frame(130), lineup, [], []);
     expect(getMesh(fx, 'shaft').count).toBe(2);
     expect(getMesh(fx, 'shockwave').count).toBeGreaterThan(0);
+    fx.update(idx, 140, idx.frame(140), lineup, [], []);
+    expect(getMesh(fx, 'shaft').count).toBe(0);
   });
 
   it('detonates Lux E1 -> E2 (P23 detonate without targetPos) at the E1 placed zone anchor rather than caster heading', () => {

@@ -3,7 +3,6 @@ import * as T from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import { TexturePass } from 'three/examples/jsm/postprocessing/TexturePass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
@@ -22,7 +21,7 @@ import { RIFT_MAP_SPEC as map, SEAT_IDS, sideOf, TICK_RATE_HZ } from '@arena/pro
 import type { DragonElement, Lane, ReplayFrameState, SeatId, StructureSite, Vec2 } from '@arena/protocol';
 import { clamp } from '../data/catalog.js';
 import { type Entity } from '../data/demo-replay.js';
-import { type ReplayIndex } from '../services/replayIndex.js';
+import { isEpicMonster, type ReplayIndex } from '../services/replayIndex.js';
 import { CombatCues, isBurst, type Impact } from './combatCues.js';
 import { ContactShadows } from './contactShadows.js';
 import { dragonElementAt, TacticalCommsFx } from './effects.js';
@@ -199,7 +198,7 @@ function structureOcclusionTarget(
   return minOpacity + (1 - minOpacity) * clear;
 }
 
-function markHeroStencilMaterial(mat: T.Material) {
+function markHeroStencilMaterial(mat: T.Material, tag: T.Uniform<number>) {
   if (mat.stencilWrite && mat.stencilRef === 1 && mat.stencilWriteMask === 0x01) return;
   mat.stencilWrite = true;
   mat.stencilRef = 1;
@@ -207,14 +206,34 @@ function markHeroStencilMaterial(mat: T.Material) {
   mat.stencilWriteMask = 0x01;
   mat.stencilFunc = T.AlwaysStencilFunc;
   mat.stencilZPass = T.ReplaceStencilOp;
+  if (!(mat instanceof T.MeshStandardMaterial)) return;
+  mat.onBeforeCompile = shader => {
+    shader.uniforms.seatTag = tag;
+    shader.fragmentShader = 'uniform float seatTag;\n' + shader.fragmentShader.replace('#include <opaque_fragment>', `
+      vec3 upNormal = inverseTransformDirection(normal, viewMatrix);
+      float rim = pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 3.);
+      vec3 team = seatTag < 0. ? vec3(.98,.12,.23) : vec3(.08,.56,.95);
+      outgoingLight *= .90 + .22 * max(upNormal.y, 0.);
+      outgoingLight += team * (.035 + .21 * rim) + vec3(.045,.043,.039) * max(upNormal.y, 0.);
+      #include <opaque_fragment>
+      #ifdef OPAQUE
+        // The arena target is opaque. Pack each visible rig's ID into its spare alpha channel.
+        if (abs(seatTag) < 1.) gl_FragColor.a = abs(seatTag);
+      #endif
+    `);
+  };
+  mat.needsUpdate = true;
 }
 
 class HeroOcclusionSilhouette {
   readonly root = new T.Group();
   readonly material: T.MeshBasicMaterial;
   private readonly parts: T.Mesh[] = [];
+  private readonly tag = new T.Uniform(1);
+  private readonly identity: number;
   constructor(seat: SeatId) {
     const side = sideOf(seat);
+    this.identity = (SEAT_IDS.indexOf(seat) + 1) / 16 * (side === 'red' ? -1 : 1);
     this.root.name = 'hero-silhouette-' + seat;
     this.root.visible = false;
     this.root.matrixAutoUpdate = false;
@@ -234,7 +253,17 @@ class HeroOcclusionSilhouette {
       stencilZPass: T.ReplaceStencilOp,
     });
   }
-  sync(rig: FamilyRig, active: boolean, stealthOpacity: number) {
+  setCompositing(enabled: boolean) {
+    this.tag.value = enabled ? this.identity : Math.sign(this.identity);
+  }
+  prepare(node: T.Mesh) {
+    node.renderOrder = 2;
+    if (node.parent?.name === 'baseRing' || node.name.startsWith('expression-')) return false;
+    if (Array.isArray(node.material)) node.material.forEach(mat => markHeroStencilMaterial(mat, this.tag));
+    else if (node.material) markHeroStencilMaterial(node.material, this.tag);
+    return true;
+  }
+  sync(rig: FamilyRig, active: boolean, stealthOpacity: number, shadows = false) {
     if (!active || stealthOpacity <= 0) {
       this.root.visible = false;
       return;
@@ -242,11 +271,9 @@ class HeroOcclusionSilhouette {
     rig.root.updateWorldMatrix(true, true);
     let used = 0;
     rig.root.traverseVisible((node) => {
-      if (!(node instanceof T.Mesh)) return;
-      node.renderOrder = 2;
-      if (node.parent?.name === 'baseRing' || node.name.startsWith('expression-')) return;
-      if (Array.isArray(node.material)) node.material.forEach(markHeroStencilMaterial);
-      else if (node.material) markHeroStencilMaterial(node.material);
+      if (!(node instanceof T.Mesh) || !this.prepare(node)) return;
+      node.castShadow = shadows && stealthOpacity > .65 && !node.name.includes('halo');
+      node.receiveShadow = shadows;
       const idx = used++;
       let part = this.parts[idx];
       if (!part) {
@@ -285,73 +312,90 @@ export type RenderQuality = 'auto' | 'smooth' | 'high' | 'ultra';
 class EffectBloom {
   private readonly source = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType });
   private readonly bloom: UnrealBloomPass;
-  private readonly glowPass: TexturePass;
   private readonly contours: ShaderPass;
   private smaa?: SMAAPass;
+  private prepared = false;
   private readonly composer: EffectComposer;
   constructor(private renderer: T.WebGLRenderer, scene: T.Scene, private camera: T.PerspectiveCamera,
-    private fx: TacticalCommsFx, private readonly sourceScale: number) {
+    private fx: TacticalCommsFx, private readonly sourceScale: number, offline: boolean) {
     try {
       this.bloom = new UnrealBloomPass(new T.Vector2(1, 1), .35, .35, .88);
       this.composer = new EffectComposer(renderer);
-      this.composer.renderTarget1.samples = this.composer.renderTarget2.samples = Math.min(4, renderer.capabilities.maxSamples);
+      // Supersample live geometry and detect edges once. Resolving every full-screen
+      // intermediate target with MSAA costs more than drawing the match itself.
+      if (offline) this.composer.renderTarget1.samples = this.composer.renderTarget2.samples = Math.min(4, renderer.capabilities.maxSamples);
       this.composer.renderTarget1.stencilBuffer = this.composer.renderTarget2.stencilBuffer = true;
       this.composer.addPass(new RenderPass(scene, camera));
-      this.glowPass = new TexturePass(this.bloom.renderTargetsHorizontal[0]!.texture, .34);
-      this.glowPass.material.blending = T.AdditiveBlending;
-      this.glowPass.material.setValues({ stencilWrite: true, stencilWriteMask: 0, stencilRef: 1,
-        stencilFuncMask: 1, stencilFunc: T.NotEqualStencilFunc });
-      this.composer.addPass(this.glowPass);
-      // The arena is opaque. Borrow alpha for one pass to resolve the existing hero
-      // stencil with MSAA, without drawing a second copy of every animated rig.
-      const mask = new TexturePass(undefined, 0);
-      mask.material.fragmentShader = 'void main() { gl_FragColor = vec4(0.); }';
-      mask.material.setValues({
-        stencilWrite: true, stencilWriteMask: 0, stencilRef: 1, stencilFuncMask: 1, stencilFunc: T.EqualStencilFunc,
-        blending: T.CustomBlending, blendSrc: T.ZeroFactor, blendDst: T.OneFactor,
-        blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.ZeroFactor,
-      });
-      this.composer.addPass(mask);
       this.contours = new ShaderPass({
-        uniforms: { tDiffuse: { value: null }, pixel: { value: new T.Vector2() }, heat: { value: 0 } },
+        uniforms: { tDiffuse: { value: null }, glow: { value: null }, pixel: { value: new T.Vector2() },
+          heat: { value: 0 }, strength: { value: 0 }, smoothEdges: { value: false } },
         vertexShader: `varying vec2 vUv;
           void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`,
-        fragmentShader: `uniform sampler2D tDiffuse;
+        fragmentShader: `uniform sampler2D tDiffuse, glow;
           uniform vec2 pixel;
-          uniform float heat;
+          uniform float heat, strength;
+          uniform bool smoothEdges;
           varying vec2 vUv;
           void main() {
             vec4 center = texture2D(tDiffuse, vUv);
-            vec2 stepUV = pixel * (1. + .55 * heat);
+            vec2 stepUV = pixel * (1. + .45 * heat);
             vec4 a = texture2D(tDiffuse, vUv + vec2(stepUV.x, 0.));
             vec4 b = texture2D(tDiffuse, vUv - vec2(stepUV.x, 0.));
             vec4 c = texture2D(tDiffuse, vUv + vec2(0., stepUV.y));
             vec4 d = texture2D(tDiffuse, vUv - vec2(0., stepUV.y));
-            float outside = clamp(center.a, 0., 1.);
-            float edge = outside * (1. - clamp(min(min(a.a, b.a), min(c.a, d.a)), 0., 1.));
+            vec4 ids = min(vec4(a.a, b.a, c.a, d.a), vec4(1.));
+            float id = min(center.a, 1.);
+            float nearID = min(min(ids.x, ids.y), min(ids.z, ids.w));
+            float farID = max(max(ids.x, ids.y), max(ids.z, ids.w));
+            float outside = smoothstep(.67, .94, id);
+            float edge = outside * (1. - smoothstep(.65, .96, nearID));
+            float separate = (1. - outside) * smoothstep(.025, .061, id - nearID);
+            vec3 rim = id > .34 ? vec3(.94, .085, .13) : vec3(.042, .52, .95);
             vec3 mid = .25 * (a.rgb + b.rgb + c.rgb + d.rgb);
             vec3 rgb = center.rgb + .12 * clamp(center.rgb - mid, -.08, .08) * (1. - outside);
-            gl_FragColor = vec4(mix(rgb, vec3(.009, .017, .037), edge * (.54 + .24 * heat)), 1.);
+            if (smoothEdges) {
+              // The low-cost mode reuses the four edge taps. Leave flat details intact.
+              float contrast = abs(dot(center.rgb - mid, vec3(.2126,.7152,.0722)));
+              rgb = mix(rgb, mid, .29 * smoothstep(.045, .24, contrast));
+            }
+            // Luminous instances use additive blending, which also adds their alpha.
+            // Compress only overlapping highlights. A bright costume keeps its own exposure.
+            vec3 light = min(texture2D(glow, vUv).rgb * strength, vec3(.21 - .13 * heat)) * outside;
+            float peak = max(rgb.r, max(rgb.g, rgb.b));
+            float limit = mix(2.6, 1.12, heat);
+            if (center.a > 1.01 && peak > limit) rgb *= limit / peak;
+            rgb += light + rim * (.08 + heat * .13) * (1. - outside) * smoothstep(.68, .96, farID);
+            gl_FragColor = vec4(mix(rgb, vec3(.007,.014,.025), max(edge, separate) * (.57 + .21 * heat)), 1.);
           }`,
       });
+      this.contours.uniforms.glow!.value = this.bloom.renderTargetsHorizontal[0]!.texture;
       this.composer.addPass(this.contours);
       this.composer.addPass(new OutputPass());
+      if (!offline && typeof Image === 'function') this.quality('auto');
     } catch (error) {
       this.dispose();
       throw error;
     }
   }
-  quality(mode: RenderQuality) {
-    const samples = Math.min(mode === 'smooth' ? 2 : 4, this.renderer.capabilities.maxSamples);
-    for (const target of [this.composer.renderTarget1, this.composer.renderTarget2]) {
-      if (target.samples === samples) continue;
-      target.dispose();
-      target.samples = samples;
+  prepare(scene: T.Scene) {
+    // Include hidden transform gear and spell batches. The first appearance
+    // during combat should not synchronously compile a new shader variant.
+    if (this.prepared || !this.renderer.compile) return;
+    const previous = this.renderer.getRenderTarget();
+    try {
+      this.renderer.setRenderTarget(this.composer.readBuffer);
+      this.renderer.compile(scene, this.camera);
+      this.prepared = true;
+    } finally {
+      this.renderer.setRenderTarget(previous);
     }
-    if (mode === 'ultra' && !this.smaa) {
+  }
+  quality(mode: RenderQuality) {
+    this.contours.uniforms.smoothEdges!.value = mode === 'smooth';
+    if (mode !== 'smooth' && !this.smaa) {
       this.smaa = new SMAAPass();
       this.composer.insertPass(this.smaa, this.composer.passes.length - 1);
-    } else if (mode !== 'ultra' && this.smaa) {
+    } else if (mode === 'smooth' && this.smaa) {
       this.composer.removePass(this.smaa);
       this.smaa.dispose();
       this.smaa = undefined;
@@ -369,11 +413,9 @@ class EffectBloom {
   }
   render(dt: number, combatHeat = 0) {
     this.contours.uniforms.heat!.value = T.MathUtils.smoothstep(combatHeat, .35, .85);
-    this.glowPass.enabled = this.fx.hasGlow;
-    if (!this.glowPass.enabled) return this.composer.render(dt);
-    const glowOpacity = T.MathUtils.lerp(0.34, 0.13, T.MathUtils.smoothstep(combatHeat, 0.25, 0.78));
-    this.glowPass.opacity = glowOpacity;
-    if (this.glowPass.uniforms.opacity) this.glowPass.uniforms.opacity.value = glowOpacity;
+    const glow = this.fx.hasGlow;
+    this.contours.uniforms.strength!.value = glow ? T.MathUtils.lerp(.30, .105, this.contours.uniforms.heat!.value) : 0;
+    if (!glow) return this.composer.render(dt);
     const mask = this.camera.layers.mask;
     try {
       this.camera.layers.set(1);
@@ -461,6 +503,7 @@ export class Battlefield {
   private gesture?: { pointerId: number; x: number; y: number; point: Vec2 };
   private aimRay = new T.Raycaster();
   private floor = new T.Plane(new T.Vector3(0, 1, 0), 0);
+  private lastSunTick = -Infinity;
   constructor(
     private canvas: HTMLCanvasElement,
     private index: ReplayIndex,
@@ -484,14 +527,22 @@ export class Battlefield {
       this.renderer.outputColorSpace = T.SRGBColorSpace;
       this.renderer.toneMapping = T.ACESFilmicToneMapping;
       this.renderer.toneMappingExposure = 0.82;
-      this.renderer.shadowMap.enabled = false;
+      this.renderer.shadowMap.enabled = true;
+      this.renderer.shadowMap.type = T.PCFShadowMap;
+      this.renderer.shadowMap.autoUpdate = false;
       this.environment = createRiftEnvironment(this.renderer);
       this.scene.environment = this.environment.texture;
       this.scene.environmentIntensity = 0.44;
       this.scene.background = this.atmosphere.backdrop;
       this.scene.fog = this.atmosphere.fog;
-      this.sun.position.set(-4, 8, 4);
-      this.sun.castShadow = false;
+      this.sun.position.set(-6, 12, 6);
+      this.sun.castShadow = true;
+      this.sun.shadow.bias = -.00009;
+      this.sun.shadow.normalBias = .006;
+      this.sun.shadow.intensity = .52;
+      this.sun.shadow.radius = 2;
+      this.sun.shadow.camera.near = .05;
+      this.sun.shadow.camera.far = 42;
       this.scene.add(this.sun, this.sun.target, this.atmosphere.hemisphere);
       this.island = new RiftIslandBuilder();
       this.scene.add(this.island.root);
@@ -500,7 +551,7 @@ export class Battlefield {
       try {
         if (this.renderer.extensions.has('EXT_color_buffer_float')) {
           const sourceScale = exportMode && pixelRatio > 1 ? 1 : .5;
-          this.bloom = new EffectBloom(this.renderer, this.scene, this.camera, this.fx, sourceScale);
+          this.bloom = new EffectBloom(this.renderer, this.scene, this.camera, this.fx, sourceScale, exportMode);
         }
       } catch { this.bloom = undefined; }
       for (const id of SEAT_IDS) {
@@ -516,11 +567,12 @@ export class Battlefield {
         disableShadows(r.root);
         this.scene.add(r.root);
         const silhouette = new HeroOcclusionSilhouette(id);
+        silhouette.setCompositing(!!this.bloom);
         this.silhouettes[id] = silhouette;
         this.scene.add(silhouette.root);
         this.performance[id] = new HeroPerformance(r, this.scene, index, id, c);
         r.root.traverse((part) => {
-          if (part instanceof T.Mesh) part.renderOrder = 2;
+          if (part instanceof T.Mesh) silhouette.prepare(part);
         });
       }
       const waves = new Map<string, number[]>();
@@ -542,7 +594,12 @@ export class Battlefield {
                   ? 0.42
                   : 0.56,
           );
-          disableShadows(rig.root);
+          rig.root.traverse(node => {
+            if (node instanceof T.Mesh) {
+              node.castShadow = node.receiveShadow = true;
+              this.island.toneScenery(node);
+            }
+          });
           if (site.kind === 'turret') this.turretCrystals.set(i, rig.crystal);
           this.scene.add(rig.root);
         } else if (e.kind === 'minion') {
@@ -578,9 +635,44 @@ export class Battlefield {
   setQuality(quality: RenderQuality) {
     if (this.quality === quality) return;
     this.quality = quality;
+    this.lastSunTick = -Infinity;
     this.bloom?.quality(quality);
     this.w = 0;
     this.resize();
+  }
+  private updateSun(t: number, distance: number, cut: boolean) {
+    // Snap the shadow footprint to texels, so a slow pan doesn't make voxel edges crawl.
+    const light = this.sun, shadow = light.shadow, ortho = shadow.camera;
+    const far = distance > 19;
+    const resolution = this.quality === 'smooth' || far ? 512 :
+      this.quality === 'auto' && !this.exportMode ? 1024 : 2048;
+    if (resolution !== shadow.mapSize.x) {
+      shadow.map?.dispose();
+      shadow.map = null;
+      shadow.mapSize.setScalar(resolution);
+      cut = true;
+    }
+    const period = far ? 2 : this.quality === 'smooth' ? 1 : .5;
+    const radius = Math.min(17, Math.ceil(distance * Math.max(this.camera.aspect, 1.4) /
+      this.camera.projectionMatrix.elements[5] + 1.25));
+    const step = 2 * radius / resolution, center = this.framing.focus;
+    // The sun looks along (1,-2,-1). Snap on its two image axes, not the
+    // world grid, so a diagonal pan moves the shadow by whole texels.
+    const u = Math.round((center.x + center.z) / (Math.SQRT2 * step)) * Math.SQRT2 * step;
+    const v = Math.round((center.x - center.z) / (Math.sqrt(3) * step)) * Math.sqrt(3) * step;
+    const x = (u + v) / 2, z = (u - v) / 2;
+    this.renderer.shadowMap.needsUpdate = this.exportMode || cut || t < this.lastSunTick ||
+      t - this.lastSunTick >= period || radius !== ortho.right ||
+      Math.abs(x - light.target.position.x) + Math.abs(z - light.target.position.z) > step * 8;
+    if (!this.renderer.shadowMap.needsUpdate) return;
+    ortho.left = ortho.bottom = -radius;
+    ortho.right = ortho.top = radius;
+    ortho.updateProjectionMatrix();
+    light.target.position.set(x, 0, z);
+    light.position.set(x - 6, 12, z + 6);
+    shadow.radius = far ? 1 : 2;
+    shadow.intensity = far ? .32 : .52;
+    this.lastSunTick = t;
   }
   private resize() {
     const w = this.canvas.clientWidth || 1, h = this.canvas.clientHeight || 1;
@@ -595,7 +687,8 @@ export class Battlefield {
     this.h = h;
     this.renderer.setSize(this.w, this.h, false);
     try { this.bloom?.resize(this.w, this.h); }
-    catch { this.bloom?.dispose(); this.bloom = undefined; }
+    catch { this.bloom?.dispose(); this.bloom = undefined;
+      for (const hero of Object.values(this.silhouettes)) hero.setCompositing(false); }
     this.camera.aspect = this.w / this.h;
     this.camera.updateProjectionMatrix();
   }
@@ -645,6 +738,7 @@ export class Battlefield {
   };
   resetPresentation() {
     this.presentation.reset();
+    this.lastSunTick = -Infinity;
     this.island.setFountainOpacity('blue', 1);
     this.island.setFountainOpacity('red', 1);
     for (const statue of this.statues) {
@@ -678,11 +772,27 @@ export class Battlefield {
       this.rift = element;
       previous.dispose();
     }
+    this.bloom?.prepare(this.scene);
     const { view, overlay, heroes, brushOpacity } = this.presentation.sample(t, dt, mode, selected, frame,
       this.w, this.h, clock, !!this.gesture, !clock?.offline && this.reducedMotion?.matches, (id,h,jumped) => {
         const rig=this.hero[id], perf=this.performance[id], pos=world(h.position);
         const rigVisible=h.visible && !h.egg && !h.split;
         const baseScale = mode === 'aerial' ? 0.28 : heroStageScale(this.framing.lastCameraDist) * (1 - .11 * (h.crowd ?? 0));
+        const m = this.framing.matrix.elements;
+        const depth = m[3] * pos.x + m[7] * walkingSurfaceAt(h.position) + m[11] * pos.z + m[15];
+        const heightPx = this.h * this.camera.projectionMatrix.elements[5] * baseScale /
+          (2 * Math.max(1, depth));
+        const bias = this.quality === 'smooth' ? 1.2 : this.quality === 'ultra' || this.exportMode ? .8 : 1;
+        // Hysteresis prevents breathing or a small camera shake from swapping
+        // detail on successive frames. Exports and seeks sample a fixed level.
+        const prev = rig.root.userData.detailLevel as 0 | 1 | 2 | undefined;
+        const pad = jumped || this.exportMode || prev === undefined ? 0 : 3;
+        const level = heightPx < 33 * bias + (prev === 2 ? pad : -pad) ? 2 :
+          heightPx < 64 * bias + (prev === 0 ? -pad : pad) ? 1 : 0;
+        if (prev !== level) {
+          rig.setDetailLevel(level);
+          rig.root.userData.detailLevel = level;
+        }
         const prevBase = rig.root.userData.baseStageScale as number | undefined;
         const safeScale = prevBase !== undefined && prevBase !== baseScale && rig.root.scale.x === baseScale
           ? baseScale + 1e-12
@@ -712,6 +822,7 @@ export class Battlefield {
         return 0;
       });
     const { states, rolloutSide, jumped, terminal, shattered, cutOpacity, impacts: hits, spells, turretShots } = view;
+    this.updateSun(t, view.cameraDist, jumped || view.change || view.startCut);
     const near = this.presentation.near;
     this.contactShadows.begin(this.framing.matrix);
     if (this.canvas.style) this.canvas.style.opacity = String(cutOpacity);
@@ -755,9 +866,9 @@ export class Battlefield {
       }
       if (!dead && !h.spirit) {
         const { x, y, z } = r.root.position;
-        this.contactShadows.hero(x, z, y - h.lift - heroGroundOffset, h.lift, h.opacity);
+        this.contactShadows.hero(x, z, y - h.lift - heroGroundOffset, h.lift, h.opacity, r.root.scale.x);
       }
-      this.silhouettes[id].sync(r, !dead, h.opacity);
+      this.silhouettes[id].sync(r, !dead, h.opacity, view.cameraDist < 19);
     }
     for (const statue of this.statues) {
       const { rig, id, i } = statue;
@@ -800,6 +911,7 @@ export class Battlefield {
       turretShots,
       combatHeat: view.viewportCombatHeat,
       pressureAt: view.pressureAt,
+      projection: this.framing.matrix,
     };
     const monsterTargets = this.fx.update(this.index, t, states, this.champions, hits, this.index.boons,
       shattered ? { position: this.framing.nexus.fountain.center, side: this.framing.losingSide, seconds: this.framing.finaleSeconds } : undefined,
@@ -855,7 +967,11 @@ export class Battlefield {
           if (summonStyle?.scale !== undefined) r.root.scale.setScalar(summonStyle.scale);
           if (summonStyle?.opacity !== undefined) r.setStealthOpacity(summonStyle.opacity);
         }
-        disableShadows(r.root);
+        if (e.kind === 'monster' && isEpicMonster(e.monsterKind)) {
+          r.root.traverse(node => {
+            if (node instanceof T.Mesh) node.castShadow = node.receiveShadow = true;
+          });
+        } else disableShadows(r.root);
         this.actors.set(i, r);
         this.scene.add(r.root);
       }
@@ -892,6 +1008,7 @@ export class Battlefield {
       catch {
         this.bloom.dispose();
         this.bloom = undefined;
+        for (const hero of Object.values(this.silhouettes)) hero.setCompositing(false);
         this.renderer.setRenderTarget(null);
         this.renderer.autoClear = true;
         this.renderer.render(this.scene, this.camera);

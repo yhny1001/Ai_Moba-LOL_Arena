@@ -387,7 +387,7 @@ describe('Battlefield scales, shadow maps, layered hit recoil and depth-occluded
     expect(terrain).toHaveBeenCalledOnce();
     expect(renderer).toHaveBeenCalledOnce();
   });
-  it('renders 0.28 hero / 1.18x weapon / 0.54 epic / 0.44 camp scales with disabled shadow maps and X-ray silhouettes', () => {
+  it('renders aerial scales with low resolution structure shadows, contact-only heroes and X-ray silhouettes', () => {
     const entities: Entity[] = [
       ...SEAT_IDS.map((id): Entity => ({ id, kind: 'hero', seatId: id })),
       { id: 'dragon-1', kind: 'monster', campId: 'dragon', monsterKind: 'elemental_dragon' },
@@ -424,12 +424,15 @@ describe('Battlefield scales, shadow maps, layered hit recoil and depth-occluded
         parameters?: T.WebGLRendererParameters;
       };
       expect(rendererInstance.toneMappingExposure).toBeCloseTo(0.82);
-      expect(rendererInstance.shadowMap.enabled).toBe(false);
+      expect(rendererInstance.shadowMap.enabled).toBe(true);
+      expect(rendererInstance.shadowMap.type).toBe(T.PCFShadowMap);
+      expect(rendererInstance.shadowMap.autoUpdate).toBe(false);
       expect(rendererInstance.parameters?.stencil).toBe(true);
 
       const scene = renderSpy.mock.lastCall![0] as Scene;
       const sun = scene.children.find((obj): obj is T.DirectionalLight => obj instanceof T.DirectionalLight)!;
-      expect(sun.castShadow).toBe(false);
+      expect(sun.castShadow).toBe(true);
+      expect(sun.shadow.mapSize.toArray()).toEqual([512, 512]);
 
       const b1Family = index.replay.header.roster.B1.family;
       const heroRoot = scene.children.find((obj) => obj.name === b1Family)!;
@@ -489,8 +492,8 @@ describe('Battlefield scales, shadow maps, layered hit recoil and depth-occluded
       turretRoot.traverse((node) => {
         if (node instanceof Mesh) {
           expect(node.renderOrder).toBe(0);
-          expect(node.castShadow).toBe(false);
-          expect(node.receiveShadow).toBe(false);
+          expect(node.castShadow).toBe(true);
+          expect(node.receiveShadow).toBe(true);
         }
       });
 

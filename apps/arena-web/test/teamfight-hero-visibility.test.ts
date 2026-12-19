@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as T from 'three';
 import { Scene, type Vector2, WebGLRenderer } from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { TexturePass } from 'three/examples/jsm/postprocessing/TexturePass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import {
   encodeReplayChunk,
@@ -242,14 +242,13 @@ describe('restrained teamfight hitFlash & dynamic Bloom glow suppression', () =>
         .map(([v]) => v);
       expect(Math.max(...nonDeadFlashes)).toBeCloseTo(0.72 * 0.14 * (1 - 0.2 / 2.8), 3);
 
-      // Verify EffectBloom lowered additive TexturePass glow opacity to 0.13 at high combatHeat (>= 0.78).
+      // Bloom and per-hero edges share the same full-screen pass.
       expect(bloomRender).toHaveBeenCalled();
       expect(composerRender).toHaveBeenCalled();
       const composer = composerRender.mock.contexts.at(-1) as EffectComposer;
-      const glowPass = composer.passes.find((p): p is TexturePass => p instanceof TexturePass)!;
-      expect(glowPass).toBeDefined();
-      expect(glowPass.opacity).toBeCloseTo(0.13, 3);
-      expect(glowPass.uniforms.opacity?.value).toBeCloseTo(0.13, 3);
+      const glowPass = composer.passes.find((p): p is ShaderPass => p instanceof ShaderPass && !!p.uniforms.glow)!;
+      expect(glowPass.uniforms.heat!.value).toBeCloseTo(1, 3);
+      expect(glowPass.uniforms.strength!.value).toBeCloseTo(.105, 3);
     } finally {
       stage.dispose();
     }

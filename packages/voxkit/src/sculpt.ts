@@ -1,5 +1,5 @@
 import { Group } from 'three';
-import type { BufferGeometry } from 'three';
+import type { BufferGeometry, Mesh } from 'three';
 import { meshFromVoxels, VoxelMaterials, VoxelMeshBuilder } from './builder.js';
 import type { Point3, VoxelPaint } from './builder.js';
 
@@ -24,6 +24,7 @@ export class Sculpture implements ModelRig {
   readonly root = new Group();
   readonly materials = new VoxelMaterials();
   private readonly library: GeometrySet;
+  private readonly details: { mesh: Mesh; levels: BufferGeometry[] }[] = [];
   private disposed = false;
 
   constructor(name: string, readonly unit: number, private readonly sharedKey?: string) {
@@ -41,18 +42,32 @@ export class Sculpture implements ModelRig {
     return group;
   }
 
-  part(parent: Group, name: string, sculpt: Sculpt, size = this.unit, materials = this.materials) {
+  part(parent: Group, name: string, sculpt: Sculpt, size = this.unit, materials = this.materials, simplify = false) {
     let geometry = this.library.parts.get(name);
     if (!geometry) {
       const builder = new VoxelMeshBuilder({ voxelSize: size });
       sculpt(builder);
       geometry = builder.buildGeometry();
       this.library.parts.set(name, geometry);
+      if (simplify) for (const factor of [2, 3] as const) {
+        const lod = builder.coarsen(factor).buildGeometry();
+        // Preserve the full-detail material indices, including emissive accessories and stasis overrides.
+        for (const group of lod.groups) {
+          group.materialIndex = geometry.userData.emissions.indexOf(lod.userData.emissions[group.materialIndex ?? 0]);
+        }
+        this.library.parts.set(name + '/' + factor, lod);
+      }
     }
     const mesh = meshFromVoxels(geometry, materials);
+    if (simplify) this.details.push({ mesh, levels: [geometry,
+      this.library.parts.get(name + '/2')!, this.library.parts.get(name + '/3')!] });
     mesh.name = name;
     parent.add(mesh);
     return mesh;
+  }
+
+  setDetailLevel(level: 0 | 1 | 2) {
+    for (const part of this.details) part.mesh.geometry = part.levels[level]!;
   }
 
   setHitFlash(i: number) { this.materials.setHitFlash(i); }

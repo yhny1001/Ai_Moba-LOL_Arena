@@ -36,6 +36,16 @@ describe('battlefield composition', () => {
     expect(center.x - equal[0]!.x).toBeCloseTo(equal[1]!.x - raw[1]!.x);
     expect(raw[0]).toEqual(state());
   });
+  it('separates a five-hero pile without moving replay positions or pulling a hero away from its hit', () => {
+    const actors = SEAT_IDS.slice(0, 5).map(seatId => ({ kind: 'hero' as const, seatId, id: seatId }));
+    const input = actors.map(() => state());
+    const output = new StageSpacingSolver().stagePositions(input, actors, 0, 0);
+    for (const [i, a] of output.entries()) {
+      expect(Math.hypot(a!.x - center.x, a!.y - center.y)).toBeLessThanOrEqual(212.01);
+      for (const b of output.slice(i + 1)) expect(Math.hypot(a!.x - b!.x, a!.y - b!.y)).toBeGreaterThan(196);
+    }
+    expect(input).toEqual(actors.map(() => state()));
+  });
   it('also balances coincident minions and gives supers their wider footprint', () => {
     const pair: Entity[] = [minion, { ...minion, id: 'super', minionKind: 'super' }];
     const [a, b] = new StageSpacingSolver().stagePositions([state(), state()], pair, 4, 0);

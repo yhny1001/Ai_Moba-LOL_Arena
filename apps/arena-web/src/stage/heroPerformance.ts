@@ -120,6 +120,10 @@ export class HeroPerformance {
         weight += row.delta;
         gear.setActive(weight > 0, row.tick / 20);
       }
+      // Registering cues seeks to the last transition. Restore the opening
+      // weight so shader preparation also sees the translucent entrance.
+      gear.update(0);
+      gear.setOwnerOpacity(1);
     }
   }
   clear() {
