@@ -4,7 +4,7 @@ import { frozenCalculation, frozenValue } from './frozen-numbers.js';
 import { airborne, displaceFromSpell, forceMove } from './displacement.js';
 import type { Part } from './hooks/types.js';
 
-import { LOL_S16_CONSTANTS, MAP_SIZE, RANGED_ATTACK_MIN_RANGE } from '@arena/protocol';
+import { LOL_S16_CONSTANTS, RANGED_ATTACK_MIN_RANGE } from '@arena/protocol';
 import type { ItemId, SkillPrimitiveSpecV2, SkillSlot, SkillshotEntity, TickAction, Vec2 } from '@arena/protocol';
 import { castMayInterrupt, channelBarrage, chargeRequiresFullWindup, channelControlled, watchChannel } from './hooks/channel.js';
 import { BASIC_MISSILE_SPEED, activeKit, blackShield, chargedSkillPower, chargeMultiplier, chargeProgress, chargeReleaseShape, cloudAdjustedSlow, face, hasMagazineMana, headingFromDelta, lolAttackWindupTicks, nextImpact, refresh, skillPower } from './entities.js';
@@ -14,7 +14,7 @@ import { beginConquerorImpact, finishConquerorImpact, glacialSlowBps, onImmobili
 import { onRuneImpair, onRuneMobility } from './rune-effects.js';
 import { hardControl } from './s16-mechanics.js';
 import { s16OnControlApplied, s16OnSpellCast, s16SpellManaCostMultiplier } from './s16-items.js';
-import { capsuleEntry, distance2, point, segmentDistance2, toward } from './navigation.js';
+import { capsuleEntry, distance2, mapEdgeDistance, point, segmentDistance2, toward } from './navigation.js';
 import type { RiftWorld } from './world.js';
 
 type Primitive = SkillPrimitiveSpecV2;
@@ -847,12 +847,20 @@ export class SkillSystem {
       const remaining = Math.max(1, Math.ceil((Math.sqrt(distance2(start, locked.position)) - locked.radius) / m.speed));
       m.expires = m.impact = w.tick + remaining;
     }
-    const delta = locked ? m.speed : Math.min(m.speed, m.range - m.distance); m.distance += delta;
     if (m.target && !m.target.hp) return false;
     if (m.homing?.hp) {
       const dx = m.homing.position.x - start.x, dy = m.homing.position.y - start.y, length = Math.hypot(dx, dy) || 1;
       m.dx = dx / length; m.dy = dy / length;
     }
+    // Clip the swept segment before point() clamps each axis independently.
+    // Otherwise a diagonal shot turns along the boundary and can hit off its path.
+    const edge = m.target || m.homing ? Infinity : mapEdgeDistance(start, m.dx, m.dy);
+    if (edge === 0) {
+      m.onRangeEnd?.(start);
+      return false;
+    }
+    const delta = Math.min(edge, locked ? m.speed : Math.min(m.speed, m.range - m.distance));
+    m.distance += delta === edge ? Math.round(delta) : delta;
     const next = m.target ? toward(start, m.target.position, Math.min(delta, Math.sqrt(distance2(start, m.target.position)))) :
       point(start.x + m.dx * delta, start.y + m.dy * delta);
     const width = p?.width ?? 18;
@@ -934,10 +942,9 @@ export class SkillSystem {
     m.velocity = { x: next.x - start.x, y: next.y - start.y };
     m.position = next;
     if (m.onTravel) m.onTravel(start, Number.isFinite(blocked) ? toward(start, next, delta * blocked) : next);
-    if (m.onRangeEnd && !Number.isFinite(blocked) && !locked && m.distance >= m.range) m.onRangeEnd(next);
-    const offIsland = !locked && p && m.range >= MAP_SIZE &&
-      (next.x < -600 || next.x > MAP_SIZE + 600 || next.y < -600 || next.y > MAP_SIZE + 600);
-    return !offIsland && !Number.isFinite(blocked) && (!!locked || m.distance < m.range) && (next.x !== start.x || next.y !== start.y);
+    const ended = delta === edge || (!locked && m.distance >= m.range);
+    if (ended && !Number.isFinite(blocked)) m.onRangeEnd?.(next);
+    return !ended && !Number.isFinite(blocked) && (next.x !== start.x || next.y !== start.y);
   }
   private lineHit(m: Missile, p: Line, u: Unit, jhinW: boolean) {
     const w = this.w;

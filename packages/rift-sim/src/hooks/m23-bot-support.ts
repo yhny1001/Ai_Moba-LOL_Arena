@@ -1,4 +1,4 @@
-import { freezeData, MAP_SIZE } from '@arena/protocol';
+import { freezeData } from '@arena/protocol';
 import type { LolChampionSpec, SkillSlot, Vec2 } from '@arena/protocol';
 import { closeRecast, openRecast, damageFromMark, endForm, procMark, setMark } from '../advanced.js';
 import { absorbShield, controlDuration, frostSlow, heal, magicShield, owner, shield, slow, useQuicksilver } from '../combat.js';
@@ -20,7 +20,7 @@ import {
   skillPower,
 } from '../entities.js';
 import type { CastToken, DamageSpec, Deployable, Hero, Unit } from '../entities.js';
-import { distance2, point, segmentDistance2, toward } from '../navigation.js';
+import { distance2, mapEdgeDistance, point, segmentDistance2, toward } from '../navigation.js';
 import { clearControl, hardControl } from '../s16-mechanics.js';
 import type { RiftWorld } from '../world.js';
 import { first, placement } from './m4-a-effects.js';
@@ -208,8 +208,7 @@ export const draven: ChampionHooks = {
     if (token.slot !== 'R' || p.id !== 'P16' || p.effect.kind !== 'beam') return;
     const damage = p.effect.damage;
     const axe = w.skills.launch(h,p,aim,rank,token);
-    const edge = (x:number,dx:number) => dx ? ((dx>0 ? MAP_SIZE : 0)-x)/dx : Infinity;
-    axe.range = Math.max(1, Math.round(Math.min(p.range,edge(origin.x,axe.dx),edge(origin.y,axe.dy))));
+    axe.range = Math.max(1, Math.round(Math.min(p.range, mapEdgeDistance(origin, axe.dx, axe.dy))));
     openRecast(w,h,{...p,id:'P23',kind:'RECAST_FOLLOWUP',trigger:'cast',windowTicks:Math.ceil(axe.range/axe.speed)+1,
       castDelayTicks:0,followup:{kind:'detonate',radius:0,damage}},token,null,origin,rank);
     token.recastMissile = axe;

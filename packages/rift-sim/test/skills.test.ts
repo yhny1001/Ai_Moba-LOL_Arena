@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { PlayerObservationSchema, RIFT_MAP_SPEC, SkillPrimitiveSpecSchema } from '@arena/protocol';
+import { MAP_SIZE, PlayerObservationSchema, RIFT_MAP_SPEC, SkillPrimitiveSpecSchema } from '@arena/protocol';
 import type { SkillPrimitiveSpec, Vec2 } from '@arena/protocol';
 import { spawnMinion } from '../src/battlefield.js';
 import { basicAttack, controlDuration } from '../src/combat.js';
@@ -27,6 +27,64 @@ it('P01 stops on the first body and P02 pierces with cumulative falloff or ignor
     }
   }
 });
+it.each([
+  [MAP_SIZE - 60, 8000, 60, 80, MAP_SIZE, 8080],
+  [MAP_SIZE - 250, 8000, 250, 0, MAP_SIZE, 8000],
+  [0, MAP_SIZE - 100, 0, 100, 0, MAP_SIZE],
+  [60, 8000, -60, 80, 0, 8080],
+  [8000, MAP_SIZE - 80, 60, 80, 8060, MAP_SIZE],
+  [8000, 80, 60, -80, 8060, 0],
+  [MAP_SIZE - 60, MAP_SIZE - 40, 60, 80, MAP_SIZE - 30, MAP_SIZE],
+  [MAP_SIZE, 8000, 60, 80, MAP_SIZE, 8000],
+] as const)('ends a missile at the first map edge from (%i, %i) along (%i, %i)', (x, y, dx, dy, endX, endY) => {
+  const { w, h } = setup();
+  const shot = { ...primitive('P02'), projectileSpeed: 250, canPierceTerrain: true };
+  const missile = w.skills.launch(h, shot, { x: x + dx, y: y + dy }, 1, { slot: 'Q', hit: false, opening: null },
+    MAP_SIZE * 2, undefined, { x, y });
+  const ends: Vec2[] = [];
+  missile.onRangeEnd = at => ends.push(at);
+  w.skills.advance();
+  expect(w.skills.missiles).toHaveLength(0);
+  expect(missile.position).toEqual({ x: endX, y: endY });
+  w.skills.advance();
+  expect(ends).toEqual([{ x: endX, y: endY }]);
+});
+
+it('clips the last swept segment, keeps in-bounds contacts and allows an inward return', () => {
+  const { w, h, e } = setup();
+  const origin = { x: MAP_SIZE - 180, y: 8000 }, edge = { x: MAP_SIZE, y: 8240 };
+  const shot = { ...primitive('P02'), width: 20, projectileSpeed: 600, canPierceTerrain: true };
+  const token = { slot: 'Q' as const, hit: false, opening: null };
+  w.place(e, { x: MAP_SIZE - 60, y: 8160 });
+  w.place(w.heroes.R2, { x: MAP_SIZE - 10, y: 8460 });
+  const outgoing = w.skills.launch(h, shot, edge, 1, token, 1200, undefined, origin);
+  const hits: string[] = [];
+  outgoing.onContact = u => { hits.push(u.id); return 'pierce'; };
+  outgoing.onRangeEnd = at => { w.skills.launch(h, shot, origin, 1, token, 1200, undefined, at); };
+  w.skills.advance();
+  expect(hits).toEqual([e.id]);
+  expect(outgoing.distance).toBe(300);
+  expect(w.skills.missiles).toHaveLength(1);
+  expect(w.skills.missiles[0]!.position).toEqual(edge);
+  w.skills.advance();
+  expect(w.skills.missiles[0]!.position).toEqual({ x: MAP_SIZE - 360, y: 7760 });
+});
+
+it('lets a barrier intercept the final segment before the edge without triggering a range effect', () => {
+  const { w, h, e } = setup();
+  w.place(h, { x: MAP_SIZE - 500, y: 8000 });
+  w.place(e, { x: MAP_SIZE - 100, y: 8000 });
+  w.skills.schedule(e, { ...primitive('P09'), width: 450 }, h.position, null, 1, null);
+  const shot = { ...primitive('P02'), width: 20, projectileSpeed: 800, canPierceTerrain: true };
+  const m = w.skills.launch(h, shot, e.position, 1, { slot: 'Q', hit: false, opening: null }, 1200);
+  let end: Vec2 | undefined;
+  m.onRangeEnd = at => { end = at; };
+  w.skills.advance();
+  expect(w.skills.missiles).toHaveLength(0);
+  expect(e.hp).toBe(e.maxHp);
+  expect(end).toBeUndefined();
+});
+
 it('P03 records threats behind blockers and pulls and stuns a directly hit champion', () => {
   for (const blocked of [true, false]) {
     const { w, h, e } = setup();

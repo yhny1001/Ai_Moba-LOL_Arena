@@ -10,6 +10,13 @@ export function coordinate(v: number): number {
   return r <= 0 ? 0 : r >= MAP_SIZE ? MAP_SIZE : r;
 }
 export const point = (x: number, y: number) => ({ x: coordinate(x), y: coordinate(y) });
+/** Distance along a unit ray to the first map edge. A parallel axis never limits travel. */
+export function mapEdgeDistance(from: Vec2, dx: number, dy: number) {
+  return Math.min(
+    dx ? ((dx > 0 ? MAP_SIZE : 0) - from.x) / dx : Infinity,
+    dy ? ((dy > 0 ? MAP_SIZE : 0) - from.y) / dy : Infinity,
+  );
+}
 export function toward(a: Vec2, b: Vec2, amount: number) {
   const dx = b.x - a.x, dy = b.y - a.y, length = Math.sqrt(dx * dx + dy * dy) || 1;
   return point(a.x + dx * amount / length, a.y + dy * amount / length);
