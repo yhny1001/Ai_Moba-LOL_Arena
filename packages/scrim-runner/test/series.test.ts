@@ -58,6 +58,8 @@ it('runs all five Fearless games, feeds real previous reports to both coaches be
   try {
     const runner = new Bo5SeriesRunner({ dataDir: dir, simulator, coaches: { blue: new Coach('blue'), red: new Coach('red') } });
     const reader = new Bo5SeriesRunner({dataDir:dir,simulator});
+    expect(reader.replayPath('final-game-2-r2')).toBe(join(dir, 'series', 'final', 'replays', 'final-game-2-r2'));
+    expect(() => reader.replayPath('final-game-2-r2/other')).toThrow(RangeError);
     const published: string[] = [];
     const record = await runner.runSeries({ id: 'final', seed: 27, interGameHotfix: false,
       participants: { R1: { family: 'dpsk', modelId: 'deepseek' }, B1: { family: 'gemini', modelId: 'gemini' } } },

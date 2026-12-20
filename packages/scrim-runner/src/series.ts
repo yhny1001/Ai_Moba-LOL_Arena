@@ -154,7 +154,7 @@ export class Bo5SeriesRunner {
     return record;
   }
   replayPath(matchId: string) {
-    const match = /^(.+)-game-([1-5])$/.exec(matchId);
+    const match = /^(.+)-game-([1-5])(?:-r[1-9]\d*)?$/.exec(matchId);
     const scrim = /^(.+)-g(0|[1-9]\d*)-m([1-9]\d*)$/.exec(matchId);
     if (scrim) return join(this.engine.root, checkedId(scrim[1]!), 'generations', scrim[2]!, 'replays', matchId);
     if (!match) throw new RangeError('Unknown replay identifier');

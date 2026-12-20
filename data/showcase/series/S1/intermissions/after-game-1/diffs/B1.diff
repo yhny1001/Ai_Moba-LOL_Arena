@@ -1,0 +1,132 @@
+--- a/base.js
++++ b/base.js
+@@ -82,7 +82,7 @@
+ 	let camp = !defense && jungle(ctx, order);
+ 	focus = order.focus;
+ 	if (order.deferredDragonCall) { request = order.request = undefined; pitRally = false; }
+-	const {epic, pitMode} = order;
++	let {epic, pitMode} = order;
+ 	const jungleSeat = h.lolRules && role === 'jungle';
+ 	const gank = jungleSeat && request?.intent === 'GANK' && request.rallyPos && !order.guardedGankRally &&
+ 		!visibleEnemies.some(e => e.hp > 0 && (!request.targetId || e.id === request.targetId));
+@@ -171,7 +171,8 @@
+ 		const kd = row ? (row.kills || 0) - (row.deaths || 0) : 0;
+ 		return (e.level || 1) >= h.level + 2 || ((e.level || 1) >= h.level + 1 && kd >= 2) || kd >= 4;
+ 	};
+-	const fedThreat = !supported && alliesNear <= enemiesNear && enemies.some(e => isFedFoe(e) && gapTo(e) <= max(950, (e.attackRange || 450) + 320));
++	const fedNear = enemies.some(e => isFedFoe(e) && gapTo(e) <= max(950, (e.attackRange || 450) + 320));
++	const fedThreat = fedNear && (alliesNear <= enemiesNear || alliesNear <= 2 && enemiesNear >= 1 && hp < maxHp * 0.68);
+ 	const potBuffer = laneCarry && hasLanePotion && hp >= maxHp * 0.22 && h.gold < 950 ?
+ 		maxHp * (h.potionTicksRemaining > 0 ? 0.14 : 0.10) : 0;
+ 	const disengageRatio = (laneCarry ? (range < 350 ? 0.20 : 0.22) : 0.22) + (range >= 350 ? 0.05 : 0) +
+@@ -185,7 +186,7 @@
+ 	const keepWave = !fedThreat && (stayForWave || (lanePhase && order.waveToCollect || collectLane && wave.length) && hp >= maxHp * 0.30 &&
+ 		!towerDanger && !enemies.some(e => gapTo(e) <= (e.attackRange || 450) + 100)) && (!threatened || supported) && hp >= maxHp * 0.28;
+ 	if (!earlyLane && keepWave || order.waveToCollect && !fedThreat && hp >= maxHp * 0.30 && !towerDanger) recallState.resetting = false;
+-	const allowLowRecall = (order.waveCrashed && !order.waveToCollect) || fedThreat && hp < maxHp * 0.42 || hp < maxHp * 0.25 && (!threatened || supported) && (!order.waveToCollect || order.waveCrashed) || hp < maxHp * 0.22 || !wave.some(m => gapTo(m) <= 1200);
++	const allowLowRecall = (order.waveCrashed && !order.waveToCollect) || fedThreat && hp < maxHp * 0.48 || hp < maxHp * 0.25 && (!threatened || supported) && (!order.waveToCollect || order.waveCrashed) || hp < maxHp * 0.22 || !wave.some(m => gapTo(m) <= 1200);
+ 	if (!order.atShop && !execute && (recallState.resetting || allowLowRecall && !keepWave && hp + h.shield + potBuffer - exposure < maxHp * disengageRatio)) {
+ 		if (!recallState.resetting && jungleSeat) jungle.abandonDragon(h, camp);
+ 		recallState.resetting = true;
+@@ -254,7 +255,7 @@
+ 			if (idleRelease || tick - pitWaitStart >= 100 || tick < pitWaitCooldownUntil) {
+ 				pitGatherUntil = 0; pitGatherActive = false; pitWaitStart = 0; pitWaitCampId = undefined;
+ 				pitWaitCooldownUntil = max(pitWaitCooldownUntil, tick + 240);
+-				camp = undefined; order.obj = undefined; order.epic = undefined; order.pitMode = undefined;
++				camp = epic = pitMode = undefined; order.obj = undefined; order.epic = undefined; order.pitMode = undefined;
+ 			} else {
+ 				const choke = pitSafeChoke(pitCenter);
+ 				if (dist(here, choke) > 260) return rally(choke, '坑口等队友');
+@@ -368,8 +369,9 @@
+ 		const pre = recall.postWaveRecall(ctx, order, camp, jungleSeat, stayForWave, hasLanePotion, pitRally);
+ 		if (pre) return pre;
+ 	}
+-	if (!lanePhase && !defense && !epic && !pitRally && !zeroThreatSiege && !order.atShop && !shop.state.fullyBuilt &&
+-			Number.isFinite(shop.state.nextCombine) && h.gold >= shop.state.nextCombine &&
++	const canBuyNext = !shop.state.fullyBuilt && (Number.isFinite(shop.state.nextCombine) && h.gold >= shop.state.nextCombine || h.inventory.includes(null) && h.gold >= 1250);
++	const laneGoldWindow = !lanePhase || (order.waveCrashed && !order.waveToCollect) || (h.gold >= 1250 && (!order.waveToCollect || fedThreat));
++	if (laneGoldWindow && canBuyNext && !defense && !epic && !pitRally && !zeroThreatSiege && !order.atShop &&
+ 			!(laneAction?.cast && laneAction.intentTag === '补刀') && recall.safeToRecall(ctx, order)) {
+ 		const goldRec = recall.postWaveRecall(ctx, order, camp, jungleSeat, false, hasLanePotion, pitRally) || recall.fallBack(ctx, order, true);
+ 		if (goldRec) return goldRec;
+@@ -423,7 +425,7 @@
+ 		if (canDefTp) return { cast: { slot: order.tpSlot ? 'SUMMONER_2' : 'SUMMONER_1', targetUnitId: order.tpDefAnchor.unitId }, intentTag: '传送回防' };
+ 		return { move: recall.safeToRecall(ctx, order) ? { mode: 'recall' } : walkTo(fountain), intentTag: '回防高地' };
+ 	}
+-	const contest = focus && epic && camp.hp > 0 && gapTo(camp) <= 1600 && dist(camp.position, focus.position) <= 1300;
++	const contest = focus && epic && camp?.hp > 0 && gapTo(camp) <= 1600 && dist(camp.position, focus.position) <= 1300;
+ 	const laning = tick < 14400 && !defense && !epic;
+ 	const manageWave = tick < 16800 && !defense && !camp && role !== 'jungle';
+ 	if (manageWave && role === 'support' && !order.pitInvitation && !order.prepPit) {
+
+--- a/index.js
++++ b/index.js
+@@ -22,6 +22,19 @@
+ 	if (h.lolRules && h.recallTicksRemaining && !action.move) return action;
+ 	if (!h.lolRules || action.move?.mode !== 'recall') {
+ 		applySurvivalAndActives(ctx,action,order);
++		if (!order.secure && !action.instantCast && !action.shopOp && !(h.stasisTicks > 0) &&
++				!(h.suppressedTicks > 0 || h.tauntedTicks > 0 || h.polymorphedTicks > 0)) {
++			const ignite = summoner(h, ['ignite']);
++			if (ignite) {
++				const ignDmg = (12 + h.level * 3) * 5;
++				const dying = h.hp + h.shield <= h.maxHp * 0.28;
++				const foes600 = ctx.sense.visibleEnemies.filter(e => e.hp > 0 && !(e.stasisTicks > 0) &&
++					!(ctx.tactics?.stasisTicks?.(e.id) > 0) && order.dist(h.position, e.position) <= 600);
++				const ignTarget = foes600.find(e => e.hp + e.shield <= ignDmg) ||
++					(dying && foes600.sort((a, b) => a.hp - b.hp)[0]);
++				if (ignTarget) action.instantCast = { slot: ignite, targetUnitId: ignTarget.id };
++			}
++		}
+ 		if (!clearWard(ctx,action,order,mem)) vision(ctx,action,order,mem);
+ 		if (!order.returningToShop && !order.towerEscape) {
+ 			if (order.kiteOut) {
+@@ -196,7 +209,8 @@
+ 			const safePassiveWave = order.wave.length >= 2 && order.wave.some(m => order.safeFarm?.(m)) && !incomingShot() &&
+ 				!sense.visibleEnemies.some(e => e.hp > 0 && gapTo(e) <= max(320, (e.attackRange || 450) + 55));
+ 			const allowPassiveClear = order.holdForFarm && passiveFarmTag && h.hp >= h.maxHp*0.35 && safePassiveWave;
+-			if ((order.laneDisengage || order.lanePhase && ((order.holdForFarm && !allowPassiveClear) || order.avoidTrade) && !inFaceFoe || order.smiteApproach) &&
++			const inEnemyRange = sense.visibleEnemies.some(e => e.hp > 0 && !order.protectedFoe?.(e) && gapTo(e) <= (e.attackRange || 450) + 55);
++			if ((order.laneDisengage || order.lanePhase && ((order.holdForFarm && !allowPassiveClear) || order.avoidTrade) && !inFaceFoe && !farmDamaged && !inEnemyRange || order.smiteApproach) &&
+ 					!(h.lolRules && incomingShot() && ['Q','W','E'].some(k => ctx.myHeroSpec[k].primitives.some(p => p.id === 'P09')))) return finishTick();
+ 			if (id === 'belveth' && h.lolRules && h.skills.R.rank && !h.skills.R.cooldownTicks &&
+ 					!h.attackWindupTicks && !h.castLockTicksRemaining && !action.cast && !action.shopOp &&
+@@ -241,7 +255,7 @@
+ 				else if (!(h.lolRules && order.target?.kind==='nexus' && h.hp>h.maxHp*0.35 &&
+ 							gapTo(order.target)<=h.stats.attackRange+100 &&
+ 							!incomingShot() &&
+-							(order.target.hp<=1500 || sense.minions.some(m=>m.hp && m.side===order.side && order.dist(m.position,order.target.position)<=800))) && (!order.hold || order.threatened || inFaceFoe) && !(passiveFarmTag && !inFaceFoe && (order.holdForFarm || order.declinedTrade)) && !retainLaneAction(ctx,order,f)) {
++							(order.target.hp<=1500 || sense.minions.some(m=>m.hp && m.side===order.side && order.dist(m.position,order.target.position)<=800))) && (!order.hold || order.threatened || inFaceFoe) && !(passiveFarmTag && !inFaceFoe && !farmDamaged && !inEnemyRange && (order.holdForFarm || order.declinedTrade)) && !retainLaneAction(ctx,order,f)) {
+ 					const laneAttack=inFaceFoe && f.enemy && order.target?.lane && action.cast?.slot === 'AA' ? action.cast : undefined;
+ 					if (laneAttack) {
+ 						delete action.cast;
+@@ -266,10 +280,6 @@
+ 					if (!order.hold && !action.cast && f.enemy) f.aa(f.enemy);
+ 					if (laneAttack && !order.hold && !order.avoidTrade && !order.laneDisengage &&
+ 							!action.cast && !action.instantCast && action.move?.mode==='stop') action.cast=laneAttack;
+-					const ignite = summoner(h,['ignite']);
+-					if (!action.instantCast && ignite && f.enemy && f.gapTo(f.enemy) <= 600 &&
+-							f.enemy.hp+f.enemy.shield <= (12+h.level*3)*5)
+-						action.instantCast = {slot:ignite,targetUnitId:f.enemy.id};
+ 					if (h.lolRules && !order.hold && !action.instantCast && f.enemy) {
+ 						const ghost = summoner(h,['ghost']);
+ 						const d = f.gapTo(f.enemy), range = h.stats.attackRange;
+
+--- a/notes.md
++++ b/notes.md
+@@ -34,3 +34,9 @@
+   2. `base.js` + `comms.js`: `坑口等队友` now reads `order.pitInfo.recommendedTeamState` + B2 in pit (<=650u) to commit immediately on burn states, enforces a 100t hard timeout + 240t cooldown releasing idle pit camps back to lane, and stops `majorPrepCall` spam on idle full-HP epics; added Flash-CD cross-river REJECT guard.
+   3. `closing.js`: Replaced fountain `path_to` in `收官避火` with zeroThreat turret-rim step-out or short step behind allied minions.
+   4. `teamfight.js` + `index.js` + `heroes/gnar.js`: Filtered P01 autos (`width > 18`) in `incoming()`, required `movingAway` on `escapeDash`, revoked non-lethal forward P07/P20/P26 dashes during `hold`/`disengaging`, gated Mega Gnar E on `!hold && !disengaging`, and derived Gnar `pullThreat` from `heroSpec` kit primitives.
++
++## BO5 #45 G1 Post-Game Hotfix (4/12/1 Garen vs Fiora, 65 faults)
++- **65 Runtime Faults (`base.js:427`)**: `idleRelease` cleared `camp = undefined` while local `const epic` stayed truthy, causing `camp.hp > 0` to throw `TypeError`. Changed `epic`/`pitMode` to `let`, cleared them alongside `camp`, and guarded `camp?.hp > 0`.
++- **High-Gold Recall & Fed Foe Respect (`base.js`)**: Opened laning high-gold recall (`waveCrashed && !waveToCollect` or `>=1250g` with `fedThreat`/`!waveToCollect` when `safeToRecall`) and kept `fedThreat` active even with 1 ally when `<68%` HP.
++- **Early-Return Combat Swallow & Dying Ignite (`index.js`)**: Exempted `farmDamaged || inEnemyRange` from L199/L244 passive-farm early return; moved Ignite to `finish()` so both execute and dying (`<=28%` eff HP within 600u) fire Ignite on every non-recall tick.
++- **Next Backlog (if needed)**: `shop.js` anti-heal (`thornmail`) priority over `mercurial_scimitar` vs fed self-heal bruisers; `comms.js` block `PROPOSE(GANK)` on passive/fed top matchup.
+
+--- a/specialists.js
++++ b/specialists.js
+@@ -1,1 +1,1 @@
+-module.exports = ["gwen","gnar","darius","garen","riven","aatrox","fiora","rumble","renekton","ambessa","shen","ornn","malphite","pantheon","kled"];
++module.exports = ["garen","gwen","gnar","darius","riven","aatrox","fiora","rumble","renekton","ambessa","shen","ornn","malphite","pantheon","kled"];

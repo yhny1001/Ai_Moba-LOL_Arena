@@ -1,0 +1,1 @@
+module.exports = ["rell","milio","maokai","braum","morgana","nautilus","nami","tahm_kench","lux","lulu","renata_glasc","pyke","leona","thresh","bard","alistar","janna","soraka","zyra","blitzcrank","galio"];

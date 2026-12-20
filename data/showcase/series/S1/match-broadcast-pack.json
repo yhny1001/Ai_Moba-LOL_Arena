@@ -10,24 +10,37 @@
   "chnCoachModel": "deepseek/deepseek-v4.1-flash",
   "clinched": false,
   "squadScore": {
-    "usa": 0,
+    "usa": 1,
     "chn": 1
   },
   "completedGames": [
+    1,
+    2
+  ],
+  "intermissionsCompleted": [
     1
   ],
-  "intermissionsCompleted": [],
   "fearlessLockedChampions": [
     "skarner",
-    "lee_sin",
-    "twisted_fate",
     "orianna",
     "nautilus",
-    "jinx",
-    "rell",
     "caitlyn",
     "fiora",
-    "garen"
+    "lee_sin",
+    "twisted_fate",
+    "jinx",
+    "rell",
+    "garen",
+    "amumu",
+    "lissandra",
+    "darius",
+    "ashe",
+    "alistar",
+    "zeri",
+    "nami",
+    "gragas",
+    "vex",
+    "gnar"
   ],
   "games": [
     {
@@ -1605,6 +1618,1571 @@
         "flags": [
           "runtime_faults(65)"
         ]
+      }
+    },
+    {
+      "seriesId": "S1",
+      "gameNumber": 2,
+      "matchId": "S1-game-2-r2",
+      "seed": 1085773082,
+      "blueSquad": "CHN",
+      "redSquad": "USA",
+      "firstPickSide": "blue",
+      "firstPickSquad": "CHN",
+      "preDraftSelection": {
+        "coinWinner": "USA",
+        "coinLoser": "CHN",
+        "winnerDecision": {
+          "squad": "USA",
+          "coachModel": "cursor/claude-opus-5-5-high",
+          "choiceType": "draft_order",
+          "draftOrder": "second_pick",
+          "rationale": "全样本蓝方106/209（51%）对红方103/209（49%），USA在蓝方40%、红方38%，两边差距几乎可以忽略。选边权的价值远低于BP顺位，所以把选边交给CHN，我方拿征召顺序。后手第8、9手可以连抢T0，例如twitch（77%）加nami（66%），回应CHN在第7手抢走zac或mel。第20手留给B1的强压制后手刀aatrox（10分钟刀差+14.7，6胜/10局）或B3的anivia（后手9/18）做康特，这也和本系列赛笔记里定下的second_pick方针一致。",
+          "latencyMs": 18335,
+          "costUsd": 0,
+          "fallbackUsed": false
+        },
+        "loserDecision": {
+          "squad": "CHN",
+          "coachModel": "deepseek/deepseek-v4.1-flash",
+          "choiceType": "side",
+          "mapSide": "blue",
+          "rationale": "第二句补充：蓝方更贴合我方龙区与下路保护思路，能降低Twitch+Nami早期滚雪球和五楼康特的收益。",
+          "latencyMs": 28594,
+          "costUsd": 0.00396,
+          "fallbackUsed": false
+        },
+        "blueSquad": "CHN",
+        "redSquad": "USA",
+        "firstPickSquad": "CHN",
+        "firstPickSide": "blue",
+        "totalCostUsd": 0.004,
+        "totalTokens": 57265,
+        "calls": [
+          {
+            "side": "blue",
+            "speaker": "coach",
+            "operation": "bp_first_selection",
+            "model": "cursor/claude-opus-5-5-high",
+            "baseUrl": "cursor-cli://local",
+            "usedFallback": false,
+            "latencyMs": 18335,
+            "promptTokens": 42263,
+            "completionTokens": 1051,
+            "totalTokens": 43314,
+            "costUsd": 0
+          },
+          {
+            "side": "red",
+            "speaker": "coach",
+            "operation": "bp_first_selection",
+            "model": "deepseek/deepseek-v4.1-flash",
+            "baseUrl": "https://api.openai.com/v1",
+            "usedFallback": false,
+            "latencyMs": 28594,
+            "promptTokens": 10823,
+            "completionTokens": 3128,
+            "reasoningTokens": 2995,
+            "totalTokens": 13951,
+            "costUsd": 0.00396
+          }
+        ]
+      },
+      "fearlessLockedBeforeGame": [
+        "skarner",
+        "orianna",
+        "nautilus",
+        "caitlyn",
+        "fiora",
+        "lee_sin",
+        "twisted_fate",
+        "jinx",
+        "rell",
+        "garen"
+      ],
+      "winnerSquad": "USA",
+      "winnerMapSide": "red",
+      "durationMin": 29.21,
+      "kills": {
+        "usa": 21,
+        "chn": 25
+      },
+      "officialMvp": {
+        "physicalSeat": "R4",
+        "trainingSeat": "B4",
+        "mapSide": "red",
+        "squad": "USA",
+        "modelId": "codex/gpt-6.3-astra",
+        "championId": "zeri",
+        "kills": 5,
+        "deaths": 5,
+        "assists": 8,
+        "damage": 24533,
+        "gold": 10875,
+        "finalCs": 128,
+        "csAt10Min": 53,
+        "objectives": 5,
+        "participation": 0.6190476190476191,
+        "efficiency": 2.6,
+        "mvpScore": 0.9158
+      },
+      "antiBladderAudit": {
+        "durationMin": 29.21,
+        "firstWinnerCrystalMin": 19.43,
+        "crystalToNexusMin": 9.77,
+        "baronCount": {
+          "usa": 0,
+          "chn": 1
+        },
+        "elderCount": {
+          "usa": 0,
+          "chn": 0
+        },
+        "totalFaults": 0,
+        "maxFountainDoorBounces": 0,
+        "minionOuterBreaches": 0,
+        "closingTimeline": [
+          "CHN 未破敌方水晶。20 分钟后多存活至少 2 人共 69 秒，其中至少 3 人在敌方高地的时间占 0%",
+          "USA 首座敌方水晶 19:26 → 主堡 29:12（收官 9.8 分钟）。20 分钟后多存活至少 2 人共 50 秒，其中至少 3 人在敌方高地的时间占 71%"
+        ],
+        "isSuspectedBladder": false,
+        "bladderReasons": []
+      },
+      "bpSummary": {
+        "totalCalls": 161,
+        "totalTokens": 2309419,
+        "totalCostUsd": 0.7306,
+        "totalDisagreements": 8,
+        "totalClashes": 8,
+        "totalSpokenPitches": 36,
+        "totalSilentSeats": 59,
+        "flexPicks": [],
+        "fallbackTurns": 0
+      },
+      "blueprints": {
+        "blue": {
+          "side": "blue",
+          "squadName": "CHN",
+          "coachModel": "deepseek/deepseek-v4.1-flash",
+          "coreAxis": "TOP_CARRY_131",
+          "strongSide": "top",
+          "counterPickSeat": "B1",
+          "frontlineProviderSeats": [
+            "B2",
+            "B5"
+          ],
+          "earlyPicksPlan": "前三手优先用B2抢阿木木/扎克/嘉文四世等坦克开团底座，并让B5补纳帝鲁斯/布隆/锤石一类硬辅或反手前排；保留B1作为后手康特位，B3用丽桑卓/辛德拉/梅尔先清中线，B4用伊泽瑞尔弱侧自保，严禁先手锁脆皮软辅。",
+          "banFocus": [
+            "riven",
+            "anivia",
+            "talon",
+            "gragas"
+          ],
+          "rationale": "B1雷克顿12W/14G、10m刀差+13.2/换血+1475且后手6/7，请愿强侧并明确拒绝被动坦位，适合把B1留作后手Counter；B2坦克底色108G/68%WR且阿木木24W/39G，配合B5硬辅前排可垫起上半区强侧与1-3-1资源节奏。",
+          "latencyMs": 59061,
+          "fallbackUsed": false
+        },
+        "red": {
+          "side": "red",
+          "squadName": "USA",
+          "coachModel": "cursor/claude-opus-5-5-high",
+          "coreAxis": "TOP_CARRY_131",
+          "strongSide": "top",
+          "counterPickSeat": "R1",
+          "frontlineProviderSeats": [
+            "R2",
+            "R5"
+          ],
+          "earlyPicksPlan": "前 3 手先锁开团前排和线权底座。R2 选 skarner（14/22），没有就选 vi。R5 选 braum（17/39），没有就选 maokai 或 nautilus。R4 选 zeri，没有就选 ezreal，负责下路推线控龙。第 4 手给 R3 后手 anivia。第 20 手留给 R1，看对面上路选了什么，再从 aatrox、riven、gnar 里挑能压住对位的拿；全程不选 shen、malphite。",
+          "banFocus": [
+            "renekton",
+            "mordekaiser",
+            "mel",
+            "amumu"
+          ],
+          "rationale": "R1 打战士英雄时对线平均领先 8.9 刀、换血 +2059；aatrox 刀差 +14.7，riven 刀差 +25.5。对面上路 GLM 打战士平均落后 7.2 刀、换血 -1904，反过来 R1 打坦克只有 28% 胜率，shen 场均落后 31.1 刀。所以第 20 手的康特权和强侧都给上路，前排交给 R2 的坦克底色（49% 胜率）和 R5 的硬辅专精。renekton 和 mordekaiser 是 R1 怕被选的英雄，amumu 是 R2 怕的对面打野绝活，me",
+          "latencyMs": 22483,
+          "fallbackUsed": false
+        }
+      },
+      "intermissionPlansUsed": {
+        "blue": {
+          "side": "red",
+          "squadName": "CHN",
+          "coachModel": "deepseek/deepseek-v4.1-flash",
+          "gameNumber": 2,
+          "lastGameRootCause": "本局经济+5167g且R1菲奥娜+3986g，但战术板strong=bot/weak=top与实际相反；真正拖垮的是T-30/T-60回城消费覆盖与河道入水无统一REJECT。",
+          "fearlessPoolAlert": "无畏池已锁斯卡纳/奥莉安娜/菲奥娜/凯特琳/纳帝鲁斯/李青/崔斯特/金克丝/芮尔/盖伦，下一局不得再依赖这些主轴，优先用扎克/嘉文/梅尔/锤石等递补。",
+          "banAdjustments": [
+            "首轮必Ban达瑞斯与格温：不把USA强上绝活放给R1，再用后手位反制。",
+            "次轮优先Ban塔隆或阿妮维亚；若USA已露中轴，则Ban古拉加斯，封其野区与摇摆绝活。",
+            "不浪费Ban位在已锁的斯卡纳/菲奥娜/凯特琳/李青/崔斯特/盖伦；逼USA自耗扎克/嘉文/梅尔/锤石。",
+            "若红方后手可用，保留20手给R1真实强上；若蓝方先抢，优先嘉文/扎克/蔚锁中野主动权。"
+          ],
+          "exploitEnemyWeakness": "USA在G1仍依赖强上单与打野先手，一旦上半区被反蹲和先锋视野锁死，中下缺少独立开团；我们可以用上半反蹲换先锋，再以中线先推压迫其支援。",
+          "protectOwnWeakness": "R4弱侧选伊泽瑞尔/霞/卡莎自保，R5用锤石/布隆/洛反手；R2前10分钟不无眼进bot河，R3先清中线再下靠，避免弱侧主动接触。",
+          "playbookPivot": {
+            "strongSide": "top",
+            "weakSide": "bot",
+            "objectiveFocus": "herald_plates_first",
+            "teamfightStyle": "front_to_back"
+          },
+          "lockerRoomCall": "上一局赢在执行，不赢在预设；从现在起强弱侧按10分钟真实经济动态标注，T-90资源锁优先于任何回城补装与河道拉扯。R1继续用真实优势说话，R4/R5先把弱侧自保做干净，任何例外交河必须报坐标与活眼数。",
+          "latencyMs": 180920,
+          "fallbackUsed": false
+        },
+        "red": {
+          "side": "blue",
+          "squadName": "USA",
+          "coachModel": "cursor/claude-opus-5-5-high",
+          "gameNumber": 2,
+          "lastGameRootCause": "主教练把强侧押在被动对线的上路，第 20 手康特位又用盖伦接剑姬，资源重心和团战风格都与阵容脱节。代码层面，打野和辅助提前进坑、下路刷 REJECT 拒绝集结，三者叠加导致 9 条史诗全部丢失。",
+          "fearlessPoolAlert": "已锁 skarner、orianna、nautilus、caitlyn、fiora、lee_sin、twisted_fate、jinx、rell、garen；CHN 在 G1 首轮禁了 anivia，说明他们重视这个英雄，我方应在 17 或 19 楼抢下，而不是等对面再禁。",
+          "banAdjustments": [
+            "mel",
+            "vayne",
+            "ambessa（第三个 Ban 看对方一抢的方向，必要时换成 jarvan_iv）"
+          ],
+          "exploitEnemyWeakness": "CHN 的前排吃控制、打法偏慢；他们的主 C 已经用掉 caitlyn 和 orianna，下路线权可以由我们抢。用下路推线控龙压制他们，迫使对方打野来下半区，再由上路 shen 或 ornn 拖住。",
+          "protectOwnWeakness": "上路只在第 19 或 20 手拿抗压英雄（shen 或 ornn），不再硬接康特刀。打野用 sejuani，前期偏向中下，替中路兑现线权并守住两侧河道视野。",
+          "playbookPivot": {
+            "strongSide": "bot",
+            "weakSide": "top",
+            "objectiveFocus": "dragon_soul_first",
+            "teamfightStyle": "front_to_back"
+          },
+          "lockerRoomCall": "下一局所有资源只在刷新前 60 秒内集合，五个人一起进、一起退。下路是我们的发动机，所有人都围着 B4 和 B5 的同行节奏走。",
+          "latencyMs": 218235,
+          "fallbackUsed": false
+        }
+      },
+      "totalBpCostUsd": 0.7346,
+      "playbooks": {
+        "blue": {
+          "level1Plan": "standard_guard",
+          "jungleOpeningPlan": "full_clear_to_strong_side",
+          "earlyObjectiveTrade": "steal_one_grub_and_disengage",
+          "strongSide": "top",
+          "weakSide": "bot",
+          "objectiveFocus": "herald_plates_first",
+          "teamfightStyle": "front_to_back",
+          "closingPosture": "calculated",
+          "primaryEngageSeat": "B5",
+          "protectedCarrySeat": "B4",
+          "priorityTargets": [
+            "R4",
+            "R3",
+            "R5",
+            "R2",
+            "R1"
+          ],
+          "seatDirectives": {
+            "B1": {
+              "laningPosture": "aggressive_trade",
+              "recommendedCounterStat": "armor_pen",
+              "comboRole": "side_split_flank",
+              "ultDiscipline": "execute_low_hp",
+              "keystone": "conqueror",
+              "runes": {
+                "primaryTree": "precision",
+                "keystone": "conqueror",
+                "primary": [
+                  "triumph",
+                  "legend_alacrity",
+                  "last_stand"
+                ],
+                "secondaryTree": "resolve",
+                "secondary": [
+                  "bone_plating",
+                  "overgrowth"
+                ],
+                "shards": [
+                  "attack_speed",
+                  "adaptive_force",
+                  "health"
+                ]
+              }
+            },
+            "B2": {
+              "laningPosture": "fast_push_roam",
+              "recommendedCounterStat": "anti_heal",
+              "comboRole": "secondary_followup",
+              "ultDiscipline": "follow_ally_cc_or_engage",
+              "keystone": "aftershock",
+              "junglePet": "mosstomper",
+              "runes": {
+                "primaryTree": "resolve",
+                "keystone": "aftershock",
+                "primary": [
+                  "font_of_life",
+                  "conditioning",
+                  "overgrowth"
+                ],
+                "secondaryTree": "precision",
+                "secondary": [
+                  "triumph",
+                  "legend_haste"
+                ],
+                "shards": [
+                  "ability_haste",
+                  "move_speed",
+                  "health_scaling"
+                ]
+              }
+            },
+            "B3": {
+              "laningPosture": "fast_push_roam",
+              "recommendedCounterStat": "magic_pen",
+              "comboRole": "secondary_followup",
+              "ultDiscipline": "follow_ally_cc_or_engage",
+              "keystone": "electrocute",
+              "runes": {
+                "primaryTree": "domination",
+                "keystone": "electrocute",
+                "primary": [
+                  "taste_of_blood",
+                  "deep_ward",
+                  "ultimate_hunter"
+                ],
+                "secondaryTree": "sorcery",
+                "secondary": [
+                  "manaflow_band",
+                  "transcendence"
+                ],
+                "shards": [
+                  "adaptive_force",
+                  "move_speed",
+                  "health"
+                ]
+              }
+            },
+            "B4": {
+              "laningPosture": "freeze_near_tower",
+              "recommendedCounterStat": "armor_pen",
+              "comboRole": "cleanup_carry",
+              "ultDiscipline": "cross_map_snipe_or_save",
+              "keystone": "lethal_tempo",
+              "runes": {
+                "primaryTree": "precision",
+                "keystone": "lethal_tempo",
+                "primary": [
+                  "presence_of_mind",
+                  "legend_alacrity",
+                  "coup_de_grace"
+                ],
+                "secondaryTree": "sorcery",
+                "secondary": [
+                  "absolute_focus",
+                  "gathering_storm"
+                ],
+                "shards": [
+                  "attack_speed",
+                  "adaptive_force",
+                  "health"
+                ]
+              }
+            },
+            "B5": {
+              "laningPosture": "aggressive_trade",
+              "recommendedCounterStat": "mr_defense",
+              "comboRole": "primary_engage",
+              "ultDiscipline": "on_cooldown_pick",
+              "keystone": "aftershock",
+              "runes": {
+                "primaryTree": "resolve",
+                "keystone": "aftershock",
+                "primary": [
+                  "font_of_life",
+                  "bone_plating",
+                  "overgrowth"
+                ],
+                "secondaryTree": "inspiration",
+                "secondary": [
+                  "magical_footwear",
+                  "cosmic_insight"
+                ],
+                "shards": [
+                  "ability_haste",
+                  "move_speed",
+                  "tenacity_slow_resist"
+                ]
+              }
+            }
+          }
+        },
+        "red": {
+          "level1Plan": "standard_guard",
+          "jungleOpeningPlan": "full_clear_to_strong_side",
+          "earlyObjectiveTrade": "trade_grubs_for_dragon",
+          "strongSide": "bot",
+          "weakSide": "top",
+          "objectiveFocus": "dragon_soul_first",
+          "teamfightStyle": "front_to_back",
+          "closingPosture": "calculated",
+          "primaryEngageSeat": "R2",
+          "protectedCarrySeat": "R4",
+          "priorityTargets": [
+            "B4",
+            "B3",
+            "B1",
+            "B2",
+            "B5"
+          ],
+          "seatDirectives": {
+            "R1": {
+              "laningPosture": "freeze_near_tower",
+              "recommendedCounterStat": "armor_defense",
+              "comboRole": "secondary_followup",
+              "ultDiscipline": "follow_ally_cc_or_engage",
+              "keystone": "fleet_footwork",
+              "runes": {
+                "primaryTree": "precision",
+                "keystone": "fleet_footwork",
+                "primary": [
+                  "triumph",
+                  "legend_alacrity",
+                  "last_stand"
+                ],
+                "secondaryTree": "resolve",
+                "secondary": [
+                  "second_wind",
+                  "overgrowth"
+                ],
+                "shards": [
+                  "attack_speed",
+                  "health_scaling",
+                  "health"
+                ]
+              }
+            },
+            "R2": {
+              "laningPosture": "aggressive_trade",
+              "recommendedCounterStat": "mr_defense",
+              "comboRole": "primary_engage",
+              "ultDiscipline": "counter_enemy_dive",
+              "keystone": "aftershock",
+              "junglePet": "mosstomper",
+              "runes": {
+                "primaryTree": "resolve",
+                "keystone": "aftershock",
+                "primary": [
+                  "font_of_life",
+                  "bone_plating",
+                  "unflinching"
+                ],
+                "secondaryTree": "inspiration",
+                "secondary": [
+                  "magical_footwear",
+                  "cosmic_insight"
+                ],
+                "shards": [
+                  "adaptive_force",
+                  "move_speed",
+                  "health_scaling"
+                ]
+              }
+            },
+            "R3": {
+              "laningPosture": "fast_push_roam",
+              "recommendedCounterStat": "zhonya_rush",
+              "comboRole": "secondary_followup",
+              "ultDiscipline": "follow_ally_cc_or_engage",
+              "keystone": "electrocute",
+              "runes": {
+                "primaryTree": "domination",
+                "keystone": "electrocute",
+                "primary": [
+                  "taste_of_blood",
+                  "grisly_mementos",
+                  "ultimate_hunter"
+                ],
+                "secondaryTree": "sorcery",
+                "secondary": [
+                  "manaflow_band",
+                  "transcendence"
+                ],
+                "shards": [
+                  "adaptive_force",
+                  "adaptive_force",
+                  "health_scaling"
+                ]
+              }
+            },
+            "R4": {
+              "laningPosture": "aggressive_trade",
+              "recommendedCounterStat": "qss_tenacity",
+              "comboRole": "cleanup_carry",
+              "ultDiscipline": "execute_low_hp",
+              "keystone": "lethal_tempo",
+              "runes": {
+                "primaryTree": "precision",
+                "keystone": "lethal_tempo",
+                "primary": [
+                  "presence_of_mind",
+                  "legend_alacrity",
+                  "cut_down"
+                ],
+                "secondaryTree": "sorcery",
+                "secondary": [
+                  "celerity",
+                  "gathering_storm"
+                ],
+                "shards": [
+                  "attack_speed",
+                  "adaptive_force",
+                  "tenacity_slow_resist"
+                ]
+              }
+            },
+            "R5": {
+              "laningPosture": "aggressive_trade",
+              "recommendedCounterStat": "mr_defense",
+              "comboRole": "peel_warden",
+              "ultDiscipline": "counter_enemy_dive",
+              "keystone": "summon_aery",
+              "runes": {
+                "primaryTree": "sorcery",
+                "keystone": "summon_aery",
+                "primary": [
+                  "manaflow_band",
+                  "transcendence",
+                  "scorch"
+                ],
+                "secondaryTree": "resolve",
+                "secondary": [
+                  "bone_plating",
+                  "revitalize"
+                ],
+                "shards": [
+                  "ability_haste",
+                  "adaptive_force",
+                  "health"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "draft": {
+        "gameNumber": 2,
+        "fearlessDraft": true,
+        "history": [
+          {
+            "gameNumber": 1,
+            "picks": {
+              "blue": [
+                "skarner",
+                "orianna",
+                "nautilus",
+                "caitlyn",
+                "fiora"
+              ],
+              "red": [
+                "lee_sin",
+                "twisted_fate",
+                "jinx",
+                "rell",
+                "garen"
+              ]
+            }
+          }
+        ],
+        "selections": [
+          {
+            "step": 1,
+            "round": 1,
+            "action": "ban",
+            "side": "blue",
+            "championId": "riven"
+          },
+          {
+            "step": 2,
+            "round": 1,
+            "action": "ban",
+            "side": "red",
+            "championId": "zac"
+          },
+          {
+            "step": 3,
+            "round": 1,
+            "action": "ban",
+            "side": "blue",
+            "championId": "aatrox"
+          },
+          {
+            "step": 4,
+            "round": 1,
+            "action": "ban",
+            "side": "red",
+            "championId": "renekton"
+          },
+          {
+            "step": 5,
+            "round": 1,
+            "action": "ban",
+            "side": "blue",
+            "championId": "anivia"
+          },
+          {
+            "step": 6,
+            "round": 1,
+            "action": "ban",
+            "side": "red",
+            "championId": "mel"
+          },
+          {
+            "step": 7,
+            "round": 1,
+            "action": "pick",
+            "side": "blue",
+            "championId": "amumu"
+          },
+          {
+            "step": 8,
+            "round": 1,
+            "action": "pick",
+            "side": "red",
+            "championId": "zeri"
+          },
+          {
+            "step": 9,
+            "round": 1,
+            "action": "pick",
+            "side": "red",
+            "championId": "nami"
+          },
+          {
+            "step": 10,
+            "round": 1,
+            "action": "pick",
+            "side": "blue",
+            "championId": "lissandra"
+          },
+          {
+            "step": 11,
+            "round": 1,
+            "action": "pick",
+            "side": "blue",
+            "championId": "darius"
+          },
+          {
+            "step": 12,
+            "round": 1,
+            "action": "pick",
+            "side": "red",
+            "championId": "gragas"
+          },
+          {
+            "step": 13,
+            "round": 2,
+            "action": "ban",
+            "side": "red",
+            "championId": "twitch"
+          },
+          {
+            "step": 14,
+            "round": 2,
+            "action": "ban",
+            "side": "blue",
+            "championId": "yasuo"
+          },
+          {
+            "step": 15,
+            "round": 2,
+            "action": "ban",
+            "side": "red",
+            "championId": "thresh"
+          },
+          {
+            "step": 16,
+            "round": 2,
+            "action": "ban",
+            "side": "blue",
+            "championId": "lux"
+          },
+          {
+            "step": 17,
+            "round": 2,
+            "action": "pick",
+            "side": "red",
+            "championId": "vex"
+          },
+          {
+            "step": 18,
+            "round": 2,
+            "action": "pick",
+            "side": "blue",
+            "championId": "ashe"
+          },
+          {
+            "step": 19,
+            "round": 2,
+            "action": "pick",
+            "side": "blue",
+            "championId": "alistar"
+          },
+          {
+            "step": 20,
+            "round": 2,
+            "action": "pick",
+            "side": "red",
+            "championId": "gnar"
+          }
+        ],
+        "assignments": {
+          "B1": {
+            "championId": "darius",
+            "summonerSpells": [
+              "flash",
+              "teleport"
+            ],
+            "keystone": "conqueror",
+            "runes": {
+              "primaryTree": "precision",
+              "keystone": "conqueror",
+              "primary": [
+                "triumph",
+                "legend_alacrity",
+                "last_stand"
+              ],
+              "secondaryTree": "resolve",
+              "secondary": [
+                "bone_plating",
+                "overgrowth"
+              ],
+              "shards": [
+                "attack_speed",
+                "adaptive_force",
+                "health"
+              ]
+            }
+          },
+          "B2": {
+            "championId": "amumu",
+            "summonerSpells": [
+              "flash",
+              "smite"
+            ],
+            "keystone": "aftershock",
+            "junglePet": "mosstomper",
+            "runes": {
+              "primaryTree": "resolve",
+              "keystone": "aftershock",
+              "primary": [
+                "font_of_life",
+                "conditioning",
+                "overgrowth"
+              ],
+              "secondaryTree": "precision",
+              "secondary": [
+                "triumph",
+                "legend_haste"
+              ],
+              "shards": [
+                "ability_haste",
+                "move_speed",
+                "health_scaling"
+              ]
+            }
+          },
+          "B3": {
+            "championId": "lissandra",
+            "summonerSpells": [
+              "flash",
+              "ignite"
+            ],
+            "keystone": "electrocute",
+            "runes": {
+              "primaryTree": "domination",
+              "keystone": "electrocute",
+              "primary": [
+                "taste_of_blood",
+                "deep_ward",
+                "ultimate_hunter"
+              ],
+              "secondaryTree": "sorcery",
+              "secondary": [
+                "manaflow_band",
+                "transcendence"
+              ],
+              "shards": [
+                "adaptive_force",
+                "move_speed",
+                "health"
+              ]
+            }
+          },
+          "B4": {
+            "championId": "ashe",
+            "summonerSpells": [
+              "flash",
+              "cleanse"
+            ],
+            "keystone": "lethal_tempo",
+            "runes": {
+              "primaryTree": "precision",
+              "keystone": "lethal_tempo",
+              "primary": [
+                "presence_of_mind",
+                "legend_alacrity",
+                "coup_de_grace"
+              ],
+              "secondaryTree": "sorcery",
+              "secondary": [
+                "absolute_focus",
+                "gathering_storm"
+              ],
+              "shards": [
+                "attack_speed",
+                "adaptive_force",
+                "health"
+              ]
+            }
+          },
+          "B5": {
+            "championId": "alistar",
+            "summonerSpells": [
+              "flash",
+              "ignite"
+            ],
+            "keystone": "aftershock",
+            "runes": {
+              "primaryTree": "resolve",
+              "keystone": "aftershock",
+              "primary": [
+                "font_of_life",
+                "bone_plating",
+                "overgrowth"
+              ],
+              "secondaryTree": "inspiration",
+              "secondary": [
+                "magical_footwear",
+                "cosmic_insight"
+              ],
+              "shards": [
+                "ability_haste",
+                "move_speed",
+                "tenacity_slow_resist"
+              ]
+            }
+          },
+          "R1": {
+            "championId": "gnar",
+            "summonerSpells": [
+              "flash",
+              "teleport"
+            ],
+            "keystone": "fleet_footwork",
+            "runes": {
+              "primaryTree": "precision",
+              "keystone": "fleet_footwork",
+              "primary": [
+                "triumph",
+                "legend_alacrity",
+                "last_stand"
+              ],
+              "secondaryTree": "resolve",
+              "secondary": [
+                "second_wind",
+                "overgrowth"
+              ],
+              "shards": [
+                "attack_speed",
+                "health_scaling",
+                "health"
+              ]
+            }
+          },
+          "R2": {
+            "championId": "gragas",
+            "summonerSpells": [
+              "flash",
+              "smite"
+            ],
+            "keystone": "aftershock",
+            "junglePet": "mosstomper",
+            "runes": {
+              "primaryTree": "resolve",
+              "keystone": "aftershock",
+              "primary": [
+                "font_of_life",
+                "bone_plating",
+                "unflinching"
+              ],
+              "secondaryTree": "inspiration",
+              "secondary": [
+                "magical_footwear",
+                "cosmic_insight"
+              ],
+              "shards": [
+                "adaptive_force",
+                "move_speed",
+                "health_scaling"
+              ]
+            }
+          },
+          "R3": {
+            "championId": "vex",
+            "summonerSpells": [
+              "flash",
+              "teleport"
+            ],
+            "keystone": "electrocute",
+            "runes": {
+              "primaryTree": "domination",
+              "keystone": "electrocute",
+              "primary": [
+                "taste_of_blood",
+                "grisly_mementos",
+                "ultimate_hunter"
+              ],
+              "secondaryTree": "sorcery",
+              "secondary": [
+                "manaflow_band",
+                "transcendence"
+              ],
+              "shards": [
+                "adaptive_force",
+                "adaptive_force",
+                "health_scaling"
+              ]
+            }
+          },
+          "R4": {
+            "championId": "zeri",
+            "summonerSpells": [
+              "flash",
+              "cleanse"
+            ],
+            "keystone": "lethal_tempo",
+            "runes": {
+              "primaryTree": "precision",
+              "keystone": "lethal_tempo",
+              "primary": [
+                "presence_of_mind",
+                "legend_alacrity",
+                "cut_down"
+              ],
+              "secondaryTree": "sorcery",
+              "secondary": [
+                "celerity",
+                "gathering_storm"
+              ],
+              "shards": [
+                "attack_speed",
+                "adaptive_force",
+                "tenacity_slow_resist"
+              ]
+            }
+          },
+          "R5": {
+            "championId": "nami",
+            "summonerSpells": [
+              "flash",
+              "exhaust"
+            ],
+            "keystone": "summon_aery",
+            "runes": {
+              "primaryTree": "sorcery",
+              "keystone": "summon_aery",
+              "primary": [
+                "manaflow_band",
+                "transcendence",
+                "scorch"
+              ],
+              "secondaryTree": "resolve",
+              "secondary": [
+                "bone_plating",
+                "revitalize"
+              ],
+              "shards": [
+                "ability_haste",
+                "adaptive_force",
+                "health"
+              ]
+            }
+          }
+        }
+      },
+      "scoreboard": [
+        {
+          "seatId": "B1",
+          "physicalSeat": "R1",
+          "mapSide": "red",
+          "squad": "USA",
+          "role": "top",
+          "modelId": "google/gemini-4-neon",
+          "championId": "gnar",
+          "kills": 5,
+          "deaths": 7,
+          "assists": 1,
+          "csAt10Min": 74,
+          "finalCs": 210,
+          "earnedGold": 11602,
+          "damageDealt": 17831,
+          "visionScore": 20,
+          "wardsPlaced": 19,
+          "recallsBefore14m": 2,
+          "fountainDoorBounces": 0,
+          "retreatPct2to10m": 3,
+          "laneXpAttendPct": 55.2,
+          "itemsBuilt": [
+            "trinity_force",
+            "boots",
+            "death_dance",
+            "refillable_potion",
+            "black_cleaver"
+          ],
+          "keystone": "fleet_footwork",
+          "faults": 0
+        },
+        {
+          "seatId": "B2",
+          "physicalSeat": "R2",
+          "mapSide": "red",
+          "squad": "USA",
+          "role": "jungle",
+          "modelId": "cursor/grok-4.7-high-fast",
+          "championId": "gragas",
+          "kills": 4,
+          "deaths": 3,
+          "assists": 6,
+          "csAt10Min": 58,
+          "finalCs": 129,
+          "earnedGold": 10167,
+          "damageDealt": 17548,
+          "visionScore": 35,
+          "wardsPlaced": 20,
+          "recallsBefore14m": 2,
+          "fountainDoorBounces": 0,
+          "retreatPct2to10m": 1,
+          "laneXpAttendPct": null,
+          "itemsBuilt": [
+            "dorans_blade",
+            "banshees_veil",
+            "riftmaker",
+            "sorcerer_shoes",
+            "sheen",
+            "amp_tome"
+          ],
+          "keystone": "aftershock",
+          "junglePet": "mosstomper",
+          "faults": 0
+        },
+        {
+          "seatId": "B3",
+          "physicalSeat": "R3",
+          "mapSide": "red",
+          "squad": "USA",
+          "role": "mid",
+          "modelId": "cursor/claude-opus-5-5-high",
+          "championId": "vex",
+          "kills": 5,
+          "deaths": 6,
+          "assists": 6,
+          "csAt10Min": 66,
+          "finalCs": 159,
+          "earnedGold": 10902,
+          "damageDealt": 26638,
+          "visionScore": 28,
+          "wardsPlaced": 19,
+          "recallsBefore14m": 3,
+          "fountainDoorBounces": 0,
+          "retreatPct2to10m": 8,
+          "laneXpAttendPct": 36.8,
+          "itemsBuilt": [
+            "luden_echo",
+            "zhonya_hourglass",
+            "needlessly_large_rod",
+            "sorcerer_shoes",
+            "needlessly_large_rod"
+          ],
+          "keystone": "electrocute",
+          "faults": 0
+        },
+        {
+          "seatId": "B4",
+          "physicalSeat": "R4",
+          "mapSide": "red",
+          "squad": "USA",
+          "role": "bot",
+          "modelId": "codex/gpt-6.3-astra",
+          "championId": "zeri",
+          "kills": 5,
+          "deaths": 5,
+          "assists": 8,
+          "csAt10Min": 53,
+          "finalCs": 128,
+          "earnedGold": 10875,
+          "damageDealt": 24533,
+          "visionScore": 27,
+          "wardsPlaced": 20,
+          "recallsBefore14m": 2,
+          "fountainDoorBounces": 0,
+          "retreatPct2to10m": 5,
+          "laneXpAttendPct": 75,
+          "itemsBuilt": [
+            "ruined_blade",
+            "mercury_treads",
+            "infinity_edge",
+            "long_sword",
+            "cloth_armor",
+            "long_sword"
+          ],
+          "keystone": "lethal_tempo",
+          "faults": 0
+        },
+        {
+          "seatId": "B5",
+          "physicalSeat": "R5",
+          "mapSide": "red",
+          "squad": "USA",
+          "role": "support",
+          "modelId": "meta/muse-spark-1.3",
+          "championId": "nami",
+          "kills": 2,
+          "deaths": 4,
+          "assists": 10,
+          "csAt10Min": 12,
+          "finalCs": 53,
+          "earnedGold": 9084,
+          "damageDealt": 12056,
+          "visionScore": 66,
+          "wardsPlaced": 38,
+          "recallsBefore14m": 1,
+          "fountainDoorBounces": 0,
+          "retreatPct2to10m": 5,
+          "laneXpAttendPct": 73.4,
+          "itemsBuilt": [
+            "bounty_of_worlds",
+            "lucidity_boots",
+            "redemption",
+            "blasting_wand",
+            "cloth_armor",
+            "chemtech_putrifier"
+          ],
+          "keystone": "summon_aery",
+          "faults": 0
+        },
+        {
+          "seatId": "R1",
+          "physicalSeat": "B1",
+          "mapSide": "blue",
+          "squad": "CHN",
+          "role": "top",
+          "modelId": "z-ai/glm-5.4",
+          "championId": "darius",
+          "kills": 9,
+          "deaths": 3,
+          "assists": 2,
+          "csAt10Min": 65,
+          "finalCs": 157,
+          "earnedGold": 11009,
+          "damageDealt": 18144,
+          "visionScore": 22,
+          "wardsPlaced": 17,
+          "recallsBefore14m": 1,
+          "fountainDoorBounces": 0,
+          "retreatPct2to10m": 7,
+          "laneXpAttendPct": 77.4,
+          "itemsBuilt": [
+            "trinity_force",
+            "plated_steelcaps",
+            "black_cleaver",
+            "bf_sword",
+            "ruby_crystal",
+            "cloth_armor"
+          ],
+          "keystone": "conqueror",
+          "faults": 0
+        },
+        {
+          "seatId": "R2",
+          "physicalSeat": "B2",
+          "mapSide": "blue",
+          "squad": "CHN",
+          "role": "jungle",
+          "modelId": "qwen/qwen4-max",
+          "championId": "amumu",
+          "kills": 5,
+          "deaths": 2,
+          "assists": 7,
+          "csAt10Min": 71,
+          "finalCs": 162,
+          "earnedGold": 10919,
+          "damageDealt": 23675,
+          "visionScore": 38,
+          "wardsPlaced": 23,
+          "recallsBefore14m": 3,
+          "fountainDoorBounces": 0,
+          "retreatPct2to10m": 3,
+          "laneXpAttendPct": null,
+          "itemsBuilt": [
+            "thornmail",
+            "sunfire_aegis",
+            "force_of_nature",
+            "plated_steelcaps",
+            "cloth_armor",
+            "ruby_crystal"
+          ],
+          "keystone": "aftershock",
+          "junglePet": "mosstomper",
+          "faults": 0
+        },
+        {
+          "seatId": "R3",
+          "physicalSeat": "B3",
+          "mapSide": "blue",
+          "squad": "CHN",
+          "role": "mid",
+          "modelId": "deepseek/deepseek-v4.1-flash",
+          "championId": "lissandra",
+          "kills": 2,
+          "deaths": 7,
+          "assists": 5,
+          "csAt10Min": 53,
+          "finalCs": 156,
+          "earnedGold": 8844,
+          "damageDealt": 18283,
+          "visionScore": 45,
+          "wardsPlaced": 18,
+          "recallsBefore14m": 2,
+          "fountainDoorBounces": 0,
+          "retreatPct2to10m": 2,
+          "laneXpAttendPct": 46.7,
+          "itemsBuilt": [
+            "sorcerer_shoes",
+            "luden_echo",
+            "void_staff",
+            "chain_vest"
+          ],
+          "keystone": "electrocute",
+          "faults": 0
+        },
+        {
+          "seatId": "R4",
+          "physicalSeat": "B4",
+          "mapSide": "blue",
+          "squad": "CHN",
+          "role": "bot",
+          "modelId": "moonshotai/kimi-k3.1-pro",
+          "championId": "ashe",
+          "kills": 6,
+          "deaths": 6,
+          "assists": 4,
+          "csAt10Min": 64,
+          "finalCs": 171,
+          "earnedGold": 10435,
+          "damageDealt": 15149,
+          "visionScore": 24,
+          "wardsPlaced": 21,
+          "recallsBefore14m": 1,
+          "fountainDoorBounces": 0,
+          "retreatPct2to10m": 2,
+          "laneXpAttendPct": 78.5,
+          "itemsBuilt": [
+            "lord_dominiks_regards",
+            "ruined_blade",
+            "bf_sword",
+            "berserker_greaves",
+            "pickaxe"
+          ],
+          "keystone": "lethal_tempo",
+          "faults": 0
+        },
+        {
+          "seatId": "R5",
+          "physicalSeat": "B5",
+          "mapSide": "blue",
+          "squad": "CHN",
+          "role": "support",
+          "modelId": "bytedance-seed/seed-2.1-turbo",
+          "championId": "alistar",
+          "kills": 3,
+          "deaths": 3,
+          "assists": 5,
+          "csAt10Min": 12,
+          "finalCs": 32,
+          "earnedGold": 8090,
+          "damageDealt": 11460,
+          "visionScore": 54,
+          "wardsPlaced": 38,
+          "recallsBefore14m": 2,
+          "fountainDoorBounces": 0,
+          "retreatPct2to10m": 6,
+          "laneXpAttendPct": 63.2,
+          "itemsBuilt": [
+            "bounty_of_worlds",
+            "mercury_treads",
+            "locket",
+            "sapphire_crystal",
+            "kaenic_rookern",
+            "kindlegem"
+          ],
+          "keystone": "aftershock",
+          "faults": 0
+        }
+      ],
+      "vodClip": {
+        "earlyKills14m": [
+          "03:34 R1击杀B1",
+          "04:04 R2击杀B3",
+          "04:27 B1击杀R1",
+          "04:57 B4击杀R4",
+          "05:57 B4击杀R5",
+          "06:31 R5击杀B4",
+          "06:35 R5击杀B5",
+          "06:54 R1击杀B1",
+          "09:03 B5击杀R4",
+          "10:06 R4击杀B5"
+        ],
+        "epicsTimeline": [
+          "08:24 CHN拿voidgrubs",
+          "10:44 CHN拿elemental_dragon",
+          "15:18 CHN拿herald",
+          "20:36 CHN拿baron"
+        ],
+        "firstTowers": [
+          "13:35 USA破blue-mid-outer",
+          "16:29 CHN破red-mid-outer",
+          "16:57 USA破blue-top-outer",
+          "17:20 USA破blue-mid-inner",
+          "18:11 USA破blue-bot-outer",
+          "18:51 USA破blue-mid-inhibitor"
+        ],
+        "macroTimeline": [
+          "03:34 击杀 R1杀B1@上路",
+          "04:04 击杀 R2杀B3@上河道",
+          "04:27 击杀 B1杀R1@上河道",
+          "04:41 塔皮 USA吃blue-mid-outer",
+          "04:57 击杀 B4杀R4@下路",
+          "05:17 塔皮 USA吃blue-mid-outer",
+          "05:19 塔皮 USA吃blue-bot-outer",
+          "05:50 塔皮 CHN吃red-top-outer",
+          "05:57 击杀 B4杀R5@下路",
+          "06:31 击杀 R5杀B4@下河道",
+          "06:35 击杀 R5杀B5@下河道",
+          "06:54 击杀 R1杀B1@上路",
+          "08:20 塔皮 USA吃blue-bot-outer",
+          "08:24 史诗 CHN(R2)拿voidgrubs",
+          "08:39 塔皮 USA吃blue-top-outer",
+          "09:03 击杀 B5杀R4@下路",
+          "09:05 塔皮 USA吃blue-mid-outer",
+          "09:46 塔皮 USA吃blue-top-outer",
+          "09:52 塔皮 USA吃blue-bot-outer",
+          "10:06 击杀 R4杀B5@下河道",
+          "10:35 击杀 B2杀R3@中路",
+          "10:44 史诗 CHN(R2)拿elemental_dragon",
+          "10:44 击杀 R5杀B4@下路",
+          "10:53 塔皮 CHN吃red-top-outer",
+          "11:07 塔皮 USA吃blue-mid-outer",
+          "11:21 塔皮 CHN吃red-bot-outer",
+          "11:30 击杀 B4杀R4@下路",
+          "11:32 击杀 R2杀B3@CHN野区",
+          "11:49 击杀 R1杀B1@上河道",
+          "12:05 塔皮 CHN吃red-mid-outer",
+          "12:24 击杀 R4杀B5@下河道",
+          "13:32 击杀 R4杀B4@下河道",
+          "13:35 塔皮 USA吃blue-mid-outer",
+          "13:35 破塔 USA破blue-mid-outer",
+          "13:46 塔皮 USA吃blue-top-outer",
+          "13:58 击杀 R3杀B3@下河道",
+          "14:16 塔皮 CHN吃red-mid-outer",
+          "14:38 击杀 B2杀R3@上河道",
+          "14:47 塔皮 USA吃blue-bot-outer",
+          "15:09 塔皮 USA吃blue-mid-inner",
+          "15:16 塔皮 USA吃blue-mid-inner",
+          "15:18 史诗 CHN(R2)拿herald",
+          "15:26 塔皮 USA吃blue-mid-inner",
+          "15:31 击杀 R1杀B1@USA野区",
+          "15:34 塔皮 USA吃blue-mid-inner",
+          "15:57 击杀 B3杀R3@中路",
+          "15:58 击杀 R2杀B2@下河道",
+          "16:02 击杀 R1杀B3@中路",
+          "16:23 塔皮 CHN吃red-mid-outer",
+          "16:27 塔皮 CHN吃red-mid-outer",
+          "16:29 塔皮 CHN吃red-mid-outer",
+          "16:29 破塔 CHN破red-mid-outer",
+          "16:50 塔皮 USA吃blue-top-outer",
+          "16:57 塔皮 USA吃blue-top-outer",
+          "16:57 破塔 USA破blue-top-outer",
+          "17:01 击杀 B3杀R4@中路",
+          "17:05 击杀 B2杀R3@CHN野区",
+          "17:20 塔皮 USA吃blue-mid-inner",
+          "17:20 破塔 USA破blue-mid-inner",
+          "17:22 击杀 B1杀R1@中路",
+          "17:26 塔皮 USA吃blue-mid-inhibitor",
+          "17:28 塔皮 USA吃blue-mid-inhibitor",
+          "17:33 塔皮 USA吃blue-mid-inhibitor",
+          "18:04 塔皮 USA吃blue-mid-inhibitor",
+          "18:11 塔皮 USA吃blue-bot-outer",
+          "18:11 破塔 USA破blue-bot-outer",
+          "18:40 击杀 R3杀B2@小龙区",
+          "18:51 塔皮 USA吃blue-mid-inhibitor",
+          "18:51 破塔 USA破blue-mid-inhibitor",
+          "19:12 击杀 B4杀R2@中路",
+          "19:26 破塔 USA破blue-mid-crystal",
+          "20:36 史诗 CHN(R2)拿baron",
+          "21:08 塔皮 USA吃blue-bot-inner",
+          "21:11 塔皮 USA吃blue-bot-inner",
+          "21:29 击杀 B3杀R3@下路",
+          "21:32 塔皮 CHN吃red-top-outer",
+          "21:34 塔皮 USA吃blue-bot-inner",
+          "21:38 塔皮 USA吃blue-bot-inner",
+          "21:45 塔皮 USA吃blue-bot-inner",
+          "21:45 破塔 USA破blue-bot-inner",
+          "21:47 塔皮 CHN吃red-top-outer",
+          "21:55 塔皮 USA吃blue-bot-inhibitor",
+          "21:57 塔皮 USA吃blue-bot-inhibitor",
+          "22:02 塔皮 USA吃blue-bot-inhibitor",
+          "22:14 击杀 R4杀B1@上河道",
+          "22:20 塔皮 CHN吃red-top-outer",
+          "22:20 破塔 CHN破red-top-outer",
+          "22:36 塔皮 USA吃blue-bot-inhibitor",
+          "23:03 塔皮 USA吃blue-bot-inhibitor",
+          "23:03 破塔 USA破blue-bot-inhibitor",
+          "23:12 击杀 R1杀B1@上路",
+          "23:17 塔皮 CHN吃red-top-inner",
+          "23:20 破塔 USA破blue-bot-crystal",
+          "23:21 塔皮 CHN吃red-top-inner",
+          "23:26 击杀 B5杀R3@小龙区",
+          "23:40 塔皮 CHN吃red-top-inner",
+          "24:26 水晶重生 blue-mid-crystal",
+          "24:34 塔皮 CHN吃red-top-inner",
+          "24:41 击杀 R1杀B3@中路",
+          "25:06 击杀 R2杀B5@中路",
+          "25:40 击杀 R4杀B4@下河道",
+          "25:53 塔皮 USA吃blue-top-inner",
+          "26:42 击杀 B1杀R5@CHN野区",
+          "26:43 击杀 R4杀B3@大龙巢虫区",
+          "26:56 破塔 USA破blue-mid-crystal",
+          "27:02 击杀 R1杀B2@CHN高地",
+          "27:03 击杀 R1杀B4@CHN高地",
+          "27:31 击杀 R2杀B1@上河道",
+          "27:35 塔皮 USA吃blue-top-inner",
+          "28:06 破塔 USA破blue-gate-2",
+          "28:11 击杀 B2杀R4@上河道",
+          "28:20 水晶重生 blue-bot-crystal",
+          "28:22 击杀 B4杀R1@CHN野区",
+          "28:57 击杀 B3杀R3@CHN高地",
+          "28:58 破塔 USA破blue-gate-1",
+          "29:03 击杀 B3杀R5@CHN高地",
+          "29:04 击杀 B1杀R2@CHN泉水",
+          "29:06 击杀 B1杀R4@CHN泉水",
+          "29:12 破塔 USA破blue-nexus"
+        ],
+        "goldCurve5m": [
+          "05m:金-0.5k/经-0.4k",
+          "10m:金+0.6k/经+0.4k",
+          "15m:金-0.5k/经-3.0k",
+          "20m:金+2.9k/经+1.4k",
+          "25m:金+1.6k/经-7.9k"
+        ],
+        "deathDigest": [
+          "03:34 B1死@上路(杀:R1,未交:teleport)",
+          "04:04 B3死@上河道(杀:R2,未交:teleport)",
+          "04:27 R1死@上河道(杀:B1)",
+          "04:57 R4死@下路(杀:B4,未交:cleanse)",
+          "05:57 R5死@下路(杀:B4)",
+          "06:31 B4死@下河道(杀:R5)",
+          "06:35 B5死@下河道(杀:R5)",
+          "06:54 B1死@上路(杀:R1)",
+          "09:03 R4死@下路(杀:B5,未交:cleanse)",
+          "10:06 B5死@下河道(杀:R4)",
+          "10:35 R3死@中路(杀:B2,未交:ignite)",
+          "10:44 B4死@下路(杀:R5)",
+          "11:30 R4死@下路(杀:B4,未交:cleanse)",
+          "11:32 B3死@CHN野区(杀:R2)",
+          "11:49 B1死@上河道(杀:R1)",
+          "12:24 B5死@下河道(杀:R4)",
+          "13:32 B4死@下河道(杀:R4)",
+          "13:58 B3死@下河道(杀:R3)",
+          "14:38 R3死@上河道(杀:B2,未交:ignite)",
+          "15:31 B1死@USA野区(杀:R1)",
+          "15:57 R3死@中路(杀:B3,未交:ignite)",
+          "15:58 B2死@下河道(杀:R2,未交:smite)",
+          "16:02 B3死@中路(杀:R1,未交:teleport)",
+          "17:01 R4死@中路(杀:B3)",
+          "17:05 R3死@CHN野区(杀:B2,未交:ignite)",
+          "17:22 R1死@中路(杀:B1)",
+          "18:40 B2死@小龙区(杀:R3,未交:smite)",
+          "19:12 R2死@中路(杀:B4,未交:smite)",
+          "21:29 R3死@下路(杀:B3,未交:ignite)",
+          "22:14 B1死@上河道(杀:R4)",
+          "23:12 B1死@上路(杀:R1)",
+          "23:26 R3死@小龙区(杀:B5,未交:ignite)",
+          "24:41 B3死@中路(杀:R1)",
+          "25:06 B5死@中路(杀:R2)",
+          "25:40 B4死@下河道(杀:R4)",
+          "26:42 R5死@CHN野区(杀:B1)",
+          "26:43 B3死@大龙巢虫区(杀:R4)",
+          "27:02 B2死@CHN高地(杀:R1,未交:smite)",
+          "27:03 B4死@CHN高地(杀:R1)",
+          "27:31 B1死@上河道(杀:R2,未交:teleport)",
+          "28:11 R4死@上河道(杀:B2)",
+          "28:22 R1死@CHN野区(杀:B4)",
+          "28:57 R3死@CHN高地(杀:B3)",
+          "29:03 R5死@CHN高地(杀:B3)",
+          "29:04 R2死@CHN泉水(杀:B1,未交:smite)",
+          "29:06 R4死@CHN泉水(杀:B1)"
+        ],
+        "commsSummary": "沟通USA=1303(协同锁196/流产78) vs CHN=1209(协同锁236/流产40)",
+        "junglePath0to6m": {
+          "B2": "00:30USA野区→01:30上路→01:50USA野区→02:00中路→02:10USA野区→02:30下路→02:50USA野区→03:00下河道→03:10USA野区→04:00上路",
+          "R2": "00:30中路→00:40CHN野区→00:50中路→01:00CHN野区→01:40下路→01:50CHN野区→02:30上路→02:50大龙巢虫区→03:00上河道→03:10CHN野区"
+        },
+        "wardZones": {
+          "B1": "19眼(上路8,上河道5,大龙巢虫区3,USA野区1)",
+          "B2": "20眼(USA野区7,下河道6,上河道3,CHN野区3)",
+          "B3": "19眼(下河道8,上河道7,CHN野区2,大龙巢虫区1)",
+          "B4": "20眼(下河道12,上河道4,小龙区2,下路1)",
+          "B5": "38眼(下路18,下河道10,CHN野区3,中路3)",
+          "R1": "17眼(上河道9,上路5,大龙巢虫区2,CHN野区1)",
+          "R2": "23眼(CHN野区14,小龙区2,下河道2,上河道2)",
+          "R3": "18眼(下河道9,小龙区4,上河道3,大龙巢虫区2)",
+          "R4": "21眼(下路7,下河道5,CHN高地2,大龙巢虫区2)",
+          "R5": "38眼(下路18,下河道8,上路4,CHN野区3)"
+        },
+        "mapPresence": {
+          "B1": "前[上路50%/上河道42%/大龙巢虫区3%] 后[上路31%/上河道17%/中路13%]",
+          "B2": "前[USA野区29%/下河道21%/中路17%] 后[中路49%/CHN野区11%/USA野区9%]",
+          "B3": "前[上河道31%/中路30%/下河道30%] 后[中路47%/下路20%/上河道8%]",
+          "B4": "前[下路50%/下河道47%/USA泉水2%] 后[中路50%/下路27%/上河道5%]",
+          "B5": "前[下路57%/下河道39%/小龙区2%] 后[中路33%/下路26%/CHN野区12%]",
+          "R1": "前[上路46%/上河道45%/大龙巢虫区7%] 后[上路30%/上河道20%/中路19%]",
+          "R2": "前[CHN野区45%/中路10%/下路7%] 后[中路34%/CHN野区20%/大龙巢虫区15%]",
+          "R3": "前[下河道44%/中路33%/上河道12%] 后[中路27%/CHN高地15%/下路15%]",
+          "R4": "前[下路49%/下河道48%/CHN高地2%] 后[上路35%/中路16%/大龙巢虫区15%]",
+          "R5": "前[下路61%/下河道32%/小龙区3%] 后[下路20%/中路15%/上河道14%]"
+        },
+        "epicSetups30s": [
+          "08:24 voidgrubs(CHN拿) 眼[USA=1,CHN=1] | USA(B1@上河道,B2@下路,B3@USA野区,B4@下河道,B5@下河道) | CHN(R1@大龙巢虫区,R2@USA野区,R3@上河道,R4@下路,R5@下路)",
+          "10:44 elemental_dragon(CHN拿) 眼[USA=5,CHN=1] | USA(B1@上河道,B2@下河道,B3@下河道,B4@下河道,B5@阵亡) | CHN(R1@上路,R2@下路,R3@中路,R4@下河道,R5@下河道)",
+          "15:18 herald(CHN拿) 眼[USA=1,CHN=2] | USA(B1@大龙巢虫区,B2@中路,B3@上河道,B4@USA泉水,B5@下路) | CHN(R1@上河道,R2@大龙巢虫区,R3@阵亡,R4@上路,R5@上路)",
+          "20:36 baron(CHN拿) 眼[USA=0,CHN=2] | USA(B1@大龙巢虫区,B2@下路,B3@中路,B4@下路,B5@CHN野区) | CHN(R1@大龙巢虫区,R2@CHN野区,R3@CHN野区,R4@大龙巢虫区,R5@大龙巢虫区)"
+        ],
+        "closingTimeline": [
+          "CHN 未破敌方水晶。20 分钟后多存活至少 2 人共 69 秒，其中至少 3 人在敌方高地的时间占 0%",
+          "USA 首座敌方水晶 19:26 → 主堡 29:12（收官 9.8 分钟）。20 分钟后多存活至少 2 人共 50 秒，其中至少 3 人在敌方高地的时间占 71%"
+        ],
+        "closingStats": [
+          {
+            "squad": "CHN",
+            "firstCrystalTick": null,
+            "advantageTicks": 1380,
+            "groupedTicks": 0
+          },
+          {
+            "squad": "USA",
+            "firstCrystalTick": 23321,
+            "advantageTicks": 1008,
+            "groupedTicks": 718
+          }
+        ]
+      },
+      "qualityAudit": {
+        "passed": true,
+        "flags": []
       }
     }
   ]

@@ -89,10 +89,13 @@ pnpm dev
 
 ### Worlds S1 全球总决赛（无畏征召 BO5）分期上传说明
 
-十席 `Gen 45` 最终参赛代码已随首发版本封盘锁定。为配合正赛视频连载、避免提前剧透后续局次选禁博弈与最终比分，**Worlds S1 全球总决赛（全局无畏征召 BO5）** 正赛档案（[`data/showcase/series/S1`](data/showcase/series/S1)）按 **Game 1 → Game 5** 随节目播出逐局推送更新（**当前已开放 `Game 1` 首局完整 3D 回放、双队语音室 BP 与十席参赛工作区**，当前公开进度 `CNL 1 : 0 AML`）：
+总决赛采用全局无畏征召 BO5，档案随节目逐局开放。**目前可观看第一局和第二局**。后续比赛保持锁定。
 
-- 每局发布后同步开放该局 **双轮 20 手 BP 与语音室记录**、**前序已完结局的局间复盘与席位热修源码** 以及 **`20 Hz` 完整二进制 3D 回放帧**；未播出的后续局次在前端界面自动保持锁定无剧透状态。
-- 观众除直接在浏览器观赛外，也可使用每局公开的 `seed`、`draft`、`playbooks` 与 `workspaces/game-N` 在本地重跑引擎，独立校验终局 `finalStateHash`。
+运行 `pnpm dev` 后进入[总决赛演播台](http://127.0.0.1:5173/?view=broadcast&campaign=worlds-s16-s1&series=S1)，选择 **Game 2** 即可播放第二局。
+
+- [分局索引与战报](data/showcase/series/S1/bo5-master-transcript.md)收录两局回放和各自的 20 手选禁记录。
+- [首局后复盘](data/showcase/series/S1/intermissions/after-game-1/locker-room-transcript.md)和[席位代码调整](data/showcase/series/S1/intermissions/after-game-1/code-changes-transcript.md)记录了第二局开赛前的准备。
+- [第二局比赛档案](data/showcase/series/S1/games/game-2)保留原始随机种子、选禁、战术和指令。可查看[十席参赛工作区](data/showcase/series/S1/workspaces/game-2)与[20 Hz 回放数据](data/showcase/series/S1/replays/S1-game-2-r2)。播放直接读取存档，重新模拟时需要匹配比赛当时的引擎版本。
 
 ---
 

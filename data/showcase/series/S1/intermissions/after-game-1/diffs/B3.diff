@@ -1,0 +1,124 @@
+--- a/base.js
++++ b/base.js
+@@ -82,6 +82,10 @@
+ 	if (tick - sampledTick >= 20 || hp > sampledHp + maxHp * 0.10) {
+ 		sampledHp = hp; sampledTick = tick;
+ 	}
++	const outerDown = ctx.sense.structures.some(t => t.id === order.side + '-' + order.lane + '-outer' && !t.hp);
++	if (role === 'mid' && tick >= 14400 && !defense && order.laneDuty &&
++			(order.preEpicEta > 0 && order.preEpicEta <= 600 || outerDown && !wave.some(m => gapTo(m) <= 1200) ||
++				ctx.sense.monsters.some(m => m.hp > 0 && m.hp < m.maxHp && ['baron','elder_dragon','elemental_dragon','herald'].includes(m.kind)))) order.laneDuty = false;
+ 	const camp = !defense && jungle(ctx, order);
+ 	focus = order.focus;
+ 	if (order.deferredDragonCall) { request = order.request = undefined; pitRally = false; }
+@@ -180,8 +184,12 @@
+ 			(sampledHp > hp + maxHp * 0.04 || castBy(e)));
+ 	if (towerDanger || acuteFoe) laneDangerUntil = tick + 20;
+ 	const laneDanger = tick < laneDangerUntil;
++	const jgRow = ctx.sense.enemyScoreboard?.find(r => r.seatId[1] === '2'), jgSeen = jgRow && ctx.sense.lastSeenEnemies?.[jgRow.seatId];
++	const jgFog = !!jgSeen?.position && tick >= 3000 && jgSeen.elapsedTicks <= 600 && dist(jgSeen.position, here) <= 4500 &&
++		!visibleEnemies.some(e => e.hp > 0 && e.seatId === jgRow.seatId);
++	const fogDanger = laneDanger || role !== 'support' && (jgFog || outerDown);
+ 	const stayForWave = farming && hasWave && (!order.waveCrashed || order.laneDuty && hp >= maxHp * 0.24) &&
+-		hp >= maxHp * (laneDanger ? (hasLanePotion ? 0.28 : 0.32) : (hasLanePotion ? 0.15 : 0.20));
++		hp >= maxHp * (fogDanger ? (hasLanePotion ? 0.28 : 0.32) : (hasLanePotion ? 0.15 : 0.20));
+ 	const potBuffer = laneCarry && hasLanePotion && hp >= maxHp * 0.22 && h.gold < 950 ?
+ 		maxHp * (h.potionTicksRemaining > 0 ? 0.14 : 0.10) : 0;
+ 	const disengageRatio = min(earlyLane ? 0.32 : 0.36, 0.182 + (range >= 350 ? 0.05 : 0) +
+@@ -190,7 +198,7 @@
+ 	const execute = !towerDanger && focus && (focus.hp < focus.maxHp * 0.30 || focus.hp <= h.stats.attackDamage * 3) &&
+ 		alliesNear >= enemiesNear && hp > maxHp * 0.14 && (supported || distanceToFocus <= range + 220);
+ 	if (hp + potBuffer >= maxHp * (earlyLane ? 0.45 : max(0.42, disengageRatio + 0.08)) || !earlyLane && !threatened && hp + potBuffer >= maxHp * 0.35 && recall.safeToRecall(ctx, order) || execute) recallState.resetting = false;
+-	const keepWave = stayForWave || (lanePhase && order.waveToCollect || collectLane && wave.length) && hp >= maxHp * 0.30 &&
++	const keepWave = stayForWave || (lanePhase && order.waveToCollect || collectLane && wave.length) && hp >= maxHp * (fogDanger ? 0.38 : 0.30) &&
+ 		!towerDanger && !(order.threatened && enemies.some(e => gapTo(e) <= (e.attackRange || 450) + 55));
+ 	if (keepWave && (!earlyLane || hp + potBuffer >= maxHp * 0.30 && !towerDanger)) recallState.resetting = false;
+ 	const recentReset = earlyLane && !recallState.resetting && order.lastRecallRequest != null && tick < order.lastRecallRequest + 1800 && hasLanePotion && hp >= maxHp * 0.26 && !towerDanger && !laneDanger;
+
+--- a/notes.md
++++ b/notes.md
+@@ -182,4 +182,12 @@
+ - macro conversion：候选加入二塔（外塔已破）和高地塔（二塔已破），优先级 3.5/3，排在外塔前面；大龙降到 4.5；敌方野怪只作兜底，或离我 1500 码以内才选。
+ - survival：crit 只删除幽灵，保留 index 写入的斩杀点燃；所有防御手段都交不出时，若 hp<25% 或 burstLethal，对 600 码内血量<50% 的敌人交点燃换命。
+ - index pokeBack：只放行消耗技能，删除 R 和位移/潜行（P07/P14/P20/P26）。talon：avoidTrade，或 hp<50% 且血量比落后 10% 时，不能斩杀就不 R/Q。
+-- 下轮验收：承压坑口滞留<20s/局；人数优势期三人上高地>10%；带点燃阵亡<=1/局；outOfRange<120/局；Talon 前 10 分钟换血净值>-1500。
+\ No newline at end of file
++- 下轮验收：承压坑口滞留<20s/局；人数优势期三人上高地>10%；带点燃阵亡<=1/局；outOfRange<120/局；Talon 前 10 分钟换血净值>-1500。
++
++## BO5#45 G1 (0-1, 崔斯特 3/12/8 对奥莉安娜) -> Gen49 热修
++- 事实：CS@10 84 对 46，但 15–20 分钟连死 4 次；823s（tick16458）阵亡时闪现和传送都可用，hp 738 先被 -242，3t 后又被 -142，奥莉安娜本体在 750 码外，伤害从魔偶出来；18789 和 21000 两次被斯卡纳从迷雾中抓死，死前都在朝敌方方向走。
++- 对照代码核实：base 的 acuteFoe/laneDanger 只统计 enemies（1500 码内可见），迷雾里的打野不计入，教练这条成立。survival 闪现分支要求 nearFoe（750 码内本体）或 burstLethal；burstNear 只算本体距离，魔偶不算，所以 823s 不会交闪。另外 laneDuty 对中路只到 16800，940s 和 1050s 两次阵亡时 stayForWave 已经不生效，真正起作用的是 keepWave 第二支的 30% 门槛。
++- base：敌方打野 600t 内在我 4500 码内露过头、现在不在视野里，或者本路外塔已破时，记为 fogDanger。此时 stayForWave 用 28%/32% 的血线，keepWave 用 38%。中路 14400t 后，史诗前 600t、史诗交战中，或外塔已破且 1200 码内没有兵线时，清掉 laneDuty（team_notes 第 5 条；macro 本轮额度不够，没改）。
++- survival：敌方 orb 在 550 码内时，它的主人计入 burstNear（1700 码内都算）；新增 surge（12t 内掉血量 ≥ 剩余有效血 / 1.1）并入 crit 和闪现条件；闪现方向优先背离魔偶。
++- 未改：macro midPivot 依赖战术板字符串（base 已覆盖效果，但 macro 里先丢掉的 request 救不回来）；TF R 的 1400 码下限导致 740 码龙团用不上 R，这是设计如此，问题在站位。
++- 下轮验收：带闪阵亡 0；15–20 分钟阵亡 ≤1；CS@10 ≥ 75（如果低于 70，就回滚 jgFog 半径）。
+\ No newline at end of file
+
+--- a/specialists.js
++++ b/specialists.js
+@@ -1,1 +1,1 @@
+-module.exports = ["talon","twisted_fate","anivia","annie","lux","veigar","ahri","orianna","syndra","vex","malphite","yasuo","zed","viktor"];
++module.exports = ["twisted_fate","talon","anivia","annie","lux","veigar","ahri","orianna","syndra","vex","malphite","yasuo","zed","viktor"];
+
+--- a/survival.js
++++ b/survival.js
+@@ -2,7 +2,7 @@
+ const stopMove=()=>({mode:'stop'});
+ const {min,max,round,hypot,abs} = Math;
+ const isReal = s => !(s.geometry && s.geometry.shape === 'line' && (s.geometry.width || 0) <= 18);
+-let hpTick = -1, hpNow = 0, hpPrev = 0;
++let hpTick = -1, hpNow = 0, hpPrev = 0, hpHist = [];
+ function toward(from,to,step) {
+   const dx=to.x-from.x, dy=to.y-from.y, d=hypot(dx,dy) || 1;
+   const clip=n=>round(max(0,min(16000,n)));
+@@ -108,20 +108,26 @@
+   const shot = ctx.sense.activeSkillshots.some(s => !(s.geometry && s.geometry.shape === 'line' && (s.geometry.width || 0) <= 18) && fight.threatens(s,order.side,here,6));
+   const twr = !!(order.aggroTurrets?.length && h.hp + h.shield < h.maxHp * 0.34);
+   const eff = h.hp + h.shield;
+-  if (ctx.tick !== hpTick) { hpPrev = hpTick === ctx.tick - 1 ? hpNow : h.hp; hpNow = h.hp; hpTick = ctx.tick; }
+-  const bleeding = h.hp < hpPrev;
++  if (ctx.tick !== hpTick) {
++    if (hpTick !== ctx.tick - 1) hpHist = [];
++    hpHist.push(h.hp); if (hpHist.length > 12) hpHist.shift();
++    hpPrev = hpTick === ctx.tick - 1 ? hpNow : h.hp; hpNow = h.hp; hpTick = ctx.tick;
++  }
++  const bleeding = h.hp < hpPrev, lost12 = max(0, max(...hpHist) - h.hp);
+   const burstCast = !!nearFoe && (nearFoe.observedCasts || []).some(c => ctx.tick - c.tick <= 4);
+   const recentCast = !!nearFoe && (nearFoe.observedCasts || []).some(c => ctx.tick - c.tick <= 10);
+   const foes900 = foes.filter(e => gapTo(e) <= 900).length;
+   const locked = h.stunnedTicks > 0 || h.rootedTicks > 0 || h.charmedTicks > 0 || h.tauntedTicks > 0 || h.suppressedTicks > 0;
+   const aggro = !!order.aggroTurrets?.length;
+   const mitig = (v,r) => v*100/(100+max(0,r || 0));
+-  const burstNear = foes.filter(e => gapTo(e) <= max(700,(e.attackRange || 450)+250));
++  const orbs = (ctx.sense.companions || []).filter(c => c.side !== order.side && c.kind === 'orb' && gapTo(c) <= 550);
++  const burstNear = foes.filter(e => gapTo(e) <= max(700,(e.attackRange || 450)+250) || orbs.some(c => c.owner === e.seatId) && gapTo(e) <= 1700);
++  const surge = lost12 > 0 && eff <= lost12 * 1.1 && (burstNear.length > 0 || orbs.length > 0);
+   const burstEst = burstNear.reduce((s,e) => s+mitig((e.attackDamage || 0)*1.6,h.stats.armor)+mitig((e.abilityPower || 0)+30*(e.level || 1),h.stats.magicResist),0);
+   const burstLethal = burstNear.length > 0 && eff <= burstEst &&
+     (bleeding || locked || burstNear.some(e => (e.observedCasts || []).some(c => ctx.tick - c.tick <= 8)));
+   const dive = foes900 >= 2 && ((order.enemiesNear || 0) > (order.alliesNear || 1) || foes900 >= 3) && (recentCast || locked);
+-  const crit = burstLethal || (eff < h.maxHp * 0.66 && dive) ||
++  const crit = surge || burstLethal || (eff < h.maxHp * 0.66 && dive) ||
+     (eff < h.maxHp * 0.50 && !!nearFoe && (shot || aggro || recentCast && gapTo(nearFoe) <= 650)) ||
+     (eff < h.maxHp * 0.40 && foes.filter(e => gapTo(e) <= 650).length >= 2) ||
+     (eff < h.maxHp * 0.42 && burstCast && gapTo(nearFoe) <= 620) ||
+@@ -159,8 +165,8 @@
+     else if (bar && freeSumm) action.instantCast = {slot:bar};
+     else if (heal && freeSumm) action.instantCast = {slot:heal};
+     else if (def && canItem) action.instantCast = activate(def.itemId,here);
+-    else if (fl && canFlash && ((shot || twr || locked || bleeding && !!nearFoe) && eff < h.maxHp * 0.45 || burstLethal)) {
+-      const aw = nearFoe ? nearFoe.position : twr ? order.aggroTurrets[0].position : burstNear[0]?.position;
++    else if (fl && canFlash && ((shot || twr || locked || bleeding && (!!nearFoe || orbs.length > 0)) && eff < h.maxHp * 0.45 || burstLethal || surge)) {
++      const aw = nearFoe ? nearFoe.position : twr ? order.aggroTurrets[0].position : (orbs[0] || burstNear[0])?.position;
+       const home = order.fountain || here;
+       const ok = p => ctx.nav.isWalkable(p) && (!order.safeLanding || order.safeLanding(p)) &&
+         !ctx.sense.activeSkillshots.some(s => isReal(s) && fight.threatens(s,order.side,p,6));
+@@ -178,7 +184,7 @@
+     }
+     const ig = !action.instantCast && freeSumm && !cc && !air && summ('ignite');
+     const prey = ig && foes.filter(e => gapTo(e) <= 600 && e.hp < e.maxHp * 0.5).sort((a,b) => a.hp-b.hp)[0];
+-    if (prey && (eff < h.maxHp * 0.25 || burstLethal)) action.instantCast = {slot:ig,targetUnitId:prey.id};
++    if (prey && (eff < h.maxHp * 0.25 || burstLethal || surge)) action.instantCast = {slot:ig,targetUnitId:prey.id};
+   } else if (!order.secure && !action.instantCast) {
+     if (!cantItem && item('mikaels_blessing') && ctx.allies.some(a => a.hp > 0 && gapTo(a) <= 650 &&
+         (a.stunnedTicks > 0 || a.tauntedTicks > 0 || a.polymorphedTicks > 0 || a.rootedTicks > 0 || a.silencedTicks > 0 || (a.hp < a.maxHp * 0.30 && nearFoe)))) {

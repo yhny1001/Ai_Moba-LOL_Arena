@@ -1,0 +1,110 @@
+--- a/base.js
++++ b/base.js
+@@ -103,10 +103,11 @@
+ 	const acked = new Set((contract?.responses || []).filter(r => r.kind === 'ACK').map(r => r.seatId));
+ 	const ackOk = !!contract && (acked.size >= 3 ||
+ 		(contractReq?.invitedSeats || []).every(s => s === h.seatId || acked.has(s)));
+-	const midEnemyMissing = ['2','3'].some(d => {
++	const enemyMissing = d => {
+ 		const row = (ctx.sense.enemyScoreboard || []).find(r => r.seatId[1] === d);
+ 		return !!row && !(ctx.sense.visibleEnemies || []).some(v => v.hp > 0 && v.seatId === row.seatId);
+-	});
++	};
++	const pitEnemyMissing = enemyMissing('3') || enemyMissing('2');
+ 	const atPitAlready = !!pitPoint && dist(here, pitPoint) <= 1900;
+ 	const allyAtPit = !!pitPoint && (allies || []).some(a => a.hp > 0 && dist(a.position, pitPoint) <= 1900);
+ 	const callPos = contractReq?.rallyPos || pitIntent?.rallyPos;
+@@ -117,9 +118,11 @@
+ 	const summonersUp = h.summoners.some(s => !s.cooldownTicks && ['flash','cleanse','barrier','heal'].includes(s.spell));
+ 	const entrenched = atPitAlready || allyAtPit;
+ 	const midObjective = pitIntent || order.preEpicPit;
+-	const midRiverOk = !midObjective || (deepPitVision && samePitCoord && midWaveReady && !midEnemyMissing &&
++	const midRiverOk = !midObjective || (deepPitVision && samePitCoord && midWaveReady && !pitEnemyMissing &&
+ 		deadlineOk && (ackOk || entrenched) && (summonersUp || entrenched));
+-	if (role === 'mid' && pitIntent && !midRiverOk) {
++	const midEntry = role === 'mid' && request && !pitIntent && (request.intent === 'GANK' || request.intent === 'DIVE_TOWER') &&
++		midEntryVerdict(ctx, order, request.rallyPos || order.anchor);
++	if (role === 'mid' && (pitIntent && !midRiverOk || midEntry && !midEntry.ok)) {
+ 		order.longGank = true;
+ 		request = order.request = undefined;
+ 		order.pitInvitation = undefined;
+@@ -620,3 +623,27 @@
+ 	sampledTick = -20;
+ 	jungle.reset?.();
+ };
++function midEntryVerdict(ctx, order, pos) {
++	const h = ctx.self, tick = ctx.tick, side = order.side, enemies = ctx.sense.visibleEnemies || [];
++	const rows = ctx.sense.enemyScoreboard || [], respawn = (ctx.sense.public && ctx.sense.public.enemyRespawnTicks) || {};
++	const entry = pos || h.position;
++	const adv = p => side === 'blue' ? p.x + p.y - 16000 : 16000 - p.x - p.y;
++	if (adv(entry) <= -1400) return {ok: true};
++	const gap = (a, b) => hypot(a.x - b.x, a.y - b.y);
++	const seen = id => enemies.find(e => e.hp > 0 && e.seatId && e.seatId[1] === id);
++	const dead = id => {
++		const row = rows.find(r => r.seatId[1] === id);
++		return !!row && (respawn[row.seatId] || 0) > tick;
++	};
++	const mid = seen('3'), jRow = rows.find(r => r.seatId[1] === '2'), jSeen = jRow && (ctx.sense.lastSeenEnemies || {})[jRow.seatId];
++	const wavePast = order.waveCrashed || !!(order.front && adv(order.front.position) > 250) ||
++		(ctx.sense.minions || []).some(m => m.hp > 0 && m.side === side && m.lane === 'mid' && adv(m.position) > 250);
++	const laneSafe = wavePast || dead('3') || !!(mid && (gap(mid.position, entry) > 900 || mid.hp < mid.maxHp * 0.4));
++	const ward = (ctx.sense.wards || []).some(w => w.side === side && (w.ticksRemaining == null || w.ticksRemaining > 0) && gap(w.position, entry) <= 1000);
++	const jungleKnown = !!seen('2') || dead('2') || !!(jSeen && jSeen.elapsedTicks <= 120);
++	const pool = h.resourceType === 'none' ? 1 : (h.resource ?? h.mana ?? 0) / max(1, h.maxResource ?? h.maxMana ?? 1);
++	const selfOk = h.hp >= h.maxHp * 0.5 && pool >= 0.25;
++	const ok = laneSafe && ward && jungleKnown && selfOk;
++	return {ok, laneSafe, ward, jungleKnown, selfOk};
++}
++module.exports.midEntryVerdict = midEntryVerdict;
+
+--- a/comms.js
++++ b/comms.js
+@@ -1,3 +1,4 @@
++const base = require('./base');
+ let lastPingTick = -100, lastPlanIntent = '';
+ const epicKinds = ['baron','elemental_dragon','elder_dragon','herald','voidgrubs'];
+ let pushId;
+@@ -20,7 +21,9 @@
+ 			const travel=req.kind==='PROPOSE'?dist(s.position,req.rallyPos):0;
+ 			const crossMap=req.tactic==='CROSS_MAP_SYNC';
+ 			const trapped=!crossMap && ((!pit && travel>4500 && !order.tpCall) || pit && defense || !order.tpCall && order.laneDuty && intent==='CONTEST_DRAGON' && travel>5500);
+-			const reason=!crossMap&&order.longGank?'WAVE_TRAPPED':s.hp<s.maxHp*0.402 || (['mana','energy'].includes(s.resourceType) && (s.resource??s.mana)<20)?'LOW_HP_MP':trapped?'WAVE_TRAPPED':undefined;
++			const midWade=!crossMap && !pit && order.role==='mid' && (intent==='GANK' || intent==='DIVE_TOWER') &&
++				!(base.midEntryVerdict(ctx,order,req.rallyPos) || {}).ok;
++			const reason=!crossMap&&(order.longGank||midWade)?'WAVE_TRAPPED':s.hp<s.maxHp*0.402 || (['mana','energy'].includes(s.resourceType) && (s.resource??s.mana)<20)?'LOW_HP_MP':trapped?'WAVE_TRAPPED':undefined;
+ 			return reason ? {kind:'REJECT',proposalId:pending.proposalId,reason} :
+ 				{kind:'ACK',proposalId:pending.proposalId,readyInTicks:Math.min(20,s.attackCooldownTicks)};
+ 		}
+@@ -75,7 +78,8 @@
+ 			}
+ 			return;
+ 		}
+-		if (order.diveCandidate && !defense) {
++		const midFree=p=>order.role!=='mid'||(base.midEntryVerdict(ctx,order,p)||{}).ok;
++		if (order.diveCandidate && !defense && midFree(order.diveCandidate.target.position)) {
+ 			const d=order.diveCandidate;
+ 			if (d.invitedSeats.length) return {...propose('DIVE_TOWER',d.target,d.invitedSeats),tactic:'WOMBO_ENGAGE',needTag:'KNOCKUP_CHAIN',anchorSeat:d.anchorSeat};
+ 		}
+@@ -96,7 +100,7 @@
+ 		const invited = allies.filter(a=>teamObjective || a.hp>a.maxHp*0.4 && dist(a.position,target.position)<respondRange(a))
+ 			.sort((a,b)=>dist(a.position,target.position)-dist(b.position,target.position)).slice(0,teamObjective ? 4 : earlyDragon ? 3 : 2).map(a=>a.seatId);
+ 		if (target === threat && passiveHold && !invited.some(id => id[1] !== '5')) return pingFallback(boss);
+-		if (invited.length) return {kind:'PROPOSE',intent:boss ? (boss.kind==='baron' ? 'START_BARON' : localObjective ? 'PUSH_TOWER' : 'CONTEST_DRAGON') :
++		if (invited.length && (target!==threat || midFree(target.position))) return {kind:'PROPOSE',intent:boss ? (boss.kind==='baron' ? 'START_BARON' : localObjective ? 'PUSH_TOWER' : 'CONTEST_DRAGON') :
+ 			target===threat?'GANK':'PUSH_TOWER',rallyPos:target.position,targetId:target.id,etaTicks:12,invitedSeats:invited,
+ 			tactic:boss ? 'PEEL_CARRY' : target===threat ? 'BAIT_TRAP' : 'WOMBO_ENGAGE',
+ 			needTag:boss ? 'BALL_OR_BUFF_DELIVERY' : target===threat ? 'HARD_CC' : 'BURST_FOLLOW',
+
+--- a/notes.md
++++ b/notes.md
+@@ -17,4 +17,7 @@
+ - survival.js 把 TP 提为独立撤离分支：B3/B4 失踪、被以多打少或残血时，先验落点安全（700 内无敌人、无弹道）再 TP，flash 只在 TP 不可用或无落点后；保留硬控/grounded 过滤。96s/602s 两次带 TP 进河白给应被覆盖。
+ - Gen44-G2（mel 20/3/4 胜）：146s/524s/1173s 三次河带死亡时闪现/净化/护盾/治疗全空、血量<40%。base.js 将 mid 入河收敛到 resourceEntryGate：只读锁定契约（START_BARON/CONTEST_DRAGON 或打野对 grubs/herald 的 PUSH_TOWER，targetId 对齐），要求 rallyPos 距坑≤1900、eta=executeTick-tick≥400（或已在坑/队友在坑）、≥3 席 ACK（或邀请席全 ACK）、早期≥1 坑口实眼、20 分钟后≥2 且含控制眼；任一不满足即清 request/pitInvitation 并置 longGank。删除 mid 专属 480/900 本地窗口，统一 1200。
+ - survival.js 新增河带硬撤退：|x+y-16000|<1600 且独自（enemiesNear>0、alliesNear≤1）且无闪/净/盾/疗，若坑区无深眼或 HP<40%，则 laneDisengage+hold 并把 action.move 指回 retreat，覆盖 keepSpacing 迟滞；对 146s 类 0 施法低血接战直接退塔。
+-- 下一步：跟踪河带死亡数、pit 邀请 ACK 率与 CS@10 是否因后撤掉刀；若 CS 下滑明显，考虑把“无深眼”阈值从坑区 1500 放宽到河带本地 1400 眼位。
+\ No newline at end of file
++- 下一步：跟踪河带死亡数、pit 邀请 ACK 率与 CS@10 是否因后撤掉刀；若 CS 下滑明显，考虑把“无深眼”阈值从坑区 1500 放宽到河带本地 1400 眼位。
++- Gen44-G1→G2（中场热修 2 文件 ~50 行）：base.js 抽出唯一 midEntryVerdict(ctx,order,pos)——入口在己方半场（adv<=-1400）直接放行；否则四项全过才可入河：①中线过河（waveCrashed 或 front/中路兵 adv>250）或敌中单阵亡/可见且距入口>900；②入口 1000 内有己方存活眼；③敌打野可见/阵亡/120t 内被目击；④自身 HP≥50% 且资源≥25%。mid 的 GANK/DIVE_TOWER request 每 tick 校验，失败清 request+longGank（comms 回 WAVE_TRAPPED）继续清中；comms 对被邀请的 GANK/DIVE 用同一函数判 midWade→REJECT，自己发起 GANK/DIVE 前也过同一闸——覆盖 G1 2:44/4:06 我自提入河。资源 pit 路径保持原 midRiverOk 不动，只把 ['2','3'] 并集拆成 enemyMissing('3')/('2') 分账（pitEnemyMissing）。
++- G1 数据：CS@10=46（对位84），missedCs outOfRange=158、deadOrRecalled=36，E 命中 14/81=17%、Q 77/250=31%。验收：G2 看 CS@10 是否≥60、入河 GANK 提案数、540s/876s/1822s/2000s 类死亡是否消失。
++- X-Ray 14945..15064 有 98 次 tag 折返（无视野退塔↔等待补刀/囤积兵线），源头疑似 survival.js riverBand 撤退与 lane 控线抢权（河道中线正落在河带内）。本轮额度用在 comms/base，下个窗口用 decision.latch 给该撤退加保持/离开迟滞，或把 riverBand 判据改成“敌方半场+最近3t受损”。
+\ No newline at end of file

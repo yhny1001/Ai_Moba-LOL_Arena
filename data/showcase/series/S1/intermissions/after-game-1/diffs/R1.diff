@@ -1,0 +1,36 @@
+--- a/index.js
++++ b/index.js
+@@ -145,7 +145,10 @@
+ 				const side = h.seatId[0] === 'B' ? 'blue' : 'red';
+ 				const foe = ctx.sense.visibleEnemies.find(e => e.hp > 0 && hypot(e.position.x-h.position.x,e.position.y-h.position.y) <= (e.attackRange || 450)+120);
+ 				const shot = ctx.sense.activeSkillshots.some(s => fight.threatens(s, side, h.position, 12));
+-				if (foe || shot || h.hp < h.maxHp*0.30) return {move:{mode:'step_dir',dir:{x:1,y:0}},intentTag:'取消传送'};
++				// S16.5 P1 修订：逃生 TP 不得因单纯贴脸敌人自断——仅在预计完成前仍会被硬控或致死弹道打断时取消（958s 带 TP 阵亡教训）。
++				const lethalShot = shot && h.hp + h.shield < h.maxHp*0.45;
++				const aboutToDie = h.hp + h.shield < h.maxHp*0.18 && foe;
++				if (lethalShot || aboutToDie) return {move:{mode:'step_dir',dir:{x:1,y:0}},intentTag:'取消传送'};
+ 				return {};
+ 			}
+ 			if (id !== h.championId) {
+
+--- a/specialists.js
++++ b/specialists.js
+@@ -1,1 +1,1 @@
+-module.exports = ["ambessa","vayne","mordekaiser","malphite","darius","fiora","gwen","tryndamere","dr_mundo","zac","renekton","cho_gath","garen","poppy","camille","sett","aatrox","rumble","yasuo"];
++module.exports = ["fiora","ambessa","vayne","mordekaiser","malphite","darius","gwen","tryndamere","dr_mundo","zac","renekton","cho_gath","garen","poppy","camille","sett","aatrox","rumble","yasuo"];
+
+--- a/survival.js
++++ b/survival.js
+@@ -158,8 +158,10 @@
+     }
+   }
+   // P0 独立 TP 撤离分支：top 被越塔/被压制且金身/屏障/治疗/闪现均不可用时，若 TP 可用且存在周围无敌的己方存活塔，优先安全撤离（G1 2928s/9826s 两次带 TP 阵亡、336g/620g 未消费）。
+-  if (!order.secure && !action.instantCast && crit && !cantItem && !(h.rootedTicks > 0) &&
+-      h.hp + h.shield < h.maxHp * 0.30 && nearFoe && !(h.recallTicksRemaining > 0)) {
++  // S16.5 修订：TP 撤离改为独立预计致死判定——不再要求 crit 前置；敌方处决型R/高爆发（attackDamage*4+12%maxHp）纳入预计致死评估（958s 带 TP 未撤教训）。
++  const execBurst = nearFoe ? nearFoe.attackDamage * 4 + h.maxHp * 0.12 : 0;
++  if (!order.secure && !action.instantCast && !cantItem && !(h.rootedTicks > 0) && nearFoe &&
++      (h.hp + h.shield < h.maxHp * 0.30 || h.hp + h.shield < execBurst) && !(h.recallTicksRemaining > 0)) {
+     const tpSlot = h.summoners.findIndex(s => s.spell === 'teleport' && !s.cooldownTicks);
+     const safeTower = ctx.sense.structures.find(t => t.side === order.side && t.kind === 'turret' && t.hp > 0 &&
+       !foes.some(e => d(e.position, t.position) <= 1000) && d(here, t.position) > 2200);

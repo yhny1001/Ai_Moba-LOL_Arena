@@ -1,0 +1,152 @@
+--- a/base.js
++++ b/base.js
+@@ -60,6 +60,25 @@
+ 	const { hp, maxHp } = h, { visibleEnemies } = ctx.sense, { alliesNear, enemiesNear, anchor, wave, front, clash,
+ 		role, defense, fountain, threatened, siege, convert, lanePhase, waveState, structureCover, minionAggro, enemies, collectAt, collectLane, cutWave, globalArrival } = order;
+ 	if (h.suppressedTicks > 0 && !(h.stasisTicks > 0)) shop.noteSuppression();
++	// 队规1 单源资源时钟：T-120(2400t) 完成消费，T-90(1800t) 起硬锁回城/临时补装。
++	// 豁免只认「己方抑制器/主水晶/门牙正被兵线攻击」或 criticalBase，不再让 urgentHome 整条吃掉禁回。
++	const baseHit = ctx.sense.minions.some(m => m.hp && m.side !== order.side && m.targetId?.startsWith(order.side + '-') &&
++		/-(crystal|inhibitor|nexus)$|-gate-/.test(m.targetId));
++	let epicEta = Infinity, epicKind;
++	for (const ep of ctx.sense.public?.epics || []) {
++		if (ep.status === 'retired' || ep.status === 'alive' ||
++				!['baron','elder_dragon','herald','voidgrubs','elemental_dragon'].includes(ep.kind)) continue;
++		const at = ep.respawnTick ?? ep.spawnTick ?? ep.nextSpawnTick;
++		const eta = at != null ? at - tick : Infinity;
++		if (eta >= 0 && eta < epicEta) { epicEta = eta; epicKind = ep.kind; }
++	}
++	const epicLock = order.role === 'jungle' && !baseHit && !order.criticalBase && epicEta <= 1800;
++	order.epicLock = epicLock; order.epicEta = epicEta; order.epicKind = epicKind;
++	// 已在读条也要被 T-90 打断：显式移动取消回城（低血/无集结点/收官破口时不强拉）。
++	if (epicLock && h.hp >= h.maxHp * 0.35 && h.recallTicksRemaining && order.preEpicRally && !order.baseOpen) {
++		recallState.resetting = false;
++		return { move: walkTo(order.preEpicRally), intentTag: 'T-90禁回城' };
++	}
+ 	const holdRecall = recall.maintainChannel(ctx, order);
+ 	if (holdRecall) return holdRecall;
+ 	const towerExit = order.escapeTower?.(false);
+@@ -139,7 +158,7 @@
+ 	const consumableFund = shop.state.fullyBuilt && h.level >= 9 && h.gold >= 575 && !(h.elixirTicksRemaining > 0);
+ 	if (jungleSeat && !order.firstClear && h.gold > 1000 && (h.gold >= shop.state.nextCombine || h.gold > 2000) && (!shop.state.fullyBuilt || consumableFund) && !epic && !defense &&
+ 			!threatened && !order.contestedPit && !order.secure && !finishCamp &&
+-			(order.preEpicEta === undefined || order.preEpicEta > 600) &&
++			!epicLock && epicEta > 1800 &&
+ 			!order.freeClose &&
+ 			recall.safeToRecall(ctx, order)) {
+ 		order.hold = true; order.request = undefined; order.reinforce = undefined;
+@@ -183,14 +202,17 @@
+ 	if (rallyFillKey !== rallyKey) { rallyFillKey = rallyKey; rallyNearPit = false; rallyFillId = undefined; rallyFillShots = 0; }
+ 	if (order.preEpicRally && rallyDist <= 300) { rallyFarmedKey = rallyKey; rallyNearPit = true; }
+ 	else if (rallyNearPit && rallyDist > 900) rallyNearPit = false;
+-	if (order.preEpicRally && rallyEta > 300 && !rallyPlan && rallyFarmedKey !== rallyKey &&
+-			rallyDist > 300 && rallyDist <= 2400 && !rallyContact &&
++	// 到点后的 120t 零动作窗（X-Ray base.js:222）：坑口 1100 内的营地也算候场清野，
++	// 一次性按 campId 锁存，营地清空才回坑，杜绝 140/260 边界逐帧抢权。
++	if (order.preEpicRally && rallyEta > 300 && !rallyPlan && (rallyFarmedKey !== rallyKey || rallyNearPit) &&
++			rallyDist <= 2400 && (rallyDist > 300 || camp && dist(camp.position, order.preEpicRally) <= 1100) && !rallyContact &&
+ 			camp && camp.hp > 0 && !epic && !threatened && gapTo(camp) <= 1800 &&
+ 			(!order.safeFarmPath || order.safeFarmPath(camp.position, 45))) {
+ 		rallyPlan = { key: rallyKey, campId: camp.id };
+ 		rallyFarmedKey = rallyKey;
+ 	}
+-	const rallyFarm = !!(rallyPlan && camp && camp.id === rallyPlan.campId && camp.hp > 0 && !epic && !threatened && !rallyContact && gapTo(camp) <= 2100);
++	const rallyFarm = !!(rallyPlan && camp && camp.id === rallyPlan.campId && camp.hp > 0 && !epic && !threatened && !rallyContact && gapTo(camp) <= 2100 &&
++		dist(camp.position, order.preEpicRally) <= 1400);
+ 	if (!rallyFarm) rallyPlan = undefined;
+ 	// 候场补刀：目标 id 锁存 + 坑口 300/900 双档迟滞，走出小圈不再逐帧反打回坑。
+ 	let rallyFill = rallyFillShots < 3 && rallyFillId && order.preEpicRally && rallyEta > 300 && !rallyFarm && !epic && !threatened && !defense ?
+@@ -202,10 +224,9 @@
+ 			dist(m.position, order.preEpicRally) <= 1500).sort((a, b) => a.hp - b.hp)[0];
+ 		rallyFillId = rallyFill && rallyFill.id;
+ 	}
+-	if (order.preEpicRally && !defense && !rallyContact && !rallyFarm && (!threatened || tick < rallyUntil) && !epic && !finishCamp && hp > maxHp * 0.45 &&
+-			(!earlyRally || rallyDist <= 2600) &&
+-			(earlyRally ? (h.gold < 1200 || rallyEta <= 420) :
+-				(h.gold < 1200 || rallyEta <= 480 || !recall.safeToRecall(ctx, order))) &&
++	if (order.preEpicRally && !defense && !rallyContact && !rallyFarm && (!threatened || tick < rallyUntil) && !epic && !finishCamp && hp > maxHp * (epicLock ? 0.30 : 0.45) &&
++			(!earlyRally || rallyDist <= 2600 || epicLock) &&
++			(h.gold < 1200 || rallyEta <= 480 || epicLock || !recall.safeToRecall(ctx, order)) &&
+ 			(order.preEpicEta === undefined || rallyEta <= 900 || !camp || gapTo(camp) > 1800)) {
+ 		order.reinforce = undefined;
+ 		rallyUntil = tick + 50;
+
+--- a/jungle.js
++++ b/jungle.js
+@@ -10,6 +10,21 @@
+ let lastInvade, previousCs, scoutSide, scoutUntil, rallyUntil = 0, rallyHold, bestLock;
+ const epicHp = new Map(); let exitLock;
+ const groveReadyAt = new Map();
++// 队规2 唯一入河门槛（与 lane-safety 同源 REJECT）：入口活深眼 + 敌打野位置已知 +
++// 自身 HP/MP 与未消费金币不在 REJECT。四项缺一，入侵/反蹲自动降级为清自家营地。
++function riverOk(ctx, order, point) {
++	const h = ctx.self, sense = ctx.sense, d = order.dist;
++	if (!point || h.hp < h.maxHp * 0.55) return false;
++	if (h.resourceType === 'mana' && h.mana < h.maxMana * 0.25) return false;
++	if (h.gold >= 1200 && !ctx.comms.activeContract) return false;
++	const row = (sense.enemyScoreboard || []).find(r => r.seatId[1] === '2');
++	const seen = row && sense.lastSeenEnemies?.[row.seatId];
++	const known = sense.visibleEnemies.some(e => e.hp > 0 && e.seatId === row?.seatId) ||
++		seen && seen.elapsedTicks <= 240 && d(seen.position, point) > 1800;
++	if (!known) return false;
++	return (sense.wards || []).some(w => w.side === order.side &&
++		Math.abs(w.position.x + w.position.y - 16000) <= 2000 && d(w.position, point) <= 2200);
++}
+ function reachableInvade(ctx,m,dist,limit) {
+ 	if (dist(ctx.self.position,m.position)<=min(550,ctx.self.stats.attackRange+68) &&
+ 			dist(ctx.self.position,home(m))<=550) return true;
+@@ -70,7 +85,8 @@
+ 		const pushed=laner && dist(laner.position,order.fountain)>dist(pitCenters.dragon,order.fountain)*.90;
+ 		const e=laner && visibleEnemies.find(e=>e.hp && dist(e.position,laner.position)<1400 && order.canDive(e.position));
+ 		if (e) order.reinforce=e;
+-		else if (laner && (pushed || plan==='cover_weak_side_dive') && seen && dist(seen.position,laner.position)<2400 && gapTo(laner)<3600)
++		else if (laner && (pushed || plan==='cover_weak_side_dive') && seen && dist(seen.position,laner.position)<2400 && gapTo(laner)<3600 &&
++				(!pushed || riverOk(ctx,order,laner.position)))
+ 			order.countergank=laner.position;
+ 	}
+ 	// 大龙/远古龙节点落位：刷新前 900tick(45s) 或已刷新而我方无人在坑时，提前走到坑口 1150 码（男爵 955 攻击圈外）。
+@@ -214,7 +230,8 @@
+ 				if (!alliedJungle()) continue;
+ 			}
+ 		} else if (!objective && jungler && (!atHome && kind !== 'scuttle' && !((hp > 0 || hp == null && m.id===lastInvade) && d <= invadeRange && !threatened && !order.firstClear &&
+-			!visibleEnemies.some(e => e.hp > 0 && nearby(e,1050)) && reachableInvade(ctx,m,dist,invadeRange)))) continue;
++			!visibleEnemies.some(e => e.hp > 0 && nearby(e,1050)) && reachableInvade(ctx,m,dist,invadeRange) &&
++			(t >= 16800 || riverOk(ctx,order,position))))) continue;
+ 		const clearing = !objective && fighting && d <= h.stats.attackRange + 180;
+ 		const firstRotation = h.lolRules && t < 6000 && atHome && !clearedHome.has(m.id);
+ 		const readyAt = groveReadyAt.get(m.id);
+
+--- a/notes.md
++++ b/notes.md
+@@ -334,6 +334,25 @@
+ - 下一步：把 base.js/recall.js 的 600/700/900/1200 散阈值统一替换成 order.preEpicArriveBy/preEpicTravelTicks（单源），
+   并让 comms 的 preEpic 提案在 T-90 用同一 lead 发出（本轮受 2 文件热修上限限制未做）。
+ 
++## BO5#45 G1 → G2（skarner 13/3/11 胜，CS@10 69 对 82，180s/280s 带 854g/408g 死于 bot_river）
++- 认账：180s/280s 两帧都是「未消费金币 + 无河道深眼 + 敌打野动线未知」下我自己走进河道，判据在 jungle.js 的 invade/反蹲只看 visibleEnemies/threatened，没有 lane-safety 那套同源否决；不是 R5 眼位的账。
++- 本轮只改 2 文件（base.js / jungle.js，约 55 行）：
++  ① base.js 新增单源资源时钟 epicEta/epicKind（public.epics 的 respawnTick ?? spawnTick ?? nextSpawnTick，排除 alive/retired），
++     epicLock = T-90(1800t) 且非「己方抑制器/水晶/门牙被兵线打」且非 criticalBase。epicLock 高于 urgentHome：
++     已在读条也返回显式 path_to(preEpicRally) 取消回城（hp>=35%、有集结点、非 baseOpen 才强拉）；
++     消费锁回城门槛由 preEpicEta>600 改为 !epicLock && epicEta>1800（消费必须在 T-90 之前完成）；
++     坑口集结分支去掉 earlyRally 的双口径，epicLock 时高金币也一律离泉向坑，hp 门槛 45%→30%。
++  ② X-Ray idle(12460..12579, 120t 零动作, base.js:222)：到点后 rallyFarm 只允许「路上」营地，坑口内有营地也不给清 → 站桩。
++     现在坑口 1100 内营地也能锁存候场清野（rallyNearPit 时允许重新按 campId 锁一次），并要求营地距集结点<=1400，
++     营地清空才回坑；140/260 边界与接触双档迟滞一行未动。
++  ③ jungle.js 新增 riverOk（活深眼在河道带且距目标<=2200 + 敌打野可见或 lastSeen<=240t 且离目标>1800 + hp>=55%/mana>=25% + 未消费金币<1200 或已锁契约），
++     14 分钟前的敌方野区入侵与「线已推过」的反蹲必须先过这道门；自家营地/河蟹/史诗/惩戒链路一行未动（保 CS 与 missedSmiteInPit=0）。
++- 未动（达标不改坏）：smiteTarget 坑内史诗优先、全局斩杀扫描、finishPull/闪惩、vision/shop 门控、rallyFill 3 刀上限、macro 760/1000 staging。
++- 未做（文件预算）：comms 的 T-60 真眼坐标/存活眼数上报、recall.js 的 urgentHome 与 epicLock 同源化 —— 下一局优先这两项。
++- 验收：①180s/280s 型帧不再出现「gold>800 且河道无深眼」的入河；②男爵 T-60 距安全入口 <= travel 距离，T-90 后无 recall；
++  ③12460 型 120t idle 窗内出现清野/补刀 cast；④CS@10>=75、missedSmiteInPit<=1、faults=0。
++- 下一步：若 CS 仍 <75，量化 riverOk 拒绝的入侵次数与自家营地清空率，再决定是否把金币门槛从 1200 降到 900（而不是放宽深眼要求）。
++
+ ## 提交修复（attempt-0 运行时门：macro.js:511 TypeError ×939）
+ - 报错 `((intermediate value) || []).some is not a function`：Gen45 把 `enemyCasts?.[seatId]?.some` 改成
+   `(sense.intel.enemyCasts || []).some(...)`，但**本引擎的 intel.enemyCasts 不是数组**（旧写法取到 undefined 才一直没炸）。
+
+--- a/specialists.js
++++ b/specialists.js
+@@ -1,1 +1,1 @@
+-module.exports = ["poppy","jarvan_iv","amumu","sejuani","skarner","rek_sai","lee_sin","zac","xin_zhao","kindred","kha_zix","lillia","ekko","gragas","nidalee","hecarim","elise","graves","vi"];
++module.exports = ["skarner","poppy","jarvan_iv","amumu","sejuani","rek_sai","lee_sin","zac","xin_zhao","kindred","kha_zix","lillia","ekko","gragas","nidalee","hecarim","elise","graves","vi"];

@@ -1,0 +1,218 @@
+--- a/base.js
++++ b/base.js
+@@ -62,6 +62,16 @@
+ 	if (holdRecall) return holdRecall;
+ 	const towerExit = order.escapeTower?.(false);
+ 	if (towerExit) return towerExit;
++	if (role==='bot' && !defense && !order.criticalBase && !order.atShop && !h.recallTicksRemaining &&
++			(order.freeSiege || siege || convert) && (order.conversion || order.structure)?.kind!=='nexus') {
++		const evade=dodgeLane(ctx,order,threatens,true);
++		if (evade) return evade;
++		if (underFire && !h.attackWindupTicks && hp<maxHp*.60 &&
++				(minionAggro>=2 || enemies.some(e=>gapTo(e)<=(e.attackRange || 450)+160))) {
++			order.laneDisengage=order.hold=true;
++			return recall.fallBack(ctx,order,hp<maxHp*.35);
++		}
++	}
+ 	if (order.freeSiege && !order.criticalBase && !defense) {
+ 		const t=order.conversion || order.structure;
+ 		const cover=t && ctx.sense.minions.some(m=>m.hp && m.side===order.side && dist(m.position,t.position)<=900);
+@@ -147,10 +157,14 @@
+ 	}
+ 	const pit=!order.freeSiege && (order.prepPit || order.preEpicRally && order.preEpicPit), left=order.pitCountdown ?? order.preEpicEta;
+ 	const prepTravel=pit ? Math.ceil(max(0,dist(here,pit)-1250)*1.25/max(1,h.stats.moveSpeed/10)) : 0;
+-	const prepLead=botLane ? 360 : 900;
+-	const needWave=botLane && !order.waveCrashed && (order.waveToCollect || wave.some(m=>gapTo(m)<=1400));
+-	const prepDue=pit && !order.tradePit && left<=prepLead+prepTravel &&
+-		(!needWave || pitRally || left<=max(300,prepTravel+160));
++	const prepLead=600;
++	const pending=ctx.comms.activeContract;
++	const invite=pending?.status==='PENDING' && pending.request;
++	const escort=pit && invite?.rallyPos && ['START_BARON','CONTEST_DRAGON'].includes(invite.intent) &&
++		invite.invitedSeats?.includes(h.seatId) && dist(invite.rallyPos,pit)<=1800 && order.pitReady(invite.rallyPos);
++	const needWave=botLane && !order.waveCrashed && !escort && !pitRally && !order.activePitContract &&
++		left>prepTravel+160 && (order.waveToCollect || wave.some(m=>gapTo(m)<=1400));
++	const prepDue=pit && !order.tradePit && left<=prepLead && !needWave;
+ 	const resetGold=role==='bot' && !order.freeSiege && !order.endWindow && h.gold>=(order.waveCrashed?1300:1650) && !shop.state.fullyBuilt && !defense && !order.criticalBase &&
+ 		!threatened && !immediateThreat && !pitRally && !epic && !order.activePit && !order.activePitContract && !order.secure &&
+ 		!order.convert && !order.siege && !order.crashNow && !order.nearFountain && !recallState.leavingShop && dist(here,fountain)>2600 &&
+@@ -207,7 +221,10 @@
+ 				order.target=order.focus=enemy;
+ 				return {move:stopMove(),cast:auto(enemy),intentTag:'坑口集火英雄'};
+ 			}
+-			if (gap>=1200 && gap<=1350 && safe(here)) return {move:stopMove(),intentTag:'守住资源入口'};
++			if (gap>=1250 && gap<=1400 && safe(here)) {
++				order.rallyPoint={x:Math.round(here.x),y:Math.round(here.y)};
++				return {move:stopMove(),intentTag:'守住资源入口'};
++			}
+ 			if (!pitTrip.goal || !safe(pitTrip.goal) || tick-pitTrip.chosen>=60) {
+ 				const angle=Math.atan2(fountain.y-center.y,fountain.x-center.x);
+ 				let best=Infinity; pitTrip.goal=undefined; pitTrip.chosen=tick;
+@@ -217,7 +234,10 @@
+ 					if (score<best && safe(p)) {best=score;pitTrip.goal=p;}
+ 				}
+ 			}
+-			if (pitTrip.goal) return rally(pitTrip.goal,'前往资源入口');
++			if (pitTrip.goal) {
++				order.rallyPoint=pitTrip.goal;
++				return rally(pitTrip.goal,'前往资源入口');
++			}
+ 			return gap<1200 || immediateThreat ? recall.fallBack(ctx,order,false) : {move:stopMove(),intentTag:'等待安全入口'};
+ 		}
+ 	}
+@@ -235,43 +255,44 @@
+ 	else {
+ 		const gap=dist(here,pit), key=pit.x+','+pit.y+'@'+(left>0?tick+left:'alive');
+ 		const localWave=wave.some(m=>gapTo(m)<=range+180);
+-		const collect=lanePhase && !order.waveCrashed && wave.some(m=>gapTo(m)<=1400);
+ 		const continuing=pitTrip?.key===key && pitTrip.tick===tick-1;
+ 		const inner=false;
+ 		if (!continuing || pitTrip.inner!==inner) pitTrip={key,inner};
+ 		const trip=pitTrip;
+ 		trip.tick=tick;
+ 		const liveCall=left<=0 && (samePit || order.activePitContract || order.pitAttendance>=2 || order.contestedPit);
+-		const start=left>0 ? samePit || prepDue || !botLane && left<=1200 && (order.preEpicRally || order.prepRally) && !collect && !localWave : liveCall;
+-		if (needWave && !samePit && !prepDue && left>0) trip.goal=undefined;
++		const start=left>0 ? prepDue : liveCall || escort;
++		if (left>prepLead) trip.goal=undefined;
+ 		if (start || trip.goal && left>0) {
+ 			const safe=p=>ctx.nav.isWalkable(p) && order.safeLanding(p) && (!order.riverLimit || order.homeSidePoint(p)) && !visibleEnemies.some(e=>e.hp>0 && dist(e.position,p)<=(e.attackRange || 450)+150);
+ 			if (trip.goal && (!safe(trip.goal) || tick-trip.progress>=45)) {
+ 				trip.failed=trip.goal; trip.goal=undefined; pitRetryUntil=tick+12;
+ 			}
+-			if (gap>1500 || gap<(inner?850:1050)) trip.arrivedTick=undefined;
++			if (gap>1400 || gap<1250 || !safe(here)) trip.arrivedTick=undefined;
+ 			if (!trip.goal && trip.arrivedTick==null && tick>=pitRetryUntil) {
+ 				const plan=require('@arena/sdk/tower-safety').macroTactics(ctx).pitTacticalPoints(order.visionPit);
+ 				const points=[...plan.visionLine,...plan.zoneChokes];
+ 				const angle=Math.atan2(fountain.y-pit.y,fountain.x-pit.x);
+ 				for (const offset of [0,.4,-.4,.8,-.8,1.2,-1.2]) {
+-					const a=angle+offset, radius=inner?1020:1250;
++					const a=angle+offset, radius=1325;
+ 					points.push({x:Math.round(pit.x+radius*Math.cos(a)),y:Math.round(pit.y+radius*Math.sin(a))});
+ 				}
+ 				const score=p=>dist(p,here)+dist(p,fountain)*.4+3*Math.abs(dist(p,pit)-(inner?1020:1250))+(trip.failed && dist(p,trip.failed)<150?4000:0);
+-				trip.goal=points.filter(p=>dist(p,pit)>=(inner?950:1200) && dist(p,pit)<=1350 && safe(p)).sort((a,b)=>score(a)-score(b))[0];
++				trip.goal=points.filter(p=>dist(p,pit)>=1250 && dist(p,pit)<=1400 && safe(p)).sort((a,b)=>score(a)-score(b))[0];
+ 				if (trip.goal) { trip.best=dist(here,trip.goal); trip.progress=tick; }
+ 			}
+ 			if (trip.goal) {
+ 				const remaining=dist(here,trip.goal);
+ 				if (remaining<trip.best-20) { trip.best=remaining; trip.progress=tick; }
+-				if (remaining>65 || gap>1350 || !inner && gap<1200) {
++				order.rallyPoint=trip.goal;
++				if (remaining>65 || gap>1400 || gap<1250) {
+ 					order.hold=order.pitApproach=true;
+ 					return rally(trip.goal,'前往资源入口');
+ 				}
+ 				trip.arrivedTick=tick; trip.goal=undefined;
+ 			}
+-			if (trip.arrivedTick!=null && !localWave && (!needWave || samePit || left<=prepTravel+160) && safe(here) && (tick-trip.arrivedTick<20 || left>0 && left<=900 && !order.convert && !order.siege && (left<=300 || order.pitAttendance>=2 || !order.pitVisionReady))) {
++			if (trip.arrivedTick!=null && safe(here) && (samePit || escort || !localWave && (tick-trip.arrivedTick<20 || left>0 && left<=prepLead && !order.convert && !order.siege && (left<=300 || order.pitAttendance>=2 || !order.pitVisionReady)))) {
++				order.rallyPoint={x:Math.round(here.x),y:Math.round(here.y)};
+ 				order.hold=order.pitApproach=true;
+ 				return {move:stopMove(),intentTag:'河道入口布眼'};
+ 			}
+
+--- a/index.js
++++ b/index.js
+@@ -112,7 +112,25 @@
+ 	if (action.move?.mode === 'recall') mem.lastRecallRequest = ctx.tick;
+ 	mem.answered ||= new Set();
+ 	order.reply=signal.reply(ctx,order,action,mem.answered);
+-	if (order.reply?.kind==='ACK' && order.reply.readyInTicks>150) order.reply={kind:'REJECT',proposalId:order.reply.proposalId,reason:'WAVE_TRAPPED'};
++	const entry=order.rallyPoint, pit=order.prepPit || order.preEpicPit || order.pitScreen;
++	const eta=order.pitCountdown ?? order.preEpicEta;
++	const group=entry && !order.tradePit && !order.defense && !order.freeSiege && !order.disengaging && !order.laneDisengage && !recalling && order.safeLanding(entry);
++	const contract=ctx.comms.activeContract, req=contract?.request;
++	const pitReply=order.reply && contract && order.reply.proposalId===contract.proposalId && ['CONTEST_DRAGON','START_BARON'].includes(req?.intent) && req.rallyPos && pit && order.dist(req.rallyPos,pit)<=1800;
++	if (pitReply && group && !signal.lowResources(h) && !order.towerEscape && !order.kiteOut &&
++			(order.reply.kind==='ACK' || order.reply.reason==='WAVE_TRAPPED') &&
++			(order.dist(h.position,entry)<=65 || action.move?.mode==='path_to' && order.dist(action.move.target,entry)<=65)) {
++		const path=ctx.nav.findPath(h.position,entry);
++		const arrived=order.dist(h.position,entry)<=65;
++		if (arrived || path.length && order.safeLanding(path[0]) && order.dist(path[path.length-1],entry)<=65) {
++			const length=arrived ? 0 : path.reduce((n,p,i)=>n+order.dist(i?path[i-1]:h.position,p),0);
++			order.reply={kind:'ACK',proposalId:contract.proposalId,readyInTicks:Math.ceil(length/max(1,h.stats.moveSpeed/10))};
++		}
++	}
++	if (pitReply && order.reply.kind==='ACK') {
++		mem.fallbackPing=undefined;
++		if (eta>0 && order.reply.readyInTicks>eta) mem.meet={pit,until:ctx.tick+20};
++	}
+ 	const rescue=(ctx.comms.inbox || []).find(m=>(m.operation || m).kind==='SOS' && (m.tick==null || ctx.tick-m.tick<=20));
+ 	if (order.reply?.kind==='REJECT') {
+ 		const pos=order.retreat || order.fountain;
+@@ -128,12 +146,16 @@
+ 		const cover=threat && [action.cast,action.instantCast].some(c=>c?.targetUnitId===threat);
+ 		action.commsOp=cover?{kind:'PING',pingKind:'ON_MY_WAY',pos:h.position}:{kind:'PING',pingKind:'RETREAT',pos:order.retreat || order.fountain};
+ 		mem.sosUntil=ctx.tick+40;
++	} else if (mem.meet && ctx.tick<=mem.meet.until && pit && order.dist(mem.meet.pit,pit)<100) {
++		mem.meet=undefined;
++		if (group) action.commsOp={kind:'PING',pingKind:'PLAN',intent:'GROUP',targetPos:entry};
++		else if (order.retreat) action.commsOp={kind:'PING',pingKind:'RETREAT',pos:order.retreat};
+ 	} else if (mem.fallbackPing && ctx.tick<=mem.fallbackPing.until) {
+ 		action.commsOp={kind:'PING',pingKind:'RETREAT',pos:mem.fallbackPing.pos};
+ 		mem.fallbackPing.until=0;
+ 	} else if (mem.fallbackPing && ctx.tick>=mem.fallbackPing.at) {
+ 		mem.fallbackPing=undefined;
+-		if (!recalling && !order.disengaging && !order.laneDisengage && !order.waveToCollect && !signal.lowResources(h)) action.commsOp={kind:'PING',pingKind:'PLAN',intent:'GROUP',targetPos:h.position};
++		if (group && !signal.lowResources(h)) action.commsOp={kind:'PING',pingKind:'PLAN',intent:'GROUP',targetPos:entry};
+ 	} else if (!recalling && !order.returningToShop && !order.towerEscape && action.move?.mode!=='recall') {
+ 		const message=signal(ctx,order);
+ 		if (message?.kind==='PROPOSE' && message.intent==='GANK') {
+@@ -142,6 +164,8 @@
+ 			if (!(mem.gankUntil.get(key)>ctx.tick) && !ctx.comms.activeContracts?.some(c=>c.request?.intent==='GANK' && c.request.targetId===message.targetId && ['PENDING','LOCKED_CONTRACT'].includes(c.status))) {
+ 				mem.gankUntil.set(key,ctx.tick+240); action.commsOp=message;
+ 			}
++		} else if (message?.kind==='PING' && message.intent==='GROUP') {
++			if (group) action.commsOp={...message,targetPos:entry};
+ 		} else if (message) action.commsOp=message;
+ 	}
+ 	if (h.championId==='aurelion_sol' && action.cast?.slot==='Q' && action.cast.targetPos) mem.breathAim=action.cast.targetPos;
+@@ -172,7 +196,7 @@
+ 			const foes=ctx.sense.visibleEnemies;
+ 			const farmTag=action?.intentTag;
+ 			const ordinary=['等待补刀','保持补刀距离','推线'].includes(farmTag);
+-			if (action?.intentTag==='避开消耗' && move?.mode==='path_to' && !action.cast && !action.instantCast) {
++			if (['避开消耗','等待队友'].includes(farmTag) && move?.mode==='path_to' && !action.cast && !action.instantCast) {
+ 				let rival, nearest=Infinity;
+ 				for (const e of foes) {
+ 					if (!e.hp || e.stasisTicks>0) continue;
+@@ -181,7 +205,7 @@
+ 						rival=e; nearest=exposure;
+ 					}
+ 				}
+-				spacing=rival ? {id:rival.id,until:tick+4} : undefined;
++				spacing=rival ? {id:rival.id,until:tick+8,margin:farmTag==='等待队友'?85:43} : undefined;
+ 				return action;
+ 			}
+ 			if (!spacing) return action;
+@@ -200,7 +224,7 @@
+ 			const length=hypot(leg.x-here.x,leg.y-here.y);
+ 			const next=fight.offset(here,leg,min(length,h.stats.moveSpeed/10));
+ 			const current=gap(here,rival), after=gap(next,rival);
+-			if (after>=current-1 || after>(rival.attackRange || 450)+43 || current<=(rival.attackRange || 450)+43) return action;
++			if (after>=current-1 || after>(rival.attackRange || 450)+spacing.margin || current<=(rival.attackRange || 450)+43) return action;
+ 			const side=h.seatId[0]==='B'?'blue':'red';
+ 			if (ctx.sense.activeSkillshots.some(s=>fight.threatens(s,side,here,8)) ||
+ 					ctx.sense.structures.some(t=>t.hp>0 && t.side!==side && t.kind==='turret' && gap(here,t)<=800) ||
+
+--- a/notes.md
++++ b/notes.md
+@@ -1,3 +1,9 @@
++## BO5 #45 G1 | B4
++
++金克丝对女警，10分钟76对65刀。79次拒绝中兵线受困60次、低血蓝13次、视野危险6次。缺少逐条邀请和时间戳，无法统计资源前60秒的拒绝。20 Hz 下600 tick为30秒，复盘60秒区间应查1200 tick。t25435被R5击杀，最后施法是ITEM_ACTIVE，轨迹没有普攻目标、辅助位置和最终移动。t25101–25192集中拆建筑期间损失559生命，不能直接归入死亡帧。
++
++macro.js 的普通兵线分配允许认领中线，14分钟后资源准备也会显式选择中路并清除认领。assignedEpic 已限制未刷新目标为600 tick，但打野距离、非大型资源的队友排序和到场120 tick超时仍会过滤候选。preEpicRally 是布尔值。此次在 base.js 提供实际入口，index.js 保留 ACK，按入口路径回复同行邀请并限制 GROUP。下一局逐条比对提案、回复、到场、入口失效时间和末次拆塔承伤，检查未形成资源候选时的拒绝。未执行回放。
++
+ ## BO5 #45 → #46 | B4
+ 
+ 图奇对艾希，10分钟75对76刀，终局189对271刀。承压坑口滞留251.1秒，人数优势期间在敌方高地仅0.2秒。t24517至24597坐标固定在(5211,11611)，距男爵坑心约1212码，期间受到致命伤害。缺少该段契约编号和最终动作，无法确认是哪条指令造成停留。
+
+--- a/specialists.js
++++ b/specialists.js
+@@ -1,1 +1,1 @@
+-module.exports = ["twitch","zeri","jinx","sivir","caitlyn","ezreal","jhin","tristana","kai_sa","xayah","ashe","smolder","yasuo","vayne"];
++module.exports = ["jinx","twitch","zeri","sivir","caitlyn","ezreal","jhin","tristana","kai_sa","xayah","ashe","smolder","yasuo","vayne"];

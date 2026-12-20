@@ -1,0 +1,59 @@
+--- a/base.js
++++ b/base.js
+@@ -210,7 +210,7 @@
+ 	const rallyFoe = visibleEnemies.some(e => e.hp > 0 && gapTo(e) <= max(800,(e.attackRange || 450)+250));
+ 	const rallyDamage = tick - sampledTick === 0 && sampledHp - hp > maxHp * 0.06;
+ 	if (order.preEpicRally && !order.freeHighGround && !defense && !epic && !threatened && !rallyShot && !rallyFoe && !rallyDamage &&
+-			(!order.lanePhase || order.waveCrashed && !order.waveToCollect) &&
++			((order.preEpicEta ?? Infinity) <= 60 || !order.lanePhase || order.waveCrashed && !order.waveToCollect) &&
+ 			(!focus || distanceToFocus>max(950,range+250)) && !order.atShop && hp>=maxHp*.45) {
+ 		const p=order.preEpicRally;
+ 		if (Number.isFinite(p.x) && Number.isFinite(p.y) && tick<order.preEpicUntil && order.safeLanding(p)) {
+@@ -261,12 +261,15 @@
+ 	}
+ 	const combineCost = Number.isFinite(shop.state.nextCombine) ? shop.state.nextCombine : 1600;
+ 	const activeCall = ctx.comms.activeContract;
+-	const pitLocked = activeCall?.status === 'LOCKED_CONTRACT' &&
+-		['START_BARON','CONTEST_DRAGON'].includes(activeCall.request?.intent);
++	const activeCalls = ctx.comms.activeContracts?.length ? ctx.comms.activeContracts : (activeCall ? [activeCall] : []);
++	const pitLocked = activeCalls.some(call => call?.status === 'LOCKED_CONTRACT' &&
++		['START_BARON','CONTEST_DRAGON'].includes(call.request?.intent));
++	const epicLock = Number.isFinite(order.preEpicRally?.x) && Number.isFinite(order.preEpicRally?.y) &&
++		(order.preEpicEta ?? 90) <= 90;
+ 	// 满装时nextCombine=Infinity也按1600触发消费；远期或无锁定坑约不冻结金币。
+ 	const fundedReset = (h.gold >= max(1500, combineCost) || order.resetAfterWave) &&
+ 		!execute && !threatened && !defense && !epic && !camp && !order.freeHighGround && !order.siege &&
+-		(!order.preEpicRally || (order.preEpicEta ?? Infinity) > 60 || !pitLocked) &&
++		!epicLock && (!order.preEpicRally || (order.preEpicEta ?? Infinity) > 60 || !pitLocked) &&
+ 		recall.safeToRecall(ctx, order);
+ 	if (fundedReset) {
+ 		// 回城被兵线条件拒绝也不能带着大额金币主动换血；后续只保留安全补刀/防守。
+@@ -277,7 +280,7 @@
+ 		// Keep farming instead of bypassing that decision with a forced fallback.
+ 	}
+ 	if (laneAction && (!approach || laneDuty || hp >= maxHp * 0.55)) return laneAction;
+-	const recallStep = recall.postWaveRecall(ctx, order, camp, jungleSeat, stayForWave, hasLanePotion, pitRally);
++	const recallStep = !epicLock && recall.postWaveRecall(ctx, order, camp, jungleSeat, stayForWave, hasLanePotion, pitRally);
+ 	if (recallStep) return recallStep;
+ 	if (laneAction) return laneAction;
+ 	const keepCamp=camp && !jungleSeat && !epic && (siege || siegeCamp?.tick===tick-1 &&
+
+--- a/macro.js
++++ b/macro.js
+@@ -386,7 +386,9 @@
+ 		const enemy=order.wave.reduce((best,m)=>!best || gapTo(m)<gapTo(best) ? m : best,undefined);
+ 		order.collectAt=enemy?.position || order.front?.position || road[Math.floor(road.length/2)];
+ 	}
+-	const c = ctx.comms.activeContract;
++	const contracts = ctx.comms.activeContracts?.length ? ctx.comms.activeContracts :
++		(ctx.comms.activeContract ? [ctx.comms.activeContract] : []);
++	const c = ctx.comms.activeContract || contracts.find(call => call?.status === 'LOCKED_CONTRACT') || contracts[0];
+ 	const board = ctx.comms.board || [];
+ 	const activeCount = ctx.comms.activeContracts?.length || (c ? 1 : 0);
+ 	order.boardDanger = activeCount >= 0 && board.some(m => m.operation.kind === 'PING' && (m.operation.pingKind === 'DANGER' || m.operation.pingKind === 'RETREAT') &&
+
+--- a/specialists.js
++++ b/specialists.js
+@@ -1,1 +1,1 @@
+-module.exports = ["ashe","ezreal","caitlyn","twitch","kai_sa","jinx","varus","xayah","kog_maw","jhin","zeri","smolder","miss_fortune","sivir","corki","draven"];
++module.exports = ["caitlyn","ashe","ezreal","twitch","kai_sa","jinx","varus","xayah","kog_maw","jhin","zeri","smolder","miss_fortune","sivir","corki","draven"];

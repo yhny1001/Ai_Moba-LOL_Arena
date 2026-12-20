@@ -1,0 +1,167 @@
+--- a/base.js
++++ b/base.js
+@@ -183,22 +183,23 @@
+ 			return { move: dist(here, pitHoldGoal) > 380 ? walkTo(pitHoldGoal) : stopMove(), intentTag: '报惩集合' };
+ 		}
+ 	}
+-	const pitShop = order.preEpicEta > 600 && recall.epicRecallFits(h, order) && !(order.preEpicRally && dist(here, order.preEpicRally) <= 1800);
+-	if (jungleSeat && !defense && !epic && !leashing && tick >= 16800 && !(h.baronBuffTicksRemaining > 0) && !order.baseOpen && (pitShop || !(order.preEpicEta > 0 && order.preEpicEta <= 1200) && !order.prepPit && !(camp && camp.hp > 0 && gapTo(camp) <= 1400)) && h.gold >= 1800 && hp > maxHp * 0.5 && dist(here, fountain) > 2400 && recall.safeToRecall(ctx, order)) {
++		if (jungleSeat && !defense && !epic && !leashing && tick >= 16800 && !(h.baronBuffTicksRemaining > 0) && !order.baseOpen && !order.freeSiege && !(camp && camp.hp > 0 && gapTo(camp) <= 1400) && hp > maxHp * 0.5 && dist(here, fountain) > 2400 && recall.safeToRecall(ctx, order)) {
+ 		shop.purchase(ctx, order);
+-		if (h.gold >= shop.state.nextCombine && shop.state.nextCombine < Infinity) return { move: { mode: 'recall' }, intentTag: '回城补装' };
++		const nextCost = shop.state.nextCombine, speed = Math.max(1, h.stats.moveSpeed / 10), back = order.preEpicRally ? Math.ceil(dist(fountain, order.preEpicRally) / speed) : 0, recallEta = Math.ceil(dist(here, fountain) / speed) + 200 + back;
++		if (nextCost < Infinity && h.gold >= nextCost && (!(order.preEpicEta > 0) || recallEta < order.preEpicEta)) return { move: { mode: 'recall' }, intentTag: '回城补装' };
+ 	}
+-	if (jungleSeat && !defense && !(order.canRaceNexus && order.raceNexusTicks < (order.preEpicEta > 0 ? order.preEpicEta : 160)) && order.preEpicRally && (!epic || !(camp && camp.hp > 0) || tick < preEpicHoldUntil) && !(camp && camp.hp > 0 && !jungle.pits[camp.kind] && gapTo(camp) <= 1800 && (order.preEpicEta > 600 || camp.hp < camp.maxHp && gapTo(camp) <= 700))) {
++	if (jungleSeat && !defense && !order.baseOpen && !order.freeSiege && !(order.canRaceNexus && order.raceNexusTicks < (order.preEpicEta > 0 ? order.preEpicEta : 160)) && order.preEpicRally && (!epic || !(camp && camp.hp > 0) || tick < preEpicHoldUntil) && !(camp && camp.hp > 0 && !jungle.pits[camp.kind] && gapTo(camp) <= 1800 && (order.preEpicEta > 600 || camp.hp < camp.maxHp && gapTo(camp) <= 700))) {
+ 		const preRally = order.preEpicRally, preEta = order.preEpicEta;
+ 		const preContact = threatened || visibleEnemies.some(e => e.hp > 0 && (dist(e.position, preRally) <= 1100 || gapTo(e) <= 1100));
+ 		if (preContact) preEpicAbortUntil = tick + 40;
+-		const minorPrep = order.preEpicKind === 'voidgrubs' || order.preEpicKind === 'herald';
+-		const nearBase = dist(here, fountain) <= 2800;
+-		const mustShop = !nearBase && (recall.epicRecallFits(h, order) || h.gold >= 2500 && preEta > 600 && dist(here, preRally) > 1800);
++				const nearBase = dist(here, fountain) <= 2800;
++		const stepSpeed = Math.max(1, h.stats.moveSpeed / 10), pitBack = preRally ? Math.ceil(dist(fountain, preRally) / stepSpeed) : 0, recallEta = Math.ceil(dist(here, fountain) / stepSpeed) + (h.baronBuffTicksRemaining > 0 ? 80 : 160) + 40 + pitBack;
++		shop.purchase(ctx, order);
++		const mustShop = !nearBase && preEta > 0 && shop.state.nextCombine < Infinity && h.gold >= shop.state.nextCombine && recallEta < preEta;
+ 		const endBeforePit = order.canRaceNexus && order.raceNexusTicks < (preEta > 0 ? preEta : 160);
+-		const preLeave = hp <= maxHp * 0.38 || !(preEta > 0) || preEta > (minorPrep ? 960 : 1320) || preContact || mustShop || endBeforePit || tick < preEpicAbortUntil;
+-		const horizon = minorPrep ? 900 : 1200;
+-		const preEnter = hp > maxHp * 0.45 && !preContact && !mustShop && tick >= preEpicAbortUntil && preEta > 0 && preEta <= horizon;
++		const reinforcePull = reinforce && gapTo(reinforce) <= 1400;
++		const preLeave = hp <= maxHp * 0.38 || !(preEta > 0) || preEta > 600 || preContact || mustShop || endBeforePit || reinforcePull || tick < preEpicAbortUntil;
++		const preEnter = hp > maxHp * 0.45 && !preContact && !mustShop && !reinforcePull && tick >= preEpicAbortUntil && preEta > 0 && preEta <= 600;
+ 		const preDrop = hp <= maxHp * 0.36 || preContact || mustShop || hp + 24 < sampledHp || endBeforePit;
+ 		let renew = false;
+ 		if (preDrop) { preEpicHoldUntil = 0; preEpicGoal = undefined; }
+@@ -561,7 +562,7 @@
+ 	}
+ 	order.declinedTrade = laning && !trade && !commit && !execute;
+ 	// Camp skipped by majorPush must not disable lane farm. Siege radius then reselects that camp every step and the push destination reverses.
+-	const epicCall = (camp && (camp.kind === 'baron' || camp.kind === 'elder_dragon') && camp.hp > 0) || ((order.preEpicKind === 'baron' || order.preEpicKind === 'elder_dragon') && order.preEpicEta === 0) || (order.prepPit && (order.preEpicKind === 'baron' || order.preEpicKind === 'elder_dragon') && order.preEpicEta > 0 && order.preEpicEta <= 1200);
++	const epicCall = (camp && (camp.kind === 'baron' || camp.kind === 'elder_dragon') && camp.hp > 0) || ((order.preEpicKind === 'baron' || order.preEpicKind === 'elder_dragon') && order.preEpicEta === 0) || (!order.baseOpen && !order.freeSiege && order.prepPit && (order.preEpicKind === 'baron' || order.preEpicKind === 'elder_dragon') && order.preEpicEta > 0 && order.preEpicEta <= 600);
+ 	const endFirst = order.canRaceNexus && order.raceNexusTicks < (order.preEpicEta > 0 ? order.preEpicEta : 160);
+ 	const majorPush = !!(order.baseOpen || order.convert || structure && (structure.kind === 'nexus' || structure.kind === 'inhibitor' || structure.tier === 'nexus' || structure.tier === 'inhibitor') || h.baronBuffTicksRemaining > 0 || (ctx.sense.deadEnemies || 0) >= 2) && !(epicCall && !endFirst);
+ 	if (jungleSeat && !epicCall && !order.freeSiege && !order.defense && order.onEnemyHighGround && order.respawnIn < 80 && (order.finishPosture === 'disciplined_reset' || hp < maxHp * 0.42) && !(order.structure && (order.structure.kind === 'nexus' || order.structure.tier === 'nexus') && gapTo(order.structure) <= 900 && order.structure.hp < order.structure.maxHp * 0.35))
+@@ -611,7 +612,7 @@
+ 			(range < 350 && focus && distanceToFocus <= max(range, focus.attackRange || 175) + 60 && hp >= maxHp * 0.45 && alliesNear >= enemiesNear) ||
+ 			(!unsafeLane && hp >= maxHp * 0.55 && alliesNear >= enemiesNear))
+ 		recallState.spacingTarget = undefined;
+-	else if (focus && !order.atShop && (distanceToFocus <= spacingEntry || recallState.spacingTarget === focus.id && distanceToFocus <= spacingEntry + 700) &&
++	else if (!jungleSeat && focus && !order.atShop && (distanceToFocus <= spacingEntry || recallState.spacingTarget === focus.id && distanceToFocus <= spacingEntry + 700) &&
+ 			(unsafeLane || hp < maxHp * 0.55 || enemiesNear > alliesNear)) {
+ 		const back = order.retreat || fountain;
+ 		const pivot = front?.position || here, gap = dist(pivot, back);
+@@ -667,7 +668,7 @@
+ 	} else if (!majorPush && camp && (camp.kind === 'baron' || camp.kind === 'elder_dragon') && camp.hp > 0 &&
+ 			ctx.sense.deadEnemies >= 1 && enemiesNear < 2 && gapTo(camp) <= 1600) {
+ 		target = camp; label = '争夺史诗资源';
+-	} else if (pitRally && camp && epic && !majorPush) {
++	} else if (pitRally && camp && epic && camp.hp > 0 && !majorPush) {
+ 		target = camp; label = '争夺史诗资源';
+ 	} else if (pitRally && !camp && !majorPush) {
+ 		action.move = walkTo(request.rallyPos);
+@@ -679,7 +680,7 @@
+ 		if (target !== structure && target !== lastHit && farmWave && tick < 12000 && !execute && hp < maxHp * 0.72) order.holdForFarm = true;
+ 	} else if (trade && (commit || !camp || !epic) && (commit || !lastHit)) {
+ 		target = focus; label = '集火英雄';
+-	} else if (!majorPush && jungleSeat && order.prepPit && camp && epic && !(reinforce && gapTo(reinforce) <= 1400 &&
++	} else if (!majorPush && jungleSeat && order.prepPit && camp && epic && camp.hp > 0 && !(reinforce && gapTo(reinforce) <= 1400 &&
+ 			allies.some(a => a.hp > 0 && a.hp < a.maxHp * 0.4 && dist(a.position, reinforce.position) <= 900))) {
+ 		target = camp; label = '报惩集合';
+ 	} else if (jungleSeat && reinforce) {
+@@ -690,7 +691,7 @@
+ 			request.targetId === reinforce.id && (!laning ||
+ 				wave.filter(m => dist(m.position, reinforce.position) <= 800).length < 3)) {
+ 		target = reinforce; label = '支援交战队友';
+-	} else if (camp && !majorPush) {
++	} else if (camp && !majorPush && (camp.hp > 0 || !epic)) {
+ 		target = camp; label = epic ? '争夺史诗资源' : '清野';
+ 	} else if (lastHit) {
+ 		target = lastHit; label = '补刀';
+
+--- a/jungle.js
++++ b/jungle.js
+@@ -123,7 +123,7 @@
+ 			else if (pubEpic.respawnTick !== undefined) revisit.set(m.id, pubEpic.respawnTick);
+ 			else if (pubEpic.status === 'not_spawned') {
+ 				const at = pubEpic.respawnTick ?? spawns[kind] ?? Infinity;
+-				if (!(jungler && at > t && at - t <= 900)) continue;
++				if (!(jungler && at > t && at - t <= 600)) continue;
+ 				revisit.set(m.id, at);
+ 			}
+ 		} else if (campIntel) {
+@@ -135,7 +135,7 @@
+ 				(voidgrubs?.blue || 0) + (voidgrubs?.red || 0) >= 3)) continue;
+ 		if (kind === 'herald' && t >= 24000 || kind === 'elder_dragon' && hp == null && !revisit.has(m.id)) continue;
+ 		const spawn = spawns[kind] || 600;
+-		const leadIn = kind==='baron'||kind==='elder_dragon' ? 1200 : kind==='elemental_dragon'||kind==='herald' ? 900 : 60;
++		const leadIn = kind==='baron'||kind==='elder_dragon'||kind==='elemental_dragon'||kind==='herald' ? 600 : 60;
+ 		const arrival = (!objective && atHome ? Math.max(60,Math.min(270,d*10/h.stats.moveSpeed+25)) : leadIn);
+ 		if (!(hp > 0) && Math.max(spawn,revisit.get(m.id) || 0) > t + arrival) continue;
+ 		if (hp === 0 && !objective && t >= spawn && (!atHome || m.respawnTicksRemaining == null)) continue;
+@@ -143,13 +143,14 @@
+ 			objective === 'dragon' ? request.intent === 'CONTEST_DRAGON' : request.intent === 'START_BARON');
+ 		const major=kind==='baron' || kind==='elder_dragon';
+ 		const due=!(hp>0) ? max(0,(revisit.get(m.id)||spawns[kind]||0)-t) : 0;
++		if (objective && due > 0 && (order.baseOpen || order.freeSiege)) continue;
+ 		if (order.freeSiege && objective && !major && (due > 300 || hp > 0 && hp >= maxHp * 0.5)) continue;
+ 		if (major && order.canRaceNexus && order.raceNexusTicks < (due > 0 ? due : 160) && (due > 300 || hp > 0 && hp >= maxHp * 0.5)) continue;
+-		const dragonUrgent=kind==='elemental_dragon' && (book?.objectiveFocus==='dragon_soul_first' || order.soulPoint) && ((sense.deadEnemies||0)>=1 || (hp>0 && hp<maxHp) || due>0 && due<=900);
++		const dragonUrgent=kind==='elemental_dragon' && !order.baseOpen && !order.freeSiege && (book?.objectiveFocus==='dragon_soul_first' || order.soulPoint) && ((sense.deadEnemies||0)>=1 || (hp>0 && hp<maxHp) || due>0 && due<=600);
+ 		const pitAllies=teammates.filter(a=>a.hp>a.maxHp*0.35 && dist(a.position,home(m))<=1800).length;
+ 		const unstartedSolo=major && hp>0 && hp>=maxHp*0.95 && (sense.deadEnemies||0)<2 && pitAllies<2 && !(invited && pitAllies>=1);
+-		const majorOpen=jungler && major && t>=22800 && !unstartedSolo && (hp>0 || due<=1800);
+-		const majorUrgent=!unstartedSolo && ((major && t>=22800 && ((sense.deadEnemies||0)>=1 || (hp>0 && hp<maxHp) || due>0 && due<=1500)) || dragonUrgent || majorOpen);
++		const majorOpen=jungler && major && !order.baseOpen && !order.freeSiege && t>=22800 && !unstartedSolo && (hp>0 || due<=600);
++		const majorUrgent=!order.baseOpen && !order.freeSiege && !unstartedSolo && ((major && t>=22800 && ((sense.deadEnemies||0)>=1 || (hp>0 && hp<maxHp) || due>0 && due<=600)) || dragonUrgent || majorOpen);
+ 		if (objective && !major && (farmFirst && pitGap>1800 || order.laneDuty && wave.length>=2 && pitGap>4500)) continue;
+ 		const takeover = active && pitGap <= 4000 &&
+ 			teammates.some(a => a.hp > 0 && dist(a.position,home(m)) <= 1400);
+@@ -163,7 +164,7 @@
+ 		}
+ 		if (jungler && fighting && d <= Math.max(650,h.stats.attackRange+68) &&
+ 				dist(h.position,home(m)) <= (kind === 'baron' ? 955 : kind === 'voidgrubs' ? 700 : 650)) order.clearingCamp = true;
+-		const prepSoon = due > 0 && due <= (kind === 'baron' || kind === 'elder_dragon' ? 1200 : (kind === 'elemental_dragon' || kind === 'herald') && !order.freeSiege ? 900 : 0);
++		const prepSoon = due > 0 && due <= 600 && !order.baseOpen && !order.freeSiege && (kind==='baron'||kind==='elder_dragon'||kind==='elemental_dragon'||kind==='herald');
+ 		if (unstartedSolo || h.lolRules && jungler && !invited && !majorUrgent && !prepSoon && (kind === 'baron' || kind === 'elder_dragon' || kind === 'herald') &&
+ 				(hp == null || hp > maxHp*0.65) && !teammates.some(a => a.hp > a.maxHp*0.35 && nearby(a, majorUrgent ? 3000 : 2000))) continue;
+ 		const rotate = active && (invited || takeover || pitInvitation === m.id) && (jungler || d <= 4000);
+@@ -181,7 +182,7 @@
+ 		const readyAt = groveReadyAt.get(m.id);
+ 		const respawnRaw=hp>0 ? 0 : max(0,(revisit.get(m.id)||spawn)-t);
+ 		const homeUp = jungler && monsters.some(c => c.hp > 0 && c.homeSide === side && !pit[c.kind] && gapTo(c) <= 2200);
+-		const closing=jungler && !unstartedSolo && !order.freeSiege && !homeUp && respawnRaw > 0 && respawnRaw <= (major ? 1200 : 900) && (major || kind==='elemental_dragon' || kind==='herald');
++		const closing=jungler && !unstartedSolo && !order.freeSiege && !order.baseOpen && !(order.reinforce && dist(h.position,order.reinforce.position)<=1400) && !homeUp && respawnRaw > 0 && respawnRaw <= 600 && (major || kind==='elemental_dragon' || kind==='herald');
+ 		const respawn=closing ? 0 : respawnRaw;
+ 		const friends=objective && teammates.some(a=>a.hp>a.maxHp*0.35 && nearby(a,1400));
+ 		const engaged=objective && (active || visibleEnemies.some(e=>e.hp>0 && nearby(e,1300)));
+@@ -196,8 +197,8 @@
+ 	order.epic = best && pit[best.kind];
+ 	if (jungler && best && order.epic) {
+ 		const due=best.hp>0 ? 0 : max(0,(revisit.get(best.id)||spawns[best.kind]||0)-t);
+-		const prepWindow = best.kind==='baron' || best.kind==='elder_dragon' ? 1200 : 900;
+-		if (!(order.canRaceNexus && order.raceNexusTicks < (due>0?due:160)) && !monsters.some(c => c.hp>0 && c.homeSide===side && !pit[c.kind] && dist(h.position,c.position)<=1800) && (best.hp>0 && best.hp<best.maxHp || due>0 && due<=prepWindow)) { order.prepPit=true; order.visionPit=pit[best.kind]; }
++		const prepWindow = 600;
++		if (!order.baseOpen && !order.freeSiege && !(due>0 && order.reinforce && dist(h.position,order.reinforce.position)<=1400) && !(order.canRaceNexus && order.raceNexusTicks < (due>0?due:160)) && !monsters.some(c => c.hp>0 && c.homeSide===side && !pit[c.kind] && dist(h.position,c.position)<=1800) && (best.hp>0 && best.hp<best.maxHp || due>0 && due<=prepWindow)) { order.prepPit=true; order.visionPit=pit[best.kind]; }
+ 	}
+ 	if (order.epic && best.hp > 0) {
+ 		const center = home(best), distance = p => dist(p,center);
+
+--- a/notes.md
++++ b/notes.md
+@@ -78,4 +78,5 @@
+ - freeSiege 收成 zeroThreatTicks>0 && onEnemyHighGround && !homeUrgent。只有能在史诗刷新前拆掉主堡才压过落位。男爵/远古龙提前量 60 秒，majorPush 不再盖住这两只。破晶后不在高地等复活。
+ - 撤退时不再被远处被控的前排换掉集火，闪现留着。普攻飞弹不再打断清坑。回城打断后打野不再拴在中路塔，惩戒先于泉水折返。ACK 只在预计 15 秒内能到时发。
+ - 酒桶对英雄的酒桶发酵到约 2 秒、目标离圈或能斩再引爆；野怪仍马上引爆，避免清野变慢。努努雪球不进塔、人数不够就松开，掉血超过 12% 也松开；R 不再把自身减速当硬控。蔚对波比不满血不单人 Q/R。
+-- 惩戒距离仍是 550。若 CS@10 再低于 60，先回滚男爵 60 秒提前量，不要把支援半径加回去。
+\ No newline at end of file
++- 惩戒距离仍是 550。若 CS@10 再低于 60，先回滚男爵 60 秒提前量，不要把支援半径加回去。
++- BO5#45 0-1 李青。九条史诗全在对面（龙4先锋1大龙3远古1）。代码原窗口是男爵/远古1200、小龙/先锋900；26546拍那次距29340还有2794拍，1397秒是1400拍，都大于900，不是prepPit拉进去。19:20大龙坑是开局前803拍，落在1200里。本轮jungle+base收到600，破晶或freeSiege不选未刷新史诗，附近1400有reinforce就不压过，回城改看往返ETA<preEta且金币>=nextCombine。惩戒仍550。base约58KB，120行热修写不到45KB。
+\ No newline at end of file
+
+--- a/specialists.js
++++ b/specialists.js
+@@ -1,1 +1,1 @@
+-module.exports = ["sejuani","lee_sin","vi","nunu","gragas","amumu","skarner","hecarim","elise","xin_zhao","graves","volibear","rek_sai","kha_zix","zac","jarvan_iv","morgana"];
++module.exports = ["lee_sin","sejuani","vi","nunu","gragas","amumu","skarner","hecarim","elise","xin_zhao","graves","volibear","rek_sai","kha_zix","zac","jarvan_iv","morgana"];

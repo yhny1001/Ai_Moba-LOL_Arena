@@ -1,0 +1,67 @@
+--- a/base.js
++++ b/base.js
+@@ -51,6 +51,22 @@
+ let supportRegroupHold = false;
+ let conversionStep;
+ let preEpicHoldSince, preEpicHoldKey, preEpicReleasedKey, preEpicReleasedEta;
++function hasAdcAck(ctx) {
++  const list = ctx.comms?.activeContracts?.length ? ctx.comms.activeContracts : ctx.comms?.activeContract ? [ctx.comms.activeContract] : [];
++  return list.some(c => (c.responses||[]).some(r => r.seatId && r.seatId[1]==='4' && r.kind==='ACK'));
++}
++function isFreePush(ctx) {
++  const cc = require('@arena/sdk/closing-core').inspect(ctx);
++  return cc && cc.zeroThreatTicks>0 && cc.onEnemyHighGround && !cc.homeUrgent && (cc.canRaceNexusBeforeThird ?? cc.canRaceBeforeThird ?? true);
++}
++function pitEscort(ctx, order, dist, here, pr) {
++  if (order.role !== 'support') return true;
++  const adc = ctx.allies.find(a => a.hp > 0 && a.seatId[1]==='4');
++  if (!adc) return false;
++  if (dist(here, adc.position) > 3000 && !hasAdcAck(ctx)) return false;
++  if (dist(adc.position, pr) > 9500) return false;
++  return (here.x-8000)*(adc.position.x-8000) >= 0 || (here.y-8000)*(adc.position.y-8000) >= 0 || dist(here, adc.position) <= 3500;
++}
+ let sampledHp = 0, sampledTick = -20;
+ module.exports = (ctx, order, openingItem) => {
+ 	const {self:h, tick, allies} = ctx, here = h.position, dist = order.dist, range = h.stats.attackRange;
+@@ -118,9 +134,8 @@
+ 		return {move:walkTo(m.position),...(gapTo(m)<=range+27 && {cast:auto(m)}),intentTag:'截断攻城兵线'};
+ 	}
+ if (threatened && conversionStep?.tick===tick-1) conversionStep.blockedAt={x:here.x,y:here.y};
+-let _freePush=false;
+-{ const _cc=require('@arena/sdk/closing-core').inspect(ctx); _freePush=_cc && _cc.zeroThreatTicks>0 && _cc.onEnemyHighGround && !_cc.homeUrgent && (_cc.canRaceNexusBeforeThird ?? _cc.canRaceBeforeThird ?? true); }
+-if (!defense && !epic && order.preEpicRally && order.preEpicEta != null && order.preEpicEta >= 0 && order.preEpicEta <= ((order.preEpicKind === 'baron' || order.preEpicKind === 'elder_dragon') ? 1200 : 900) && hp > maxHp * 0.42 && !(_freePush || order.conversion || order.convert || order.criticalBase || (order.baseOpen && order.siege)) && (order.preEpicEta > 0 || tick >= 12000 && (order.activePit || order.contestedPit || allies.some(a => a.hp > 0 && a.seatId[1] === '2' && dist(a.position, (order.preEpicPit === 'baron' ? {x:4250,y:12350} : {x:11750,y:3650})) <= 1500)))) {
++const _freePush = isFreePush(ctx);
++if (!defense && !epic && order.preEpicRally && order.preEpicEta != null && order.preEpicEta >= 0 && order.preEpicEta <= 600 && hp > maxHp * 0.42 && !(_freePush || order.conversion || order.convert || order.criticalBase || order.baseOpen) && (order.preEpicEta > 0 || tick >= 12000 && (order.activePit || order.contestedPit || allies.some(a => a.hp > 0 && a.seatId[1] === '2' && dist(a.position, (order.preEpicPit === 'baron' ? {x:4250,y:12350} : {x:11750,y:3650})) <= 1500)))) {
+   const pr = order.preEpicRally, gapPR = dist(here, pr);
+   const holdKey = pr.x + ',' + pr.y;
+   if (preEpicHoldKey !== holdKey) { preEpicHoldKey = holdKey; preEpicHoldSince = tick; preEpicReleasedKey = undefined; preEpicReleasedEta = undefined; }
+@@ -130,8 +145,7 @@
+   else if (aliveStall && (order.activePit || order.contestedPit)) { order.preEpicMarch = undefined; order.hold = undefined; preEpicReleasedKey = holdKey; preEpicReleasedEta = 0; preEpicHoldSince = undefined; }
+   else if (aliveStall) { order.hold = true; order.preEpicMarch = true; return {move: stopMove(), intentTag:'史前落位'}; }
+   else if (tick - preEpicHoldSince > 600 && order.preEpicEta > 300) { order.preEpicMarch = undefined; order.hold = undefined; preEpicReleasedKey = holdKey; preEpicReleasedEta = order.preEpicEta; preEpicHoldSince = undefined; }
+-  else if (tick < 16800 && !order.supportRoamSafe && order.preEpicEta > 600) {
+-  } else if ((order.preEpicKind === 'baron' || order.preEpicKind === 'elder_dragon' ? order.preEpicEta <= 600 : true) && (() => { const _adc = allies.find(a => a.hp > 0 && a.seatId[1] === '4'); const _jg = allies.find(a => a.hp > 0 && a.seatId[1] === '2'); const _pit = order.preEpicPit === 'baron' ? {x:4250,y:12350} : {x:11750,y:3650}; return role !== 'support' || (_adc && (dist(here, _adc.position) <= 1500 || dist(_adc.position, pr) <= 1500)) || (_jg && dist(_jg.position, _pit) <= 650); })() && order.safeLanding(pr) && gapPR <= 9500) { order.hold = true; order.preEpicMarch = true; return {move: gapPR <= 140 ? stopMove() : walkTo(pr),intentTag:'史前落位'}; }
++  else if (pitEscort(ctx, order, dist, here, pr) && order.safeLanding(pr) && gapPR <= 9500) { order.hold = true; order.preEpicMarch = true; return {move: gapPR <= 140 ? stopMove() : walkTo(pr),intentTag:'史前落位'}; }
+ }
+ 	if (!defense && !threatened && hp>maxHp*.45) {
+ 		if (globalArrival && !order.crossMapTrade) return {cast:{slot:'R',targetUnitId:globalArrival.id},intentTag:'全球支援'};
+
+--- a/notes.md
++++ b/notes.md
+@@ -67,6 +67,10 @@
+ - index burn: support坑战保留micro/躲技能, 有敌1300/残血50%/真技能才转fight micro, 否则继续clearCamp, 不拖COMMIT_FINISH爆发。
+ - survival/teamfight/recall统一P01/width18过滤, 防普攻飞弹误交闪/回城; tank辅(R<350)用0.16/0.08/0.22降G2式7次回城; milio fallback限2500, redemption限2200+700内有敌, locket需900内有敌。
+ - recall: support阈值min(base,1200-1600)解1998g卡死, 1800->1200, needWards改600-1200对齐macro; shop/jungle/comms清BURN_WITH_ONE_FRONTLINER与不可达三元。Next: 验证大龙前600tick才拉+双实眼, 高地freePush零史前落位, burn期E/W/R>0。
++# BO5#45 G1自查(B5 rell 0/8/2)
++- 971s dragon_pit单进被R4击杀(B4在mid 5766u外,无ACK),1603s red_jungle掉点,全队9史诗0取,携闪阵亡3次;1470通信/86锁约,视野70但坑周存活17。
++- base: 史前窗900/1200收至600统一,baseOpen单列豁免(水晶破不拉高地),_freePush/_cc内联收为isFreePush, escort收为pitEscort: support需B4 3000内或B4-ACK且B4距rally<=9500+同侧(同半区或3500内),打野650仅附加不再单独放行,删16800空分支。
++- Next: 验证资源前600tick不单进坑,前300 B4无ACK则停留陪B4,高地freePush零史前落位。
+ # BO5#44 G2自查
+ - G2 maokai 1/5/2 0史诗0/8, herald933s前60s在7969u外, dragon1112s前60s在6233u外, baron1243s前30s掉回red_base, 1352s带1606g死blue_base, 全队-12799g。
+ - base: 史前超时600->1200且eta>300才释放, 同坑releasedKey按eta新周期可重进, 16800前无roamSafe仅eta>600才留bot, eta<=600强制9500外也落位。
+
+--- a/specialists.js
++++ b/specialists.js
+@@ -1,1 +1,1 @@
+-module.exports = ["milio","maokai","braum","morgana","nautilus","nami","tahm_kench","lux","rell","lulu","renata_glasc","pyke","leona","thresh","bard","alistar","janna","soraka","zyra","blitzcrank","galio"];
++module.exports = ["rell","milio","maokai","braum","morgana","nautilus","nami","tahm_kench","lux","lulu","renata_glasc","pyke","leona","thresh","bard","alistar","janna","soraka","zyra","blitzcrank","galio"];
