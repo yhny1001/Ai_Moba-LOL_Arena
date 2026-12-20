@@ -981,6 +981,8 @@ body:has(.broadcast[data-hud-hidden='true']) > .equipment-tooltip {
 .world-label.compact > small { height: 16px; gap: 2px; }
 .world-label.compact :is(.world-family,.world-sep,.weapon-crest,.spree-flame) { display: none; }
 .world-label.compact .world-champ {
+  /* Compact labels omit the family, so replay themes must keep the champion visible. */
+  display: block !important;
   color: #fff; font-size: 12px; letter-spacing: 0;
   text-shadow: -1px 0 #091522, 1px 0 #091522, 0 1px #091522, 0 -1px #091522, 0 1px 3px #000;
 }

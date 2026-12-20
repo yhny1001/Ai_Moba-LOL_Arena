@@ -272,8 +272,11 @@ describe('WorldOverlay anchor tethers and combat-dense nameplate decluttering', 
 
     const sheet = new CSSStyleSheet();
     sheet.replaceSync(readFileSync(resolve(import.meta.dirname, '../src/client.css'), 'utf8'));
+    // Archived replay overlays hide the champion because they used to keep the family name.
+    const replay = new CSSStyleSheet();
+    replay.replaceSync('main.broadcast[data-export] .world-label.compact :is(.world-sep,.world-champ){display:none}');
     const previousSheets = document.adoptedStyleSheets;
-    document.adoptedStyleSheets = [...previousSheets, sheet];
+    document.adoptedStyleSheets = [...previousSheets, sheet, replay];
 
     try {
       const tick = 20;
@@ -285,7 +288,8 @@ describe('WorldOverlay anchor tethers and combat-dense nameplate decluttering', 
         bounty: 0,
       }));
       await act(async () => {
-        root.render(createElement(WorldOverlay, { ref: overlayRef, index, seats, tick }));
+        root.render(createElement('main', { className: 'broadcast', 'data-export': 'true' },
+          createElement(WorldOverlay, { ref: overlayRef, index, seats, tick })));
       });
       const panel = host.querySelector<HTMLDivElement>('.world-labels')!;
       Object.defineProperties(panel, {
@@ -322,7 +326,12 @@ describe('WorldOverlay anchor tethers and combat-dense nameplate decluttering', 
       );
       expect(b1Label.querySelector<HTMLElement>('.skill-cast-pill')?.dataset.slot).toBe('Q');
       expect(getComputedStyle(b1Label.querySelector('.world-family')!).display).toBe('none');
-      expect(getComputedStyle(b1Label.querySelector('.world-champ')!).display).not.toBe('none');
+      for (const id of SEAT_IDS) {
+        const label = panel.querySelector<HTMLElement>(`.world-label.compact[data-seat="${id}"]`)!;
+        const name = label.querySelector('.world-champ')!;
+        expect(name.textContent).toBe(champions[id].name);
+        expect(getComputedStyle(name).display, id).not.toBe('none');
+      }
       expect(getComputedStyle(b1Label.querySelector('.skill-cast-pill')!).display).not.toBe('none');
       expect(getComputedStyle(b2Label.querySelector('.ultimate-callout')!).display).not.toBe('none');
       expect(getComputedStyle(r3Label.querySelector('.cc-pill')!).display).not.toBe('none');
