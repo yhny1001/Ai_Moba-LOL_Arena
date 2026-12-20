@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AdditiveBlending, Color, InstancedMesh, Matrix4, MeshBasicMaterial, MultiplyBlending,
   NormalBlending, Object3D, Vector3 } from 'three';
-import { encodeReplayChunk, RIFT_MAP_SPEC as map, SKILL_SLOTS } from '@arena/protocol';
+import { encodeReplayChunk, MAP_SIZE, RIFT_MAP_SPEC as map, SKILL_SLOTS } from '@arena/protocol';
 import { FamilyRig } from '@arena/voxkit';
 import type { ChampionClass, HighlightMarker, ReplayEvent, ReplayFrameChange, ReplayFrameState, SeatId,
   SkillPrimitiveSpec, Vec2 } from '@arena/protocol';
-import { bySeat, CATALOG } from '../src/data/catalog.js';
+import { bySeat, CATALOG, S16_CATALOG } from '../src/data/catalog.js';
 import { createDemoReplay, type Entity } from '../src/data/demo-replay.js';
 import { ReplayIndex } from '../src/services/replayIndex.js';
 import { BroadcastAudioTrack } from '../src/stage/audio.js';
@@ -94,7 +94,14 @@ describe('pooled class and faction effects', () => {
     expect(pos.getX(0)).toBeCloseTo(pos.getX(4));
     expect(pos.getX(pos.count - 1)).toBeCloseTo(pos.getX(pos.count - 5));
     expect(pos.getX(mid + 4) - pos.getX(mid)).toBeGreaterThan(.5);
-    expect(pos.getX(mid + 2)).toBeGreaterThan(.5);
+    for (const strip of [body, spine, rim]) {
+      const vertices = strip.geometry.getAttribute('position');
+      for (let i = 2; i < vertices.count; i += 5) {
+        expect(vertices.getX(i)).toBe(0);
+        expect(vertices.getY(i)).toBe(0);
+        expect(vertices.getX(i + 2) + vertices.getX(i - 2)).toBe(0);
+      }
+    }
     expect(rgba.getW(mid + 2)).toBeGreaterThan(rgba.getW(mid));
     const original = transform(fx, 'beam');
     expect(Math.sign(original.elements[8]!)).toBe(id === 'P08' ? -1 : 1);
@@ -118,6 +125,89 @@ describe('pooled class and faction effects', () => {
       const tip = new Vector3(0, 0, 1).applyMatrix4(transform(fx, 'beam', i));
       expect(tip.x).toBeCloseTo(world(end).x); expect(tip.z).toBeCloseTo(world(end).z);
     }
+    // A returning shot still has its original launch geometry.
+    fx.update(idx, 4, [state(target, { pose: 'move', headingDeg: 270 })], seats, [], []);
+    expect(transform(fx, 'beam').elements[8]).toBeLessThan(0);
+  });
+  it('turns a signature arrow with its recorded heading and ends it at the map boundary', () => {
+    const seats = bySeat(() => S16_CATALOG.find(c => c.slug === 'ashe')!);
+    const arrow: Entity = { kind: 'skillshot', owner: 'B1', primitiveId: 'P02', id: 'arrow',
+      geometry: { shape: 'line', origin: center, direction: { x: 1000, y: 0 }, width: 260, range: 25000 } };
+    const fx = effects(), idx = indexOf([arrow], [cast(0, 'R')], [spawn([state()])]);
+    fx.update(idx, 2, [state(target, { pose: 'move', headingDeg: 180 })], seats, [], []);
+    expect(transform(fx, 'shaft').elements[6]).toBeCloseTo(-.62);
+    fx.update(idx, 100, [state({ x: MAP_SIZE, y: center.y }, { pose: 'move', headingDeg: 180 })], seats, [], []);
+    expect(mesh(fx, 'shaft').count).toBe(0);
+  });
+  it.each(['nami', 'ziggs', 'heimerdinger'] as const)('lobs %s above the cast line and lands on the recorded blast tick', slug => {
+    const slot = slug === 'heimerdinger' ? 'E' : 'Q';
+    const seats = bySeat(() => S16_CATALOG.find(c => c.slug === slug)!);
+    const blast = seats.B1.kit[slot].primitives[0]!;
+    if (blast.id !== 'P04') throw new Error('Expected a delayed blast');
+    const fx = effects(), idx = indexOf([], [cast(0, slot)]);
+    const draw = (u: number) => fx.update(idx, blast.castDelayTicks + u * blast.detonationTicks, [], seats, [], []);
+    draw(.5);
+    const head = new Vector3().setFromMatrixPosition(transform(fx, 'crystal'));
+    expect(head.x).toBeCloseTo((world(center).x + world(target).x) / 2);
+    expect(head.z).toBeCloseTo(world(center).z);
+    expect(head.y).toBeGreaterThan((walkingSurfaceAt(center) + walkingSurfaceAt(target)) / 2 + .3);
+    const mid = transform(fx, 'crystal');
+    draw(1);
+    expect(mesh(fx, 'crystal').count).toBe(0);
+    const landing = new Vector3(0, .5, 0).applyMatrix4(transform(fx, 'aaBeam', mesh(fx, 'aaBeam').count - 1));
+    expect(landing.x).toBeCloseTo(world(target).x);
+    expect(landing.y).toBeCloseTo(walkingSurfaceAt(target) + .055);
+    draw(.5);
+    expect(transform(fx, 'crystal')).toEqual(mid);
+  });
+  it('distinguishes a Syndra W pickup from a throw and uses the recorded field lifetime', () => {
+    const seats = bySeat(() => S16_CATALOG.find(c => c.slug === 'syndra')!);
+    const circle: Entity = { kind: 'skillshot', owner: 'B1', primitiveId: 'P04', id: 'land',
+      geometry: { shape: 'circle', center: target, radius: 225 } };
+    const frames = Array.from({ length: 15 }, (): ReplayFrameChange[] => []);
+    frames[10] = spawn([state(target)]);
+    frames[14] = [{ kind: 'remove', entity: 0 }];
+    const fx = effects(), idx = indexOf([circle], [cast(0, 'W'), cast(10, 'W')], frames);
+    fx.update(idx, 2, idx.frame(2), seats, [], []);
+    expect(mesh(fx, 'arc').count).toBe(1);
+    expect([mesh(fx, 'crystal').count, mesh(fx, 'scorch').count]).toEqual([0, 0]);
+    fx.update(idx, 12, idx.frame(12), seats, [], []);
+    expect(transform(fx, 'crystal').elements[12]).toBeCloseTo(world(target).x / 2);
+    expect(mesh(fx, 'scorch').count).toBe(0);
+    fx.update(idx, 14, idx.frame(14), seats, [], []);
+    expect([mesh(fx, 'crystal').count, mesh(fx, 'scorch').count]).toEqual([0, 1]);
+  });
+  it('does not lob a bubble when Nami is interrupted before release', () => {
+    const seats = bySeat(() => S16_CATALOG.find(c => c.slug === 'nami')!);
+    const fx = effects(), idx = indexOf([hero('B1')], [cast(0)], [spawn([state(center, { pose: 'stunned' })])]);
+    fx.update(idx, 12, idx.frame(12), seats, [], []);
+    expect([mesh(fx, 'crystal').count, mesh(fx, 'aaBeam').count]).toEqual([0, 0]);
+  });
+  it('keeps Lillia E on the recorded line while it drops into a ground roll', () => {
+    const seats = bySeat(() => S16_CATALOG.find(c => c.slug === 'lillia')!);
+    const seed: Entity = { kind: 'skillshot', owner: 'B1', primitiveId: 'P01', id: 'seed',
+      geometry: { shape: 'line', origin: center, direction: { x: 1000, y: 0 }, width: 140, range: 25000 } };
+    const fx = effects(), idx = indexOf([seed], [cast(0, 'E')], [spawn([state()])]);
+    const draw = (offset: number) => {
+      const pos = { x: center.x + offset, y: center.y };
+      fx.update(idx, 7 + offset / 70, [state(pos, { pose: 'move', headingDeg: 90 })], seats, [], []);
+      const head = new Vector3().setFromMatrixPosition(transform(fx, 'crystal'));
+      expect(head.x).toBeCloseTo(world(pos).x);
+      expect(head.z).toBeCloseTo(world(pos).z);
+      return head.y - walkingSurfaceAt(pos);
+    };
+    expect(draw(200)).toBeGreaterThan(.35);
+    expect(draw(550)).toBeCloseTo(.055);
+    expect(mesh(fx, 'beam').count).toBe(1);
+  });
+  it.each(['xayah', 'orianna', 'syndra'])('does not add a second flight for a %s Q companion', slug => {
+    const seats = bySeat(() => S16_CATALOG.find(c => c.slug === slug)!);
+    const fx = effects(), idx = indexOf([], [cast(0)]);
+    fx.update(idx, seats.B1.kit.Q.primitives[0]!.castDelayTicks + 1, [], seats, [], []);
+    const shots = slug === 'syndra' ? 0 : 1;
+    expect(mesh(fx, 'beam').count).toBe(shots);
+    expect(mesh(fx, 'crystal').count).toBe(shots);
+    expect(mesh(fx, 'aaBeam').count).toBeLessThanOrEqual(shots);
   });
 });
 

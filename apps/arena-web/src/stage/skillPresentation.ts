@@ -2,6 +2,7 @@ import type { ChampionProfile } from '../data/champion-profile.js';
 import {
   decodeReplayChunk,
   RANGED_ATTACK_MIN_RANGE,
+  TICK_RATE_HZ,
   SKILL_SLOTS,
   SEAT_IDS,
   sideOf,
@@ -111,14 +112,36 @@ export function placement(origin: Vec2, aim: Vec2, range: number): Vec2 {
 }
 
 // The feed and the ground indicator must agree on placement and detonation, including multi-stage delays.
-export function blastAreas(index: ReplayIndex, cast: Cast, skill: ActiveSkill) {
+export function blastAreas(index: ReplayIndex, cast: Cast, skill: ActiveSkill, spell = '') {
   const aim = castAnchor(index, cast);
   let windup = 0;
   return skill.primitives.flatMap(p => {
     windup += p.castDelayTicks;
     if (p.id !== 'P04') return [];
-    const position = placement(castOrigin(index, cast, windup), aim, p.range);
-    return [{ position, tick: cast.tick + windup + p.detonationTicks, radius: p.radius, knockup: p.knockupTicks }];
+    const origin = castOrigin(index, cast, windup);
+    const position = placement(origin, aim, p.range);
+    const release = cast.tick + windup;
+    const interrupted = windup && 'pose' in origin && (origin.pose === 'stunned' || origin.pose === 'dead');
+    // These hooks vary flight time by distance. Only Syndra's throw creates a
+    // landing field, never the pickup. Match the field before using its lifetime.
+    if (interrupted || spell === 'syndraW' || spell === 'vexE') {
+      const frame = index.frame(release);
+      for (const i of index.entitiesInFrame(frame)) {
+        const field = index.replay.entities[i]!;
+        if (!frame[i] || field.kind !== 'skillshot' || field.owner !== cast.seatId || field.primitiveId !== 'P04') continue;
+        const g = field.geometry;
+        if (g.shape !== 'circle' || (spell === 'syndraW' && g.radius !== p.radius) ||
+          Math.hypot(g.center.x - position.x, g.center.y - position.y) > 2) continue;
+        // Both throws land in under a second. Do not scan an unbounded legacy field.
+        const end = Math.min(release + TICK_RATE_HZ, index.replay.header.durationTicks);
+        for (let tick = release + 1; tick <= end; tick++) {
+          if (!index.frame(tick)[i]) return [{ position: g.center, tick, radius: g.radius, knockup: p.knockupTicks }];
+        }
+        break;
+      }
+      if (interrupted || spell === 'syndraW') return [];
+    }
+    return [{ position, tick: release + p.detonationTicks, radius: p.radius, knockup: p.knockupTicks }];
   });
 }
 

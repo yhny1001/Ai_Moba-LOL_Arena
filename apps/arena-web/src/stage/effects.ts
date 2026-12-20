@@ -2,8 +2,8 @@ import type { ChampionProfile } from '../data/champion-profile.js';
 import * as T from 'three';
 import { replayCinematics } from './timeline.js';
 import type { ChampionClass, CombatProcEvent, DragonElement, ReplayFrameState, SeatId, Side, SkillPrimitiveSpecV2, Vec2, VfxTheme } from '@arena/protocol';
-import { HERO_STATUS_BITS as B, RIFT_MAP_SPEC, RUNE_VALUES, SEAT_IDS, sideOf, SKILL_SLOTS } from '@arena/protocol';
-import { bySeat, clamp } from '../data/catalog.js';
+import { HERO_STATUS_BITS as B, MAP_SIZE, RIFT_MAP_SPEC, RUNE_VALUES, SEAT_IDS, sideOf, SKILL_SLOTS } from '@arena/protocol';
+import { bySeat, championKey, clamp } from '../data/catalog.js';
 import { damageLedgers, upper, type Entity } from '../data/demo-replay.js';
 import { waveMinions } from '../data/demo-lanes.js';
 import { isEpicMonster, latest, type ReplayIndex } from '../services/replayIndex.js';
@@ -19,6 +19,13 @@ import { disposeTree, walkingSurfaceAt, world } from './island.js';
 const TAU = Math.PI * 2;
 const projectileSignatures = new Set<SignatureId>(['ezreal_barrage', 'ashe_arrow', 'jinx_rocket',
   'blitz_grab', 'thresh_hook', 'yasuo_tornado', 'vayne_condemn', 'ornn_ram']);
+// These point casts have a landing area but no travelling missile in the replay.
+// Keep ordinary ground spells, summons and extra effects on line shots out of this list.
+const throws = new Set([
+  'namiQ', 'ziggsQ', 'ziggsW', 'ziggsE', 'ziggsR', 'heimerdingerE', 'gragasR', 'gravesW',
+  'jinxE', 'jhinQ', 'jhinE', 'maokaiE', 'teemoR', 'twitchW', 'singedW', 'zileanQ',
+  'corkiQ', 'urgotQ', 'yorickE', 'kogmawR', 'bardR', 'seraphineQ', 'velkozE', 'varusE', 'syndraW', 'vexE',
+]);
 const vec = (p: Vec2, h = 0, out = new T.Vector3()) => {
   world(p, out);
   out.y = walkingSurfaceAt(p) + 0.055 + h;
@@ -104,15 +111,15 @@ export function dragonElementAt(index: ReplayIndex, tick: number) {
   return index.dragonElementAt(tick);
 }
 
-// All three strips share the same curved centerline, including when an ultimate widens the ribbon.
+// The endpoints set the flight path. Taper only the width, never displace the centerline.
 function ribbonGeometry(halfWidth: number, rim = false) {
   const positions: number[] = [], colors: number[] = [], indices: number[] = [];
   const segments = 12;
   for (let i = 0; i <= segments; i++) {
-    const u = i / segments, arc = Math.sin(Math.PI * u), width = arc ** .65 * (.45 + .75 * u);
+    const u = i / segments, width = Math.sin(Math.PI * u) ** .65 * (.45 + .75 * u);
     for (let j = 0; j < 5; j++) {
       const across = (j - 2) / 2;
-      positions.push(1.45 * arc + across * width * halfWidth, .48 * arc, u);
+      positions.push(across * width * halfWidth, 0, u);
       const opacity = 1 - Math.abs(across) * (rim ? .22 : .88);
       colors.push(1, 1, 1, opacity * Math.min(1, u * 3));
       if (i < segments && j < 4) {
@@ -524,6 +531,24 @@ export class TacticalCommsFx {
     if (!this.write('beam', this.transform, palette.core)) return;
     this.write('rimRibbon', this.transform, palette.edge, 1, true);
     this.write('ribbonSpine', this.transform, 0xffffff, 1, true);
+  }
+  private lob(a: T.Vector3, b: T.Vector3, elapsed: number, duration: number, palette: Palette) {
+    if (elapsed < 0 || elapsed >= duration + 4) return;
+    const distance = Math.hypot(b.x - a.x, b.z - a.z);
+    if (distance < .02) return;
+    const height = clamp(distance * .48, .24, 1.2);
+    // An instant placement only leaves a receding trail. Never show a late projectile.
+    const head = duration ? Math.min(1, elapsed / duration) : 1;
+    const tail = Math.max(0, head - .75 / distance, (elapsed - duration) / 4);
+    const prev = this.scratchB, point = this.scratchC;
+    for (let i = 0; i <= 6; i++) {
+      const u = tail + (head - tail) * i / 6;
+      point.lerpVectors(a, b, u);
+      point.y += .24 * (1 - u) + 4 * height * u * (1 - u);
+      if (i && head > tail) this.line(prev, point, .004 * i, palette.core, 'aaBeam');
+      prev.copy(point);
+    }
+    if (head < 1) this.put('crystal', point, this.size.setScalar(.085), palette.accent);
   }
   private empower(p: T.Vector3, t: number, radius: number, palette: Palette) {
     // P18 follows the owner. It has no damage radius.
@@ -1531,22 +1556,8 @@ export class TacticalCommsFx {
         break;
       }
       case 'P27': {
-        const depPos = flatLen > 0.04 ? this.scratchA.copy(b) : this.scratchA.copy(a).addScaledVector(dir, Math.max(0.55, radius));
-        const linear = prim?.id === 'P27' && (prim.command.kind === 'move' || prim.command.kind === 'attach');
-        const archHeight = linear ? 0.08 : 0.34;
-        for (let seg = 0; seg < 6; seg++) {
-          const u0 = seg / 6,
-            u1 = (seg + 1) / 6;
-          const p0 = this.scratchB.lerpVectors(a, depPos, u0);
-          p0.y += 0.2 * (1 - u0) + 0.1 * u0 + 4 * archHeight * u0 * (1 - u0);
-          const p1 = this.scratchC.lerpVectors(a, depPos, u1);
-          p1.y += 0.2 * (1 - u1) + 0.1 * u1 + 4 * archHeight * u1 * (1 - u1);
-          this.line(p0, p1, 0.02, seg % 2 ? light : c, 'aaBeam');
-        }
-        const nodeU = Math.min(1, f * 1.65);
-        const nodePos = this.scratchB.lerpVectors(a, depPos, nodeU);
-        nodePos.y += 0.2 * (1 - nodeU) + 0.1 * nodeU + 4 * archHeight * nodeU * (1 - nodeU);
-        this.put('crystal', nodePos, this.size.set(0.065, 0.12, 0.065), light);
+        // Movement is already carried by the recorded companion or its line shot.
+        const depPos = b;
         this.circle(depPos, 0.35, palette.edge, 'factionRing');
         this.circle(depPos, 0.27 + 0.04 * Math.sin(f * TAU), c);
         this.circle(depPos, 0.24, c, 'disc');
@@ -1688,10 +1699,10 @@ export class TacticalCommsFx {
     if (this.contacts?.index !== index) this.contacts = { index, cues: new CombatCues(index) };
     return this.contacts.cues;
   }
-  private castMarks(index: ReplayIndex, cast: Cast, skill: ActiveSkill, cues?: CombatCues) {
+  private castMarks(index: ReplayIndex, cast: Cast, skill: ActiveSkill, spell: string, cues?: CombatCues) {
     const cached = this.marks.get(cast);
     if (cached?.skill === skill) return cached.marks;
-    const marks: ScorchMark[] = blastAreas(index, cast, skill).map(({ position, tick, radius }) =>
+    const marks: ScorchMark[] = blastAreas(index, cast, skill, spell).map(({ position, tick, radius }) =>
       ({ position, tick, life: 40, radius: radius / RIFT_MAP_SPEC.unitsPerMeter }));
     if (cast.slot === 'R' && !marks.length) {
       // CombatCues attributes hero contact to casts in the preceding nine ticks.
@@ -2275,7 +2286,7 @@ export class TacticalCommsFx {
     const fields = new Set<string>();
     for (const i of index.entitiesInFrame(view?.frame ?? states)) {
       const e = index.replay.entities[i]!;
-      if (e.kind === 'skillshot' && (e.geometry.shape === 'circle' || e.geometry.shape === 'wall'))
+      if (states[i] && e.kind === 'skillshot' && (e.geometry.shape === 'circle' || e.geometry.shape === 'wall'))
         fields.add(e.owner + e.primitiveId);
     }
     for (const e of index.window(index.actions, t - 120, t)) {
@@ -2447,10 +2458,27 @@ export class TacticalCommsFx {
               .find((c) => c.slot === slot)?.tick
           : undefined;
       const blast = !isRecastDetonate && skill.primitives.some((p) => p.id === 'P04');
+      const spellId = championKey(hero) + slot;
       const marks = blast || slot === 'R' && skill.primitives.some(p => 'damage' in p)
-        ? this.castMarks(index, e, skill, view?.cues) : undefined;
+        ? this.castMarks(index, e, skill, spellId, view?.cues) : undefined;
+      if (blast && !marks?.length) {
+        if (spellId === 'syndraW' && age < 5) {
+          this.circle(vec(castAnchor(index, e), .08 + .06 * age, this.scratchA), .15, palette.accent, 'arc', age);
+        }
+        continue;
+      }
       if (marks && !(earlyDetonateTick !== undefined && t >= earlyDetonateTick)) {
         for (const mark of marks) this.scorch(mark.position, t - mark.tick, mark.life, mark.radius);
+      }
+      const first = skill.primitives[0];
+      if (first && !hasMissile && !stage && throws.has(spellId)) {
+        const mark = first.id === 'P04' ? marks?.[0] : undefined;
+        const delay = mark ? first.castDelayTicks : 0;
+        const origin = castOrigin(index, e, delay);
+        const aim = castAnchor(index, e);
+        const end = mark?.position ?? (first.range ? placement(origin, aim, first.range) : aim);
+        const duration = mark ? mark.tick - e.tick - delay : first.castDelayTicks;
+        this.lob(vec(origin, 0, this.start), vec(end, 0, this.end), age - delay, duration, palette);
       }
       const a = vec(e.position, 0, this.start);
       const headingYaw = ((actor?.headingDeg ?? 90) * Math.PI) / 180;
@@ -2474,7 +2502,14 @@ export class TacticalCommsFx {
           if (earlyDetonateTick !== undefined && t >= earlyDetonateTick) continue;
           const mark = marks![blastIndex++]!;
           const burstAge = t - mark.tick;
-          const progress = burstAge < 0 ? .72 * (1 + burstAge / p.detonationTicks) : .72 + .28 * clamp(burstAge / 8, 0, 1);
+          const travel = mark.tick - e.tick - windup;
+          const progress = burstAge < 0 ? .72 * (1 + burstAge / travel) : .72 + .28 * clamp(burstAge / 8, 0, 1);
+          if (progress >= 0 && burstAge >= -8 && burstAge < 0 && (spellId === 'veigarW' || spellId === 'sorakaQ')) {
+            // A meteor comes down over its own mark, not from the caster.
+            const head = vec(mark.position, -burstAge * .14, this.scratchA);
+            this.line(head, this.scratchB.copy(head).addScaledVector(this.up, .32), .025, palette.core, 'aaBeam');
+            this.put('crystal', head, this.size.set(.085, .13, .085), palette.accent);
+          }
           if (burstAge < 0 && fields.has(e.seatId + p.id)) continue;
           if (progress >= 0 && burstAge < 8 && mark.radius < 4) {
             this.castFade = 1 - T.MathUtils.smoothstep(burstAge, 2, 8);
@@ -2588,28 +2623,51 @@ export class TacticalCommsFx {
           this.attackBolt(head, e.owner);
           continue;
         }
+        // Replay coordinates clamp each axis. Don't turn a missed shot along the
+        // map edge. Keep any remaining recorded contacts and inward returns.
+        if ((!last || t > last.tick) && (
+          s.x <= 0 && g.direction.x < 0 || s.x >= MAP_SIZE && g.direction.x > 0 ||
+          s.y <= 0 && g.direction.y < 0 || s.y >= MAP_SIZE && g.direction.y > 0
+        )) continue;
+        // Launch geometry is immutable, but return and homing shots can turn.
+        const yaw = s.pose === 'move' ? s.headingDeg * Math.PI / 180 : Math.atan2(g.direction.x, -g.direction.y);
+        const heading = this.castDelta.set(Math.sin(yaw), 0, Math.cos(yaw));
         const cast = shot?.cast, slot = cast && skillSlot(cast.slot);
         if (cast && slot && shot.skill) {
           const hero = champions[e.owner], stage = stageOfCast(index, cast, shot.skill);
           const id = signatureForCast(hero, slot, stage);
           if (id && projectileSignatures.has(id)) {
-            const from = vec(cast.position), to = from.clone().add(new T.Vector3(g.direction.x, 0, -g.direction.y).normalize());
+            const from = vec(g.origin), to = from.clone().add(heading);
             this.castScale = heat > 0 ? ducking.signatureScale : 1;
             try {
               drawSignature(id, { brush: this.brush, from, to, age: t - cast.tick, stage, skill: shot.skill,
-                missileHead: head, radius: g.width / 1000, heading: Math.atan2(g.direction.x, -g.direction.y) });
+                missileHead: head, radius: g.width / 1000, heading: yaw });
             } finally {
               this.castScale = 1;
             }
             continue;
           }
         }
-        const p = this.end.copy(head);
-        p.y += .28;
-        const heading = this.castDelta.set(g.direction.x, 0, -g.direction.y).normalize();
-        const width = clamp(g.width / 1000, .032, .115);
         const origin = world(g.origin, this.scratchA);
-        const length = Math.min(.36, Math.hypot(head.x - origin.x, head.z - origin.z));
+        const distance = Math.hypot(head.x - origin.x, head.z - origin.z);
+        const seed = cast && slot === 'E' && championKey(champions[e.owner]) === 'lillia';
+        if (seed) {
+          // E's short cast range ends the toss. The same recorded missile rolls on.
+          const aim = castAnchor(index, cast), hit = shot.contacts[0]?.position;
+          const landing = Math.min(shot.skill?.castRangeByRank?.[0] ?? g.range,
+            Math.hypot(aim.x - g.origin.x, aim.y - g.origin.y),
+            hit ? Math.hypot(hit.x - g.origin.x, hit.y - g.origin.y) : Infinity) / RIFT_MAP_SPEC.unitsPerMeter;
+          if (distance < landing) {
+            const start = vec(g.origin, 0, this.start);
+            const end = this.end.copy(start).lerp(head, distance ? landing / distance : 0);
+            this.lob(start, end, distance, landing, palette);
+            continue;
+          }
+        }
+        const p = this.end.copy(head);
+        if (!seed) p.y += .28;
+        const width = clamp(g.width / 1000, .032, .115);
+        const length = Math.min(.36, distance);
         this.ribbon(this.start.copy(p).addScaledVector(heading, -length), p, 0, 1, 0, width, palette);
         const size = clamp(width * .92, .04, .105);
         this.put('crystal', p, this.size.set(size * .55, size, size * .55), palette.accent,
