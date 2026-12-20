@@ -80,6 +80,7 @@ export interface SeriesGame {
   draft: LockedDraft;
   playbooks: Record<Side, CoachPlaybook>;
   hotfixes?: Hotfixes;
+  archivedWorkspace?: boolean;
   finalStateHash: string;
   telemetry: MatchScrimTelemetry;
 }
@@ -141,7 +142,8 @@ export class Bo5SeriesRunner {
     return series.filter(record => record !== undefined);
   }
   async getSeries(id: string) {
-    const record = await readJson<SeriesRecord>(join(this.seriesDirectory(id), 'series.json'));
+    const directory = this.seriesDirectory(id);
+    const record = await readJson<SeriesRecord>(join(directory, 'series.json'));
     // Older series always used the initial map sides; S16 evolution series may store winnerMapSide.
     for (const game of record.games) {
       game.sides ??= { blue: 'blue', red: 'red' };
@@ -150,8 +152,41 @@ export class Bo5SeriesRunner {
         game.winner = mapWinner;
       }
       game.winningSquad ??= game.sides[game.winner];
+      if (existsSync(join(directory, 'workspaces', `game-${game.gameNumber}`))) game.archivedWorkspace = true;
     }
     return record;
+  }
+  // Finals store immutable per-game workspaces separately. Load just the requested training seat.
+  async archivedSeat(id: string, number: number, seat: SeatId) {
+    integer(number, 'game', 1, 5);
+    if (!SEAT_IDS.includes(seat)) throw new RangeError('Invalid seat');
+    const { games } = await this.getSeries(id);
+    const current = games.find(g => g.gameNumber === number);
+    if (!current?.archivedWorkspace) return;
+    const dir = this.seriesDirectory(id);
+    async function load(game: SeriesGame) {
+      const entry = Object.values(game.telemetry.seats).find(s => s.trainingSeat === seat);
+      if (!entry) throw new RangeError('Missing training seat');
+      const { files } = await SeatWorkspace.fromDisk(join(dir, 'workspaces', `game-${game.gameNumber}`, seat));
+      // A Windows checkout can change line endings without changing a strategy.
+      const normalized = Object.fromEntries(Object.entries(files).map(([path, text]) => [path, text.replace(/\r\n/g, '\n')]));
+      const prefix = 'v' + game.telemetry.generation;
+      if (workspaceVersion(files, prefix) !== entry.version && workspaceVersion(normalized, prefix) !== entry.version)
+        throw new Error('Archived workspace does not match the recorded version');
+      return { version: entry.version, files: normalized };
+    }
+    const previous = games.find(g => g.gameNumber === number - 1);
+    const { files, version } = await load(current);
+    const base = previous?.archivedWorkspace ? await load(previous) : undefined;
+    type Summary = { seats: { seatId: SeatId; rolledBack: boolean; expression: string; summary: string }[] };
+    const path = join(dir, 'intermissions', `after-game-${number - 1}`, 'code-evolution-summary.json');
+    const note = base && existsSync(path) ? (await readJson<Summary>(path)).seats.find(s => s.seatId === seat) : undefined;
+    const summary = note?.rolledBack ? `本轮热修未通过校验，沿用第 ${number - 1} 局策略。` :
+      note?.summary || (number === 1 ? `首局使用第 ${current.telemetry.generation} 代赛前封盘代码。` : '本局实际使用的选手代码。');
+    const changedFiles = base ? computeWorkspaceDiffs(base.files, files).filter(f => f.path !== 'team_notes.md') : [];
+    const snapshot = SeatGenerationSchema.parse({ version, previousVersion: base?.version ?? null, summary,
+      expression: note?.expression ?? 'normal', changedFiles });
+    return { ...snapshot, files };
   }
   replayPath(matchId: string) {
     const match = /^(.+)-game-([1-5])(?:-r[1-9]\d*)?$/.exec(matchId);

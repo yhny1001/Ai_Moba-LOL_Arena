@@ -27,6 +27,18 @@ const game: Game = { matchId: 'cup-2', gameNumber: 2, winner: 'blue', sides, dra
   source: { campaignId: campaign.id, generation: 7, trainingSeats: { B3: 'R3' } }, hotfixes: { R3: fix } };
 
 describe('broadcast workspace provenance', () => {
+  it('opens the recorded game workspace instead of a stale training snapshot after swapping sides', async () => {
+    const roster = { ...replay.header.roster, B3: { ...replay.header.roster.B3, workspaceVersion: fix.version } };
+    const archived = { ...game, hotfixes: undefined, archiveSeries: 'cup' };
+    const context = resolveSeatCode('B3', roster, sides, [archived], game.matchId, campaign);
+    const fetcher = vi.fn(async () => Response.json(fix));
+    const client = new ArenaClient('http://localhost', fetcher);
+    expect(await readSeatCode(client, context, fix.version, 'B3')).toEqual(fix);
+    expect(fetcher).toHaveBeenCalledWith('http://localhost/api/series/cup/games/2/seats/R3', expect.anything());
+    await expect(readSeatCode(client, context, 'wrong-version', 'B3')).rejects.toThrow('版本不一致');
+    client.dispose();
+  });
+
   it('uses the original squad seat for the patch and retrieves its exact training snapshot', async () => {
     const roster = { ...replay.header.roster, B3: { ...replay.header.roster.B3, workspaceVersion: fix.version } };
     const context = resolveSeatCode('B3', roster, sides, [game], game.matchId, campaign);

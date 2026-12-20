@@ -103,10 +103,14 @@ export class ScrimCampaignEngine {
   private generationDir(id: string, g: number) {
     return join(this.dir(id), 'generations', String(integer(g, 'generation')));
   }
+  async generationNumbers(id: string) {
+    return (await children(join(this.dir(id), 'generations'))).filter(n => /^(0|[1-9][0-9]*)$/.test(n))
+      .map(Number).sort((a, b) => a - b);
+  }
   async getCampaign(id: string): Promise<CampaignState> {
     const dir = this.dir(id),
       config = await readJson<CampaignConfig>(join(dir, 'campaign.json'));
-    const committed = (await children(join(dir, 'generations'))).filter((n) => /^(0|[1-9][0-9]*)$/.test(n)).map(Number);
+    const committed = await this.generationNumbers(id);
     if (!committed.length) throw new Error('Campaign has no committed initial generation');
     return { ...config, currentGeneration: Math.max(...committed) };
   }

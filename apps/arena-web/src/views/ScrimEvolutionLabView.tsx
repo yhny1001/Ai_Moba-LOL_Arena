@@ -40,7 +40,7 @@ export function ScrimEvolutionLabView({
     [serverSnap, setServerSnap] = useState<SeatSnapshot>(),
     [readError, setReadError] = useState('');
   const [hotfixMode, setHotfixMode] = useState<HotfixMode>(campaign?.provider && campaign.provider !== 'stub' ? 'off' : 'loser');
-  const max = client ? (campaign?.currentGeneration ?? 0) : 12;
+  const available = client ? campaign?.generations.map(r => r.generation) ?? [] : generations.map(r => r.generation);
   useEffect(() => {
     if (client) setG(campaign?.currentGeneration ?? 0);
   }, [client, campaign?.currentGeneration]);
@@ -48,7 +48,7 @@ export function ScrimEvolutionLabView({
     setMood(undefined);
     setReadError('');
     let valid = true;
-    if (client && campaign) {
+    if (client && campaign && campaign.generations.some(r => r.generation === g)) {
       setServerSnap(undefined);
       void client
         .seat(campaign.id, g, seat)
@@ -63,12 +63,13 @@ export function ScrimEvolutionLabView({
       valid = false;
     };
   }, [client, campaign, g, seat]);
-  const record = client ? campaign?.generations[g] : generations[g],
+  const saved = (n: number) => campaign?.generations.find(r => r.generation === n);
+  const record = client ? saved(g) : generations[g],
     snap = client ? serverSnap : snapshot(g, seat);
   const specialists = record && Object.values(record.seats).map(s => s.specialistChampions);
   // A live generation contains the preceding evaluation. Label that exact batch on the metrics.
-  const batch = client ? (campaign?.generations[g + 1]?.evaluation ?? record?.evaluation) : batches[g],
-    replayGeneration = record?.representativeReplayId ? record : batch && campaign?.generations[batch.generation],
+  const batch = client ? (saved(g + 1)?.evaluation ?? record?.evaluation) : batches[g],
+    replayGeneration = record?.representativeReplayId ? record : batch && saved(batch.generation),
     replayId = replayGeneration?.representativeReplayId,
     stat = batch?.seats[seat],
     family = seatFamily[seat],
@@ -80,7 +81,7 @@ export function ScrimEvolutionLabView({
     losses = stat?.losses ?? 0,
     total = wins + losses;
   const past = client
-    ? (campaign?.generations.slice(0, g + 2).flatMap((r) => (r.evaluation ? [r.evaluation] : [])) ?? [])
+    ? (campaign?.generations.flatMap(r => r.generation <= g + 1 && r.evaluation ? [r.evaluation] : []) ?? [])
     : batches.slice(0, g + 1);
   const pts = past
     .flatMap((b, i) => {
@@ -147,7 +148,7 @@ export function ScrimEvolutionLabView({
           GENERATION <b>{String(g).padStart(2, '0')}</b>
         </div>
         <div className="gen-points">
-          {Array.from({ length: max + 1 }, (_, n) => (
+          {available.map(n => (
             <button
               key={n}
               className={(n === g ? 'selected ' : '') + (!client && n === 6 ? 'accident' : '')}

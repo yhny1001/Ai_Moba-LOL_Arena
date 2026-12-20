@@ -1295,7 +1295,9 @@
 .hotfix-note { padding: 8px 12px; background: #44352291; border-left: 2px solid var(--gold); }
 .hotfix-note summary { font-size: 12px; color: var(--gold); cursor: pointer; }
 .hotfix-note pre { max-height: 200px; overflow: auto; font: 11px/1.5 var(--mono); }
-.causal-drawer .reader { min-width: 0; }
+.causal-drawer .hotfix-note p { max-height: 7.75em; overflow: auto; overflow-wrap: anywhere; }
+.causal-drawer .reader { min-width: 0; flex: 1 0 clamp(320px, 46vh, 540px); }
+.causal-drawer .file-status { overflow-wrap: anywhere; gap: 5px; }
 .causal-drawer .code-scroll { height: auto; max-height: 38vh; }
 .highlight-toggle { font-size: 11px; color: var(--gold); white-space: nowrap; }
 .highlight-directory { position: absolute; bottom: calc(100% + 6px); right: 0; width: min(350px,100%); padding: 12px; }

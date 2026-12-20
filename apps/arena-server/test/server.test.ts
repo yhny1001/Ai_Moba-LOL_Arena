@@ -1,5 +1,5 @@
 import { once } from 'node:events';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { LOL_CATALOG } from '@arena/hero-catalog';
@@ -15,7 +15,7 @@ import {
   unpackMatchReplay,
 } from '@arena/protocol';
 import type { CampaignEvent, ScrimCampaignEngine, SeriesRecord } from '@arena/scrim-runner';
-import { DeterministicMockRiftSimulator } from '@arena/scrim-runner';
+import { DeterministicMockRiftSimulator, workspaceVersion } from '@arena/scrim-runner';
 import type { MatchSimulationRequest } from '@arena/protocol';
 import { modelOptionsFromEnv } from '../src/model-config.js';
 import { startArenaServer } from '../src/index.js';
@@ -47,6 +47,46 @@ async function progress(response: Response): Promise<CampaignEvent[]> {
     reader.releaseLock();
   }
 }
+it('serves archived series code by training seat, normalizing checkouts and excluding unreleased games', async () => {
+  const dataDir = await mkdtemp(join(tmpdir(), 'arena-archive-'));
+  const root = join(dataDir, 'series', 'cup');
+  const server = await startArenaServer({ dataDir, port: 0, allowLiveApi: false });
+  const url = server.url + '/api/series/cup';
+  const get = (g: number, id = 'B2') => fetch(url + '/games/' + g + '/seats/' + id);
+  try {
+    const games = [];
+    for (let i = 1; i <= 3; i++) {
+      const dir = join(root, 'workspaces', 'game-' + i, 'B2');
+      const code = 'module.exports = ' + i + ';\n';
+      await mkdir(dir, { recursive: true });
+      await writeFile(join(dir, 'index.js'), code.replace('\n', '\r\n'));
+      const version = workspaceVersion({ 'index.js': code }, 'v7');
+      games.push({ gameNumber: i, winner: 'red', telemetry: { generation: 7, seats: {
+        [i === 1 ? 'B2' : 'R2']: { trainingSeat: 'B2', version },
+      } } });
+    }
+    const notes = join(root, 'intermissions', 'after-game-1');
+    await mkdir(notes, { recursive: true });
+    await writeFile(join(notes, 'code-evolution-summary.json'), JSON.stringify({
+      seats: [{ seatId: 'B2', summary: 'Changed route', expression: 'think' }],
+    }));
+    await writeFile(join(root, 'series.json'), JSON.stringify({ id: 'cup', games: games.slice(0, 2) }));
+    expect((await (await fetch(url)).json()).games[1]).toMatchObject({ archivedWorkspace: true });
+    const baseline = await (await get(1)).json();
+    expect(baseline).toMatchObject({ previousVersion: null, changedFiles: [] });
+    const current = await (await get(2)).json();
+    expect(current).toMatchObject({ previousVersion: baseline.version, summary: 'Changed route',
+      files: { 'index.js': 'module.exports = 2;\n' }, changedFiles: [{ path: 'index.js', kind: 'modify' }] });
+    expect(current.changedFiles[0].unifiedDiff).toContain('-module.exports = 1;\n+module.exports = 2;');
+    expect((await get(3)).status).toBe(404);
+    expect((await get(0)).status).toBe(400);
+    expect((await get(1, 'B9')).status).toBe(400);
+  } finally {
+    await server.close();
+    await rm(dataDir, { recursive: true, force: true });
+  }
+});
+
 it('serves a complete local training and BO5 workflow over HTTP, SSE, WS and ranged replay frames', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'arena-http-')),
     fake = vi.fn<typeof fetch>();
@@ -167,6 +207,10 @@ it('serves a complete local training and BO5 workflow over HTTP, SSE, WS and ran
     const unpacked = unpackMatchReplay(manifest, buffer);
     expect(MatchReplayPackageSchema.safeParse(unpacked).success).toBe(true);
     expect(readReplaySnapshot(unpacked.frames.chunks, 205).size).toBeGreaterThanOrEqual(10);
+    const saved = join(dir, 'campaigns', 'spring', 'generations');
+    await rename(join(saved, '0'), join(saved, '.archived'));
+    const partial = await (await get('/campaigns/spring')).json();
+    expect(partial.generations.map((r: { generation: number }) => r.generation)).toEqual([1, 2]);
     const stillOpen = await get('/campaigns/spring/events');
     const wsClose = once(ws, 'close');
     await server.close();

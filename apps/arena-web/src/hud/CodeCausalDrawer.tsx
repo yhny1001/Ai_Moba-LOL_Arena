@@ -28,12 +28,18 @@ export function resolveSeatCode(seat: SeatId, roster: Roster, sides: Record<Side
     const match = resolveCampaignWorkspaceSeat(campaign, version, trainingSeat);
     if (match) base = { campaignId: campaign.id, ...match };
   }
-  return { trainingSeat, gameNumber: game?.gameNumber, hotfix, activeFix, base };
+  return { trainingSeat, gameNumber: game?.gameNumber, hotfix, activeFix, base,
+    archiveSeries: activeFix ? undefined : game?.archiveSeries };
 }
 
 export async function readSeatCode(client: ArenaClient | undefined, context: ReturnType<typeof resolveSeatCode>,
   version: string, seat: SeatId) {
   if (!client) return resolveOfflineWorkspaceSnapshot(version, seat);
+  if (context.archiveSeries && context.gameNumber) {
+    const snapshot = await client.archivedSeat(context.archiveSeries, context.gameNumber, context.trainingSeat);
+    if (snapshot.version !== version) throw Error('回放与工作区版本不一致');
+    return snapshot;
+  }
   const { base } = context;
   if (base) return client.seat(base.campaignId, base.generation, base.seat);
 }
@@ -73,7 +79,8 @@ export const CodeCausalDrawer = memo(function CodeCausalDrawer({ seat, entry, ch
   seat: SeatId; entry: Roster[SeatId]; champion: ChampionProfile; context: ReturnType<typeof resolveSeatCode>;
   snapshot?: SeatSnapshot; loading: boolean; error: string; close: () => void;
 }) {
-  const { hotfix, activeFix, trainingSeat, gameNumber } = context;
+  const { activeFix, trainingSeat, gameNumber, archiveSeries } = context;
+  const hotfix = context.hotfix ?? (archiveSeries && snapshot?.previousVersion ? snapshot : undefined);
   const workspace: SeatSnapshot | undefined = activeFix ? { ...activeFix, previousVersion: null } : snapshot;
   const source = activeFix ?? snapshot;
   const badges = useMemo(() => source && moduleBadges(source, champion.slug), [source, champion.slug]);
@@ -84,16 +91,19 @@ export const CodeCausalDrawer = memo(function CodeCausalDrawer({ seat, entry, ch
         <small>训练席 {trainingSeat} · {entry.workspaceVersion}</small></div></div>
     {badges && <div className="causal-badges"><b>{badges.count} 个活跃模块</b><span>{badges.strategy}</span></div>}
     {hotfix && gameNumber && <section className="hotfix-note"><h3>{gameNumber >= 2 ? `局间热修 · G${gameNumber - 1} → G${gameNumber}` : '赛前专项算法热修'}</h3><p>{hotfix.summary}</p>
-      <details><summary>统一差异 · {hotfix.changedFiles.length} 个文件</summary>
+      {hotfix.changedFiles.length > 0 && <details><summary>统一差异 · {hotfix.changedFiles.length} 个文件</summary>
         <div className="hotfix-changes">{hotfix.changedFiles.map(file => <pre key={file.path} aria-label={file.path}>
           {file.unifiedDiff.split('\n').map((line, i) => <span key={i}
             className={line.startsWith('+') ? 'added' : line.startsWith('-') ? 'removed' : undefined}>{line}{'\n'}</span>)}
         </pre>)}</div>
-      </details></section>}
-    {snapshot && <section className="generation-note"><h3>训练代际 · {snapshot.version}</h3><p>{snapshot.summary}</p></section>}
+      </details>}</section>}
+    {snapshot && !(archiveSeries && hotfix) && <section className="generation-note">
+      <h3>{archiveSeries ? gameNumber === 1 ? '赛前封盘 → G1' : '比赛存档' : '训练代际'} · {snapshot.version}</h3>
+      <p>{snapshot.summary}</p></section>}
     {loading && <small role="status">读取训练快照…</small>}
     {error && <small role="status">{error}</small>}
     {workspace && <CodeReader key={workspace.version + ':' + champion.slug} snapshot={workspace} initial="base.js"
-      featuredFile={badges?.strategy.endsWith('.js') ? badges.strategy : undefined}/>}
+      diff={!!archiveSeries && !!hotfix?.changedFiles.length}
+      featuredFile={(!archiveSeries || !hotfix?.changedFiles.length) && badges?.strategy.endsWith('.js') ? badges.strategy : undefined}/>}
   </aside>;
 });

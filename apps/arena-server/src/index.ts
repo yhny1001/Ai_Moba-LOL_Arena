@@ -287,9 +287,10 @@ export async function startArenaServer(options: ArenaServerOptions = {}) {
       }
       const campaign = await base.getCampaign(resourceId(id));
       if (n === 2 && get) {
-        const generations = await Promise.all(
-          Array.from({ length: campaign.currentGeneration + 1 }, (_, gen) => base.generation(campaign.id, gen, true)),
-        );
+        // Archived campaigns may only retain the generation locked for the series.
+        const saved = await base.generationNumbers(campaign.id);
+        const generations = await Promise.all(saved.filter(g => g <= campaign.currentGeneration)
+          .map(g => base.generation(campaign.id, g, true)));
         return json(res, 200, { ...campaign, generations, run: jobs.get(campaign.id) ?? null });
       }
       if (n === 3 && action === 'events' && get) {
@@ -334,7 +335,7 @@ export async function startArenaServer(options: ArenaServerOptions = {}) {
           return { id, score: s.score, campaignId: s.games[0]?.telemetry.campaignId,
             ...(typeof meta.bestOf === 'number' && { bestOf: meta.bestOf }),
             ...(meta.format === 'bo1' || meta.format === 'bo5' ? { format: meta.format } : {}),
-            hotfixEnabled: s.games.some(g => Object.keys(g.hotfixes ?? {}).length > 0),
+            hotfixEnabled: s.games.some(g => (g.gameNumber > 1 && g.archivedWorkspace) || Object.keys(g.hotfixes ?? {}).length > 0),
             savedAt: (await stat(join(series.seriesDirectory(id), 'series.json'))).mtimeMs };
         }));
         const running = Array.from(activeSeries).filter(([id]) => !archives.some(s => s.id === id)).map(([id, options]) => {
@@ -345,6 +346,13 @@ export async function startArenaServer(options: ArenaServerOptions = {}) {
           return { id, status: 'running', ...options, score };
         });
         return json(res, 200, [...archives, ...running]);
+      }
+      if (get && n === 6 && action === 'games' && segment === 'seats') {
+        const s = SeatIdSchema.safeParse(seat);
+        if (!s.success || !/^[1-5]$/.test(gen!)) throw new HttpError(400, 'Invalid game or seat');
+        const snapshot = await series.archivedSeat(resourceId(id), Number(gen), s.data);
+        if (!snapshot) throw new HttpError(404, 'Game workspace unavailable');
+        return json(res, 200, snapshot);
       }
       if (get && n === 3 && action === 'events') {
         const seriesId = resourceId(id);

@@ -35,6 +35,7 @@ export interface Game extends GameResult {
   playbooks?: Record<Side, CoachPlaybook>;
   source?: { campaignId: string; generation: number; trainingSeats: Partial<Record<SeatId, SeatId>> };
   hotfixes?: Partial<Record<SeatId, Omit<SeatSnapshot, 'previousVersion'>>>;
+  archiveSeries?: string;
 }
 export interface SeriesSummary {
   savedAt?: number;
@@ -128,7 +129,7 @@ export function summarizeSeries(series: Series): SeriesSummary {
     ...(series.bestOf !== undefined && { bestOf: series.bestOf }),
     ...(series.format !== undefined && { format: series.format }),
     score: series.score ?? computeSeriesSquadScore(series.games),
-    hotfixEnabled: series.games.some(g => Object.keys(g.hotfixes ?? {}).length > 0) };
+    hotfixEnabled: series.games.some(g => (g.gameNumber > 1 && g.archiveSeries) || Object.keys(g.hotfixes ?? {}).length > 0) };
 }
 function preferred<T extends { id: string; savedAt?: number }>(items: readonly T[], primary: string) {
   const newest = items.reduce<T | undefined>((best, row) =>
@@ -162,6 +163,7 @@ function seriesInfo(data: unknown): Series {
       }
       return {
         source,
+        ...(g.archivedWorkspace === true && { archiveSeries: String(s.id) }),
         ...(g.hotfixes !== undefined && { hotfixes }),
         gameNumber: Number(g.gameNumber),
         matchId: String(g.matchId),
@@ -428,8 +430,14 @@ export class ArenaClient {
       probe.postMessage(this.base);
     });
   }
-  async seat(id: string, g: number, seat: SeatId): Promise<SeatSnapshot> {
-    const raw = record(await this.get('campaigns/' + encodeURIComponent(id) + '/generations/' + g + '/seats/' + seat)),
+  seat(id: string, g: number, seat: SeatId) {
+    return this.readSeat('campaigns/' + encodeURIComponent(id) + '/generations/' + g + '/seats/' + seat);
+  }
+  archivedSeat(series: string, game: number, seat: SeatId) {
+    return this.readSeat('series/' + encodeURIComponent(series) + '/games/' + game + '/seats/' + seat);
+  }
+  private async readSeat(path: string): Promise<SeatSnapshot> {
+    const raw = record(await this.get(path)),
       { files, previousVersion, version, changedFiles, summary, expression, activeModuleCount, specialistChampions } = raw;
     const parsed = SeatGenerationSchema.parse({ previousVersion, version, changedFiles, summary, expression,
       activeModuleCount, specialistChampions });
