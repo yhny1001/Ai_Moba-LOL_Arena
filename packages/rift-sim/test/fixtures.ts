@@ -62,3 +62,14 @@ export function lolArena(blue: string, red: string, ally?: string, patch?: Parti
 export function statParityArena(blue: string, red: string, ally?: string, patch?: Partial<LolChampionSpec>) {
   return lolArena(blue, red, ally, patch, 'unsealed_spellbook', true);
 }
+
+export function highHealthDuel(slug: string, enemy = 'ezreal') {
+  const f = statParityArena(slug, enemy);
+  for (const hero of [f.h, f.e, f.other]) {
+    hero.items = { health: 5000, mana: 2000 };
+    refresh(hero, f.w.tick);
+    hero.hp = hero.maxHp;
+    hero.mana = hero.maxMana;
+  }
+  return f;
+}

@@ -45,7 +45,7 @@ it('gives Mini Gnar ranged 400-500 attack range, passive move speed, Q slow, Hyp
   h.mana = h.maxMana;
   advance(w, 1);
   expect(h.stats.attackRange).toBe(500);
-  expect(w.observation(h.seatId).myHeroSpec.E.castRangeByRank[0]).toBe(675);
+  expect(w.observation(h.seatId).myHeroSpec.E.castRangeByRank?.[0]).toBe(675);
   expect(w.skills.cast(h, { slot: 'W', targetPos: e.position })).toBe(true);
   expect(h.form?.p.formId).toBe('mega_gnar');
   expect(h.form?.p.transformGear?.id).toBe('titan_aura');

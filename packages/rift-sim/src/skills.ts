@@ -1,12 +1,13 @@
+import { pixAttack } from './hooks/lulu.js';
 import { advanced, airTarget, closeRecast, followup, openRecast, releaseAttack, stackMark } from './advanced.js';
 import { frozenCalculation, frozenValue } from './frozen-numbers.js';
-import { airborne, displaceFromSpell } from './displacement.js';
+import { airborne, displaceFromSpell, forceMove } from './displacement.js';
 import type { Part } from './hooks/types.js';
 
 import { LOL_S16_CONSTANTS, MAP_SIZE, RANGED_ATTACK_MIN_RANGE } from '@arena/protocol';
 import type { ItemId, SkillPrimitiveSpecV2, SkillSlot, SkillshotEntity, TickAction, Vec2 } from '@arena/protocol';
 import { castMayInterrupt, channelBarrage, chargeRequiresFullWindup, channelControlled, watchChannel } from './hooks/channel.js';
-import { BASIC_MISSILE_SPEED, activeKit, chargedSkillPower, chargeMultiplier, chargeProgress, chargeReleaseShape, cloudAdjustedSlow, face, hasMagazineMana, headingFromDelta, lolAttackWindupTicks, nextImpact, refresh, skillPower } from './entities.js';
+import { BASIC_MISSILE_SPEED, activeKit, blackShield, chargedSkillPower, chargeMultiplier, chargeProgress, chargeReleaseShape, cloudAdjustedSlow, face, hasMagazineMana, headingFromDelta, lolAttackWindupTicks, nextImpact, refresh, skillPower } from './entities.js';
 import type { CastToken as Token, DamageSpec, Hero, Unit } from './entities.js';
 import { activate, basicAttack, controlDuration, hastedCooldownTicks, heal, lethalSpell, mitigated, passive, revealOpening, s16CombatOps, shield, slow, unitSpellCallForHelp } from './combat.js';
 import { beginConquerorImpact, finishConquerorImpact, glacialSlowBps, onImmobilize, onRuneAid, onRuneAttackReset, runeSlowResistBps } from './keystones.js';
@@ -43,7 +44,8 @@ function dealsDirectDamage(p: Primitive) {
 type Line = Extract<Primitive, { id: 'P01' | 'P02' | 'P03' | 'P11' | 'P16' }>;
 export interface Field {
   id: string; owner: Hero; primitiveId: Primitive['id']; position: Vec2; velocity: Vec2; geometry: SkillshotEntity['geometry'];
-  zone?: { spec: Extract<Primitive, { id: 'P19' }>; rank: number; token: Token };
+  stopDash?: (h: Hero,start: Vec2,next: Vec2) => boolean;
+  zone?: { spec: Extract<Primitive, { id: 'P19' }>; rank: number; token: Token; factor?: (u: Unit) => number };
   slot?: SkillSlot | null; expires: number; impact: number; index: number; warned?: Set<number>;
 }
 export interface Missile extends Field {
@@ -96,19 +98,22 @@ export class SkillSystem {
       !this.resisted(u, f.zone.token, observeOnly);
   }
   grounded(h: Hero, observeOnly = false): boolean {
-    return this.zones.length > 0 && this.zones.some(f => f.zone?.spec.grounding && this.insideZone(f, h, observeOnly));
+    if (blackShield(h,this.w.tick)) return false;
+    return (h.marks.grounded?.expiresTick ?? 0) > this.w.tick || this.zones.length > 0 && this.zones.some(f => f.zone?.spec.grounding && this.insideZone(f, h, observeOnly));
   }
   groundingTicks(h: Hero): number {
-    let remaining = 0;
+    if (blackShield(h,this.w.tick)) return 0;
+    let remaining = Math.max(0,(h.marks.grounded?.expiresTick ?? 0) - this.w.tick);
     for (const f of this.zones) {
       if (f.zone?.spec.grounding && this.insideZone(f, h, true)) remaining = Math.max(remaining, f.expires - this.w.tick);
     }
     return remaining;
   }
   slowBps(u: Unit): number {
+    if (u.type === 'hero' && blackShield(u,this.w.tick)) return 0;
     let slow = u.slow > this.w.tick ? u.slowBps : 0;
     const resist = this.w.lolRules && u.type === 'hero' && u.passives.has('slow_resist') ? 0.75 : 1;
-    for (const f of this.zones) if (f.zone && this.insideZone(f, u)) slow = Math.max(slow, Math.round(f.zone.spec.slowBps * resist));
+    for (const f of this.zones) if (f.zone && !f.stopDash && this.insideZone(f, u)) slow = Math.max(slow, Math.round(f.zone.spec.slowBps * resist));
     if (this.w.lolRules && u.type === 'hero') {
       if (this.w.glacialZones.length) slow = Math.max(slow, Math.round(glacialSlowBps(this.w, u) * resist));
       const runeResist = runeSlowResistBps(u, this.w.tick);
@@ -216,7 +221,7 @@ export class SkillSystem {
       this.landed(h, u, token);
       if (token.slot) {
         if (u.hp && token.recast?.trigger === 'hit') openRecast(this.w, h, token.recast, token, u, u.position, rank);
-        if (h.spec.resourceType === 'energy' && !token.restored) {
+        if (h.spec.resourceType === 'energy' && h.spec.slug !== 'ambessa' && !token.restored) {
           h.mana = Math.min(h.maxMana, h.mana + 10); token.restored = true;
         }
         if (h.attackMarks) for (const {slot,primitive} of h.attackMarks) {
@@ -235,7 +240,7 @@ export class SkillSystem {
     const skillSlot = slot === 'Q' || slot === 'W' || slot === 'E' || slot === 'R';
     const spiritCast = !h.hp && skillSlot && (h.deathCastUntil ?? 0) > t;
     const stasisWindow = skillSlot && h.stasisWindow && h.stasisWindow.until > t && h.stasisWindow.slots.includes(slot) ? h.stasisWindow : undefined;
-    if ((!h.hp && !spiritCast) || (h.stasis > t && !stasisWindow)) return false;
+    if ((!h.hp && !spiritCast) || (h.stasis > t && !stasisWindow) || (h.stacks.eggnivia_until ?? 0) > t) return false;
     let witnesses = 0;
     const summoner = slot === 'SUMMONER_1' || slot === 'SUMMONER_2' ? h.summoners[slot === 'SUMMONER_1' ? 0 : 1].spell : null;
     const controlled = h.lolRules && (h.taunted > t || h.suppressed > t || h.polymorphed > t);
@@ -323,7 +328,8 @@ export class SkillSystem {
       const releasePassenger = stage && slot === 'R' && !!h.carrying;
       const magazine = hasMagazineMana(h);
       const freeR = h.lolRules && slot === 'R' && (h.marks.guillotine_reset?.expiresTick ?? 0) > t;
-      const baseCost = stage || spiritCast || freeR || h.spec.resourceType === 'none' || (h.spec.resourceType === 'ammo' && !magazine) ? 0 : skill.manaCostByRank[rank - 1]!;
+      const baseCost = stage ? h.hooks?.recastCost?.(slot, h) ?? 0 :
+        spiritCast || freeR || h.spec.resourceType === 'none' || (h.spec.resourceType === 'ammo' && !magazine) ? 0 : skill.manaCostByRank[rank - 1]!;
       const cost = baseCost > 0 && h.lolRules ? Math.round(baseCost * s16SpellManaCostMultiplier(h, t)) : baseCost;
       const available = magazine ? h.stats.mana - w.spellManaSpent[h.index]! : h.mana;
       if (!rank || h.lolRules && skill.passiveOnly || (!stage && state.cooldownTicks) || state.charges === 0 || available < cost ||
@@ -334,7 +340,9 @@ export class SkillSystem {
         const towerCharge = h.spec.slug === 'tristana' && slot === 'E' && target?.type === 'structure' && target.kind === 'turret';
         if (!target?.hp || (h.lolRules && target.type === 'structure' && !towerCharge)) return false;
         const ranges = skill.castRangeByRank;
-        const range = ranges && (!first.range || first.range === ranges[0]) ? ranges[rank - 1] ?? first.range : first.range;
+        let range = ranges && (!first.range || first.range === ranges[0]) ? ranges[rank - 1] ?? first.range : first.range;
+        if (h.lolRules && h.spec.slug === 'cho_gath' && slot === 'R')
+          range += Math.round(Math.min(frozenValue(h, 'R', 'MaxBonusCastRange'), frozenValue(h, 'R', 'CastRangePerStack') * (h.stacks.feast ?? 0)));
         if (range && distance2(h.position, target.position) > (range + target.radius) ** 2) return false;
         if (skill.targetTeam === 'ally' && target.side !== h.side || skill.targetTeam === 'enemy' && target.side === h.side) return false;
       }
@@ -614,12 +622,29 @@ export class SkillSystem {
             const center = {...h.position}, radius = p.length / 2;
             if (impact) for (const enemy of w.enemiesIn(h,center,radius))
               this.hit(h,enemy,impact,rank,token);
+            if (h.lolRules && h.spec.slug === 'jarvan_iv' && h.hp) {
+              openRecast(w, h, {
+                ...p, id: 'P23', kind: 'RECAST_FOLLOWUP', trigger: 'cast',
+                windowTicks: p.durationTicks, minRecastTicks: 15, cooldownMode: 'on_cast',
+                followup: { kind: 'detonate', radius, damage: { type: 'physical', base: 0, perRank: 0, attackDamageBps: 0, abilityPowerBps: 0 } }
+              },
+                token, null, center, rank);
+            }
+            // Keep the boundary clear before enabling collision for the new ring.
+            if (h.lolRules && h.spec.slug === 'jarvan_iv') for (const u of w.enemiesIn(h, center, radius + p.width / 2)) {
+              if (u.type !== 'hero' && u.type !== 'minion') continue;
+              const d = Math.sqrt(distance2(center, u.position)), clearance = p.width / 2 + u.radius;
+              if (d <= radius - clearance || d >= radius + clearance || token.blocked?.has(u.index)) continue;
+              const goal = toward(center, u.position, radius + (d <= radius ? -1 : 1) * (clearance + 8));
+              forceMove(w, h, u, w.nav.landing(u.position, goal, true), 3);
+              if (u.forcedMove?.source === h && u.forcedMove.start === w.tick) u.forcedMove.overTerrain = true;
+            }
             const segments = 16;
             const vertices = Array.from({length:segments}, (_,i) => point(center.x + radius*Math.cos(2*Math.PI*i/segments), center.y + radius*Math.sin(2*Math.PI*i/segments)));
             for (let i=0;i<segments;i++) {
               const a=vertices[i]!,b=vertices[(i+1)%segments]!,width=p.width;
               const f=this.field(h,p.id,center,{shape:'wall',from:a,to:b,width},w.tick+p.durationTicks);
-              this.barriers.push({...f,a,b,width,cells:w.nav.addWall(a,b,width)});
+              this.barriers.push({ ...f, slot: token.slot, a, b, width, cells: w.nav.addWall(a, b, width) });
             }
           };
           break;
@@ -676,8 +701,6 @@ export class SkillSystem {
                 const full = skillPower(h, beamDamage, rank, u);
                 return full > 0 ? skillPower(h, pveSpec, rank, u) / full : 0.5;
               };
-            } else if (h.lolRules && h.spec.slug === 'draven') {
-              m.impactPower = () => Math.max(0.5, 1 - 0.05 * Math.max(0, m.seen.size - 1));
             }
           } else {
             const end = toward(origin, aim, p.range);
@@ -708,6 +731,7 @@ export class SkillSystem {
     const galioShield = h.lolRules && h.spec.slug === 'galio' && c.slot === 'W' ? skill.primitives.find(p => p.id === 'P06') : undefined;
     const shape = galioShield ?? (h.lolRules ? chargeReleaseShape(skill.primitives) : undefined);
     h.charge = null;
+    if (h.hooks?.releaseCharge) { h.hooks.releaseCharge(this.w,h,c,aim); return; }
     if (shape) {
       token.chargeDamage = { channel: c.p, fraction };
       if (shape.id === 'P02') this.launch(h, shape, aim, c.rank, token, range);
@@ -762,9 +786,13 @@ export class SkillSystem {
     if (h.attackAt && h.attackAt <= t) {
       const target = h.attackTarget, opening = h.attackOpening; h.attackAt = 0; h.attackOpening = null;
       if (target?.hp && (!h.lolRules || h.reloadUntil <= t && h.blinded <= t && !w.untargetableFrom(target, h)) && w.fog.visibleTo(h, target)) {
+        // An enhanced melee reach can exceed the usual 80-unit release tolerance.
+        // Read it before releaseAttack consumes the last charge. The two margins do not stack.
+        const reach = Math.max(h.stats.attackRange + 80, h.hooks?.attackReach?.(w, h, target) ?? 0);
         const attack = h.spec.resourceType || h.empower ? releaseAttack(w,h,true,target) : undefined;
         const delivery = h.hooks?.attackRelease?.(w, h, target);
         if (h.hooks?.replaceAttack?.(w, h, target)) return false;
+        if (h.spec.slug === 'lulu' || h.marks.pix) pixAttack(w,h,target);
         if (delivery === 'on_landing' && h.dash) {
           const land = h.dash.landing;
           h.dash.landing = () => {
@@ -774,15 +802,21 @@ export class SkillSystem {
               basicAttack(w, h, target, opening, attack);
           };
         } else if (h.stats.attackRange >= RANGED_ATTACK_MIN_RANGE) this.launch(h, null, target.position, 1, { slot: null, hit: false, opening, attack }, undefined, target);
-        else if (distance2(h.position, target.position) <= (h.stats.attackRange + target.radius + 80) ** 2) basicAttack(w, h, target, opening, attack);
+        else if (distance2(h.position, target.position) <= (reach + target.radius) ** 2) basicAttack(w, h, target, opening, attack);
       }
     }
     const d = h.dash; if (!d) return false;
     if (d.track?.hp) d.end = w.nav.landing(h.position, d.track.position, d.through);
     const start = { ...h.position }, next = point(start.x + (d.end.x - start.x) / d.remaining, start.y + (d.end.y - start.y) / d.remaining);
+    if (!d.unstoppable && this.zones.length) {
+      for (const field of this.zones)
+        if (field.stopDash && field.expires>t && field.owner.side!==h.side && field.stopDash(h,start,next)) return false;
+    }
     d.remaining--;
     if (w.nav.forSide(h.side).isWalkable(next) && (d.through || w.nav.forSide(h.side).clear(start, next))) w.place(h, next);
     h.hooks?.moved?.(h, Math.round(Math.sqrt(distance2(start, h.position))));
+    d.onStep?.(start,h.position);
+    if (d.captive?.hp && d.captive.suppressed > t) w.place(d.captive,{...h.position});
     if (d.damage || d.control) {
       for (const u of w.enemiesIn(h, h.position, Math.sqrt(distance2(start, h.position)) + 100)) {
         if (d.hit.has(u.index) || segmentDistance2(u.position, start, h.position) > (u.radius + 45) ** 2) continue;
@@ -855,7 +889,7 @@ export class SkillSystem {
           !m.interceptUnits && m.owner.lolRules && u.type === 'structure') return;
         if (m.interceptUnits === 'champion_structure_epic' && u.type !== 'hero' && u.type !== 'structure' &&
             !(u.type === 'monster' && (u.kind === 'baron' || u.kind === 'herald' || u.kind === 'voidgrubs' || u.kind.endsWith('dragon')))) return;
-        if (jhinW && u.type === 'ward') return;
+        if (u.type === 'ward' && (jhinW || m.owner.lolRules && (p.id === 'P03' && !m.onContact || u.owner.spec.slug === 'jarvan_iv' && u.castSlot === 'E'))) return;
         if (u.side === m.owner.side || m.seen.has(u.index) || (m.interceptHeroes && u.type !== 'hero') || (m.homing && !m.interceptHeroes && !m.interceptUnits && u !== m.homing) || (p.id === 'P02' && p.heroesOnly && u.type !== 'hero') ||
             (u.type === 'hero' && (u.stasis > w.tick || w.untargetableFrom(u, m.owner))) || segmentDistance2(u.position, start, next) > (u.radius + width / 2) ** 2) return;
         const forward = (u.position.x - start.x) * m.dx + (u.position.y - start.y) * m.dy;
@@ -881,6 +915,7 @@ export class SkillSystem {
       w.emit({ kind: 'missile_blocked', tick: w.tick, position: point(start.x + (next.x-start.x)*blocked, start.y + (next.y-start.y)*blocked),
         missileId: m.id, blockerId: blocker.id });
       const guard = blocker.owner;
+        if (guard.spec.slug === 'mel') guard.hooks?.projectileBlock?.(w,guard,m.owner);
       if (guard.spec.slug === 'braum' && !m.seen.has(guard.index)) {
         // Unbreakable redirects the impact (including its control) before retiring the missile.
         guard.stacks.intercept = guard.stacks.firstBlock ? 0 : 10000 - Math.round(frozenValue(guard,'E','ShieldFacingDRAmount') * 100);
@@ -918,7 +953,10 @@ export class SkillSystem {
     if (hit && p.id === 'P03' && (u.type === 'hero' || u.type === 'minion')) {
       if (u.type === 'hero') { if (!m.threatened.has(u.index)) u.bill.hookExposure.attempts++; u.bill.hookExposure.hits++; }
       if (u.hp) {
+        const prior = u.forcedMove;
         displaceFromSpell(w, m.owner, u, toward(u.position, m.owner.position, Math.min(p.pullDistance, Math.sqrt(distance2(u.position, m.owner.position)))), Math.min(8, p.stunTicks));
+        if (w.lolRules && u.forcedMove === prior) return;
+        if (u.forcedMove && m.owner.spec.slug === 'blitzcrank') u.forcedMove.overTerrain = true;
         u.stunned = Math.max(w.lolRules ? u.stunned : 0, w.tick + controlDuration(u, p.stunTicks));
         if (w.lolRules) { onImmobilize(w, m.owner, u); s16OnControlApplied(w, m.owner, u, s16CombatOps); }
       }
@@ -965,7 +1003,7 @@ export class SkillSystem {
         const { spec, rank, token } = f.zone;
         for (const u of this.w.enemiesIn(f.owner, f.position, spec.radius))
           if (this.insideZone(f, u)) {
-            this.hit(f.owner, u, spec.damage, rank, token, 1, spec.secondaryDamage);
+            this.hit(f.owner, u, spec.damage, rank, token, f.zone.factor?.(u) ?? 1, spec.secondaryDamage);
             if (this.w.lolRules && u.type === 'hero' && (spec.slowBps > 0 || spec.grounding))
               onRuneImpair(this.w, f.owner, u, Math.min(f.expires, t + spec.pulseIntervalTicks));
           }

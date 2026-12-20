@@ -8,7 +8,7 @@ import { onRuneMobility } from '../rune-effects.js';
 import { airborne, forceMove } from '../displacement.js';
 import { heal, shield, slow as applySlow } from '../combat.js';
 import type { Hero, Unit, CastToken, Deployable } from '../entities.js';
-import { isGroveCamp, nextImpact, opposite, refresh, skillPower } from '../entities.js';
+import { isGroveCamp, nextImpact, opposite, refresh } from '../entities.js';
 import { capsuleEntry, distance2, point, toward } from '../navigation.js';
 import { hardControl } from '../s16-mechanics.js';
 import type { RiftWorld } from '../world.js';
@@ -18,34 +18,75 @@ import type { ChampionHooks } from './types.js';
 
 export const choGath: ChampionHooks = {
   kill(w, h, u) {
-    if (u.type !== 'structure') {
-      heal(w, h, h, frozenCalculation(h, 'P', 'ChogathCarnivoreHeal'));
-      h.mana = Math.min(h.maxMana, h.mana + Math.round(frozenCalculation(h, 'P', 'ChogathCarnivoreMana')));
+    if (u.type === 'structure' || u.type === 'ward') return;
+    heal(w, h, h, frozenCalculation(h, 'P', 'ChogathCarnivoreHeal'));
+    h.mana = Math.min(h.maxMana, h.mana + Math.round(frozenCalculation(h, 'P', 'ChogathCarnivoreMana')));
+  },
+  canCast(_w, h, slot, u) {
+    return slot !== 'R' || (!!u && u.side !== h.side && u.type !== 'ward' && u.type !== 'structure');
+  },
+  attackReach(w, h) {
+    if (h.empower?.token.slot === 'E' && h.empower.until > w.tick) return h.stats.attackRange + frozenValue(h, 'E', 'AttackRangeIncrease');
+  },
+  attackImpact(w, h, u, attack) {
+    const e = attack?.empower;
+    if (e?.token.slot !== 'E') return;
+    const spec = h.spec.kit.E.primitives[0];
+    if (spec?.id !== 'P29' || !spec.onHitDamage) return;
+    const damage = { ...spec.onHitDamage, monsterCapByRank: [frozenValue(h, 'E', 'ModifiedMonsterCap')] };
+    // One line per attack, even on a last hit. The primary is already at the point of impact.
+    const token = nextImpact(e.token);
+    if (u.hp) w.skills.hit(h, u, damage, e.rank, token);
+    const spike = w.skills.launch(h, {
+      ...spec, id: 'P02', kind: 'LINEAR_PIERCING_SHOT', damage, range: 650, width: 170, projectileSpeed: 85,
+      blockedByMinions: false, damageFalloffBps: 0, heroesOnly: false,
+    }, u.position, e.rank, token);
+    spike.seen.add(u.index);
+  },
+  hit(w, h, u, token) {
+    if (token.slot === 'Q') {
+      w.later(ticksAt(h, 'Q', 'e5'), () => {
+        if (u.hp) applySlow(w, u, 100 * frozenValue(h, 'Q', 'SlowAmountPercentage'), ticksAt(h, 'Q', 'e3'), h);
+      });
+    } else if (token.slot === 'E' && u.hp) {
+      const duration = ticksAt(h, 'E', 'SlowDuration'), amount = 100 * frozenValue(h, 'E', 'SlowAmountPercentage');
+      applySlow(w, u, amount, 5, h);
+      for (let t = 5; t < duration; t += 5) w.later(t, () => {
+        if (u.hp) applySlow(w, u, Math.round(amount * (duration - t) / duration), 5, h);
+      });
     }
   },
-  primitive({ w, h, token, rank, p, target }) {
-    if (token.slot !== 'R' || p.id !== 'P04' || !target) return;
-    if (target.type === 'structure' || target.side === h.side) return true;
-    const amount = target.type === 'hero' ? skillPower(h, p.damage, rank, target) : frozenCalculation(h, 'R', 'RMonsterDamage');
-    if (!w.skills.resisted(target, token)) {
-      w.damage(h, target, amount, 'true', 'spell', false, token);
-      const limited = target.type === 'minion' || (target.type === 'monster' && target.homeSide !== null);
-      if (!target.hp && (!limited || (h.stacks.smallFeasts ?? 0) < frozenValue(h, 'R', 'RMinionMaxStacks'))) {
-        if (limited) h.stacks.smallFeasts = (h.stacks.smallFeasts ?? 0) + 1;
-        h.stacks.feast = (h.stacks.feast ?? 0) + 1;
-        const hp = frozenValue(h, 'R', 'RHealthPerStack');
-        h.bonusPermHp += hp;
-        refresh(h, w.tick);
-        heal(w, h, h, hp);
-      }
+  primitive({ w, h, token, rank, p, target, aim }) {
+    if (p.id === 'P06' && p.control.kind === 'silence') {
+      const durationTicks = ticksAt(h, 'W', 'e2');
+      if (durationTicks === p.control.durationTicks) return;
+      w.skills.apply(h, { ...p, control: { ...p.control, durationTicks } }, aim, null, rank, token);
+      return true;
+    }
+    if (p.id === 'P29' && p.onHitDamage) {
+      w.skills.apply(h, { ...p, onHitDamage: undefined }, aim, null, rank, token);
+      return true;
+    }
+    if (token.slot !== 'R' || p.id !== 'P04') return;
+    if (!target?.hp || target.side === h.side || w.skills.resisted(target, token)) return true;
+    const amount = frozenCalculation(h, 'R', target.type === 'hero' ? 'RDamage' : 'RMonsterDamage', target, rank);
+    w.damage(h, target, amount, 'true', 'spell', false, token);
+    w.skills.landed(h, target, token);
+    const epic = target.type === 'monster' && ['baron', 'herald', 'voidgrubs', 'elemental_dragon', 'elder_dragon'].includes(target.kind);
+    const limited = target.type !== 'hero' && !epic;
+    if (!target.hp && (!limited || (h.stacks.smallFeasts ?? 0) < frozenValue(h, 'R', 'RMinionMaxStacks'))) {
+      if (limited) h.stacks.smallFeasts = (h.stacks.smallFeasts ?? 0) + 1;
+      h.stacks.feast = (h.stacks.feast ?? 0) + 1;
+      refresh(h, w.tick);
     }
     return true;
   },
   stats(h) {
-    h.stats.attackRange += Math.min(
-      frozenValue(h, 'R', 'MaxBonusAttackRange'),
-      Math.round(frozenValue(h, 'R', 'AttackRangePerStack') * (h.stacks.feast ?? 0)),
-    );
+    const stacks = h.stacks.feast ?? 0;
+    h.stacks['{8682fc00}'] = stacks; // BIN counter shared by Vorpal Spikes and Feast.
+    h.stats.health += stacks * frozenValue(h, 'R', 'RHealthPerStack');
+    h.stats.attackRange += Math.min(frozenValue(h, 'R', 'MaxBonusAttackRange'),
+      Math.round(frozenValue(h, 'R', 'AttackRangePerStack') * stacks));
   },
 };
 const surprise = new WeakSet<CastToken>();

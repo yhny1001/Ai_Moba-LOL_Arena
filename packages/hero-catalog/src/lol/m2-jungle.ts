@@ -24,10 +24,11 @@ export const m2Jungle = {
     'diver',
     'mid',
     {
-      Q: (s) => s.direction('punch_flurry', s.snipe('physical', s.value('MinDashRange'), 725, 25, Math.round(s.value('MaxDamageMult') * 10000)),
+      Q: (s) => s.direction('punch_flurry', {...s.snipe('physical', s.value('MinDashRange'), 725, 25, Math.round(s.value('MaxDamageMult') * 10000)),
+          selfSlowBps: s.value('SelfSlow')*100},
         s.charge(s.formula('physical', 'MaxDamageTooltip'), 725, 95, 15)),
       W: (s) => s.unit('punch_flurry', { ...s.mark('denting_blows', 3, 80,
-        { kind: 'damage', damage: s.formula('physical', 'TotalDamageTooltip') }), attackTrigger:'always', spellStacks:['Q'], range: 125 }),
+        { kind: 'damage', damage: {...s.formula('physical', 'TotalDamageTooltip'),monsterCapByRank:s.values('MonsterDamageCap')} }), attackTrigger:'always', spellStacks:['Q'], range: 125 }),
       E: (s) => s.self('punch_flurry', s.empower(s.attackBonus('physical', 'TotalDamageTooltip'), 120)),
       R: (s) => s.unit('unstoppable_ram', s.charge('physical', 800, 180, 26)),
     },

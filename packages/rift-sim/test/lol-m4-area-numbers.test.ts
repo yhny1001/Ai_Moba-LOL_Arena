@@ -60,6 +60,7 @@ describe('16.23.1 deployed and multi-impact spell numbers', () => {
   it('Mel uses the rank-zero 50 + 2 per mark execute before she learns her ultimate', () => {
     const { w, h, e } = duel('mel', 'ezreal', 'unsealed_spellbook');
     h.skills.R.rank = 0;
+    e.stats.magicResist = 0; // Isolate the 52 raw magic damage breakpoint.
     e.hp = 55;
     w.damage(h, e, 1, 'true', 'spell');
     expect(e.hp).toBe(54);

@@ -2,7 +2,7 @@ import { LOL_S16_CONSTANTS } from '@arena/protocol';
 import type { HardControlKind } from '@arena/protocol';
 import { controlDuration, slow } from './combat.js';
 import type { Hit } from './combat.js';
-import { face, refresh } from './entities.js';
+import { blackShield, face, refresh } from './entities.js';
 import type { Hero, Unit } from './entities.js';
 import { fleetMovement, onImmobilize } from './keystones.js';
 import { distance2 } from './navigation.js';
@@ -66,7 +66,7 @@ export function hardControl(w: RiftWorld, source: Hero, u: Unit, kind: HardContr
     return;
   }
   if (!u.hp || ticks <= 0 || source.side === u.side || (u.type === 'hero' &&
-      (u.stasis > w.tick || u.hooks?.controlImmune?.(w,u) || w.untargetableFrom(u, source)))) return;
+      (u.stasis > w.tick || blackShield(u,w.tick) || u.hooks?.controlImmune?.(w,u) || w.untargetableFrom(u, source)))) return;
   const t = w.tick, until = t + (kind === 'suppress' ? ticks : controlDuration(u, ticks, t));
   if (kind === 'stun') u.stunned = Math.max(u.stunned, until);
   else if (kind === 'root' && u.type === 'hero') u.rooted = Math.max(u.rooted, until);

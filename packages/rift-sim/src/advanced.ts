@@ -44,7 +44,6 @@ export function stackMark(w: RiftWorld, h: Hero, u: Unit, p: Part<'P22'>, rank: 
   const e = p.effect;
   if (e.kind !== 'buff') delete u.marks[p.markId];
   if (count < p.maxStacks || e.kind !== 'buff') procMark(w, h, u, p.markId, stacks);
-  h.hooks?.markProc?.(w, h, u, p.markId);
   if (e.kind === 'damage') damageFromMark(w, h, u, skillPower(h, e.damage, rank, u), e.damage.type,
     h.lolRules && slot ? activeKit(h)[slot].targeting : null);
   else if (e.kind === 'heal') heal(w, h, h, e.amount);
@@ -54,6 +53,8 @@ export function stackMark(w: RiftWorld, h: Hero, u: Unit, p: Part<'P22'>, rank: 
     w.later(e.durationTicks, () => { if (!h.marks[e.buffId] || h.marks[e.buffId] === buff) refresh(h, w.tick); });
   } else if (w.lolRules) hardControl(w, h, u, e.kind, e.durationTicks);
   else if (e.kind === 'stun') u.stunned = Math.max(u.stunned, w.tick + controlDuration(u, e.durationTicks));
+  // Debuffs gained on a proc modify subsequent hits, not the damage that triggered them.
+  h.hooks?.markProc?.(w, h, u, p.markId);
 }
 export function openRecast(w: RiftWorld, h: Hero, p: Part<'P23'>, token: CastToken, target: Unit | null, pos: Vec2, rank: number) {
   const slot = token.slot;
@@ -91,7 +92,7 @@ export function followup(w: RiftWorld, h: Hero, slot: SkillSlot, entry: Recast, 
   if (f.kind === 'dash_to_mark' && (!target?.hp || (!forced && w.skills.grounded(h)) ||
       (f.maxRange !== undefined && distance2(h.position, target.position) > f.maxRange ** 2))) return false;
   if (f.kind === 'swap' && f.anchor === 'companion' && !entry.token.anchor?.hp) return false;
-  const cost = forced ? 0 : (h.hooks?.recastCost?.(slot) ?? 0);
+  const cost = forced ? 0 : (h.hooks?.recastCost?.(slot, h) ?? 0);
   if (h.mana < cost) return false;
   h.mana -= cost;
   const token: CastToken = h.lolRules ? { slot, hit: false, rank, stage: 1, caster: h, opening: aim ? revealOpening(w, h) : null,

@@ -1,6 +1,9 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { spawnMinion } from '../src/battlefield.js';
-import { advance, statParityArena } from './fixtures.js';
+import { basicAttack } from '../src/combat.js';
+import type { Hero } from '../src/entities.js';
+import { advance, highHealthDuel, statParityArena } from './fixtures.js';
+import { cast, place, step } from './lol-world-fixture.js';
 
 it.each([55, 65, 75])('cleanses Alistar and reduces non-true damage by %i percent for 7 seconds', reduction => {
   const { w, h, e } = statParityArena('alistar', 'darius');
@@ -287,4 +290,222 @@ it.each([true, false])('turns Zeri W into a delayed multi-target beam only at a 
   advance(w, 21);
   expect(e.slow).toBeGreaterThan(w.tick);
   expect(other.hp < other.maxHp).toBe(wall);
+});
+
+it('Ambessa E repeats only if her player actually directs a dash', () => {
+  const { w, h, e } = highHealthDuel('ambessa');
+  let hits = 0;
+  e.afterHit = () => { hits++; };
+  cast(w, h, 'E');
+  expect(e.slowBps).toBe(9900);
+  advance(w, 9);
+  expect(hits).toBe(1);
+  expect(e.slowBps).toBeLessThan(9900);
+  h.skills.E.cooldownTicks = 0;
+  step(w, 8, { B1: { move: { mode: 'step_dir', dir: { x: 1, y: 0 } }, cast: { slot: 'E' } } });
+  expect(hits).toBe(3);
+});
+
+it('Ambessa R selects only the farthest champion, suppresses then slams', () => {
+  const { w, h, e, other } = highHealthDuel('ambessa');
+  place(w, other, 8500);
+  cast(w, h, 'R', undefined, other.position);
+  advance(w, 16);
+  expect(other.suppressed).toBeGreaterThan(w.tick);
+  expect(e.hp).toBe(e.maxHp);
+  expect(h.position.x).toBeGreaterThan(other.position.x);
+  advance(w, 15);
+  expect(other.stunned).toBeGreaterThan(w.tick);
+  expect(other.hp).toBeLessThan(other.maxHp);
+});
+
+it('Cease and Desist tracks a moving champion through a bystander and an anti-dash zone', () => {
+  const { w, h, e, other } = statParityArena('vi', 'poppy'); place(w, e, 8300); place(w, other, 7870);
+  cast(w, e, 'W'); cast(w, h, 'R', e); advance(w, 7);
+  expect(w.skills.cast(h, { slot: 'Q', targetUnitId: e.id, targetPos: e.position })).toBe(false); place(w, e, 8300, 8400); advance(w, 7);
+  expect(other.hp).toBeLessThan(other.maxHp); expect(e.airborneUntil).toBeGreaterThan(w.tick);
+  expect(w.skills.grounded(h, true)).toBe(false); expect(h.hp).toBe(h.maxHp);
+});
+
+it('Cho Gath Q slows on landing and W applies its ranked silence', () => {
+  const { w, h, e } = highHealthDuel('cho_gath');
+  cast(w, h, 'Q', undefined, e.position);
+  advance(w, 34);
+  expect(e.slowBps).toBe(6000);
+  expect(e.slow).toBeGreaterThan(w.tick);
+  h.skills.W.rank = 5;
+  cast(w, h, 'W', undefined, e.position);
+  expect(e.silenced).toBe(w.tick + 40);
+});
+
+it('Double Daggers applies two separate full hits and reduced damage to secondary targets', () => {
+  const { w, h, e, other } = statParityArena('xayah', 'ashe');
+  place(w, other, 8180);
+  e.stats.armor = other.stats.armor = 0;
+  const calls = vi.spyOn(w, 'damage');
+  cast(w, h, 'Q', e); advance(w, 20);
+  const hits = (v: Hero) => calls.mock.calls.filter(a => a[0] === h && a[1] === v && a[6]?.slot === 'Q').map(a => a[2]);
+  expect(hits(e)).toEqual([45, 45]); expect(hits(other)).toEqual([22.5, 22.5]);
+});
+
+it('Facebreaker stuns only with enemies on both sides, and the Show Stopper suppresses and carries', () => {
+  const { w, h, e, other } = statParityArena('sett', 'ashe'); place(w, other, 7390);
+  cast(w, h, 'E', e); advance(w, 6);
+  expect(e.stunned).toBeGreaterThan(w.tick); expect(other.stunned).toBeGreaterThan(w.tick);
+  advance(w, 21); place(w, e, 7850);
+  cast(w, h, 'R', e); advance(w, 7);
+  expect(e.suppressed).toBeGreaterThan(w.tick); expect(w.skills.cast(e, { slot: 'AA', targetUnitId: h.id, targetPos: h.position })).toBe(false);
+  expect(e.position.x).toBe(h.position.x);
+  advance(w, 8); expect(e.suppressed).toBeLessThanOrEqual(w.tick); expect(e.position.x).toBeGreaterThan(7900);
+});
+
+it('Heroic Charge damages on contact and a second time only against terrain', () => {
+  for (const wall of [false, true]) {
+    const { w, h, e } = statParityArena('poppy', 'ashe');
+    place(w, e, 7820); e.stats.armor = 0;
+    if (wall) w.nav.addWall({ x: 8050, y: 7700 }, { x: 8050, y: 8300 }, 65);
+    const trace = vi.spyOn(w, 'damage');
+    cast(w, h, 'E', e);
+    expect(e.hp).toBe(e.maxHp);
+    advance(w, 14);
+    const hits = trace.mock.calls.filter(a => a[0] === h && a[1] === e && a[3] === 'physical');
+    expect(hits).toHaveLength(wall ? 2 : 1);
+    expect(e.stunned > w.tick).toBe(wall);
+  }
+});
+
+it('Justice Punch stops on the first enemy and cannot punch through a wall', () => {
+  for (const blocked of [true, false]) {
+    const { w, h, e, other } = statParityArena('galio', 'ashe');
+    place(w, e, 8040); place(w, other, 8200);
+    if (blocked) w.nav.addWall({ x: 7780, y: 7700 }, { x: 7780, y: 8300 }, 65);
+    expect(w.skills.cast(h, { slot: 'E', targetPos: e.position })).toBe(true); advance(w, 12);
+    expect(e.airborneUntil > w.tick).toBe(!blocked); expect(other.hp).toBe(other.maxHp);
+    if (blocked) expect(h.position.x).toBeLessThan(7780);
+  }
+});
+
+it('Lulu Q has a second bolt from Pix and discounts repeat contacts', () => {
+  const { w, h, e } = statParityArena('lulu', 'ashe');
+  const log = vi.spyOn(w, 'damage'); cast(w, h, 'Q', e); advance(w, 10);
+  expect(log.mock.calls.filter(a => a[0] === h && a[1] === e && a[6]?.slot === 'Q').map(a => a[2])).toEqual([60, 30]);
+  expect(e.slow).toBeGreaterThan(w.tick);
+});
+
+it('Morgana root follows rank and Tormented Shadow refunds only on Soul Siphon healing', () => {
+  const { w, h, e } = statParityArena('morgana', 'ashe');
+  h.skills.Q.rank = 5; h.hp -= 100; h.skills.W.cooldownTicks = 200;
+  cast(w, h, 'Q', e); advance(w, 12);
+  expect(e.rooted).toBeGreaterThanOrEqual(65); expect(h.skills.W.cooldownTicks).toBeLessThan(188);
+});
+
+it('Pantheon R lands at the selected destination beyond a bystander without knocking up either enemy', () => {
+  const { w, h, e, other } = highHealthDuel('pantheon');
+  place(w, other, 10400);
+  const target = { ...other.position };
+  expect(h.hooks?.armorPenetrationBps?.(h, w.tick)).toBe(1000);
+  cast(w, h, 'R', undefined, target);
+  advance(w, 38);
+  expect(h.position.x).toBe(7600);
+  expect(other.hp).toBe(other.maxHp);
+  advance(w, 52);
+  expect(Math.abs(h.position.x - target.x)).toBeLessThan(100);
+  expect(e.hp).toBe(e.maxHp);
+  expect(other.hp).toBeLessThan(other.maxHp);
+  expect(w.events.some(x => x.kind === 'airborne')).toBe(false);
+});
+
+it('Pantheon W leaps over a bystander to stun just the target and primes an empowered triple strike', () => {
+  const { w, h, e, other } = highHealthDuel('pantheon');
+  place(w, e, 8100);
+  place(w, other, 7780);
+  const hits: string[] = [];
+  e.afterHit = (_s, _u, _n, k) => { hits.push(k); };
+  cast(w, h, 'W', e);
+  advance(w, 8);
+  expect(e.stunned).toBeGreaterThan(w.tick);
+  expect(e.airborneUntil).toBe(0);
+  expect(other.hp).toBe(other.maxHp);
+  expect(other.airborneUntil).toBe(0);
+  basicAttack(w, h, e);
+  expect(hits.filter(k => k === 'attack')).toHaveLength(3);
+  expect(h.stacks.mortal_will).toBe(3);
+});
+
+it('Rebuttal expands to protect a nearby ally and fires back after the nova', () => {
+  const { w, h, e, ally } = statParityArena('mel', 'ezreal', 'ashe');
+  place(w, e, 8230); place(w, ally, 7790);
+  cast(w, h, 'W'); advance(w, 5);
+  const saved = ally.shield;
+  expect(saved).toBeGreaterThan(0);
+  cast(w, e, 'Q', ally); advance(w, 23);
+  expect(ally.shield).toBe(saved); expect(e.hp).toBeLessThan(e.maxHp);
+});
+
+it('Sivir Q strikes once on each leg, W bounces to a different target without boosting the first hit', () => {
+  const { w, h, e, other } = highHealthDuel('sivir');
+  const hits: string[] = [];
+  e.afterHit = (_w, _s, _n, kind) => hits.push(kind);
+  cast(w, h, 'Q', undefined, e.position);
+  advance(w, 45);
+  expect(hits).toEqual(['spell', 'spell']);
+  place(w, other, 8100);
+  cast(w, h, 'W');
+  basicAttack(w, h, e);
+  advance(w, 8);
+  expect(hits.slice(2)).toEqual(['attack']);
+  expect(other.hp).toBeLessThan(other.maxHp);
+});
+
+it('Stand Aside displaces perpendicular to the missile and slows the target', () => {
+  const { w, h, e } = statParityArena('draven', 'ashe');
+  cast(w, h, 'E', e); advance(w, 16);
+  expect(e.position.y).not.toBe(8000); expect(e.slow).toBeGreaterThan(w.tick);
+});
+
+it('Steadfast Presence does not damage or ground idle targets and interrupts a crossing Vault Breaker', () => {
+  const { w, h, e } = statParityArena('poppy', 'vi');
+  cast(w, h, 'W'); advance(w, 1);
+  expect(e.hp).toBe(e.maxHp); expect(w.skills.grounded(e, true)).toBe(false);
+  place(w, e, 8300); cast(w, e, 'Q', h); advance(w, 23);
+  cast(w, e, 'Q', h); advance(w, 10);
+  expect(e.hp).toBeLessThan(e.maxHp); expect(h.hp).toBe(h.maxHp); expect(e.dash).toBeNull();
+  expect(w.skills.grounded(e, true)).toBe(true); advance(w, 41); expect(w.skills.grounded(e, true)).toBe(false);
+});
+
+it('Twitch R grants AD, fires one piercing shot and applies venom once per target', () => {
+  const { w, h, e, other } = highHealthDuel('twitch');
+  place(w, other, 8110);
+  const ad = h.stats.attackDamage;
+  cast(w, h, 'R');
+  expect(h.stats.attackDamage).toBe(ad + 30);
+  cast(w, h, 'AA', e);
+  advance(w, 19);
+  expect(e.marks.deadly_venom_B1?.stacks).toBe(1);
+  expect(other.marks.deadly_venom_B1?.stacks).toBe(1);
+  expect(e.maxHp - e.hp).toBeGreaterThan(other.maxHp - other.hp);
+  advance(w, 105);
+  expect(h.stats.attackDamage).toBe(ad);
+});
+
+it('Twitch W uses the actual clamped field for poison as well as slow', () => {
+  const { w, h, e, other } = highHealthDuel('twitch');
+  place(w, e, 8520); place(w, other, 9350);
+  cast(w, h, 'W', undefined, other.position);
+  expect(e.marks.deadly_venom_B1?.stacks).toBe(1);
+  expect(other.marks.deadly_venom_B1).toBeUndefined();
+});
+
+it.each(['blue-blue_buff', 'elemental-dragon', 'baron'])('Help, Pix! accepts a live %s as an enemy unit', id => {
+  const { w, h } = statParityArena('lulu', 'ashe');
+  const camp = w.monsters.find(m => m.id === id)!;
+  w.tick = camp.respawnAt - 1; advance(w, 1);
+  expect(camp.hp).toBeGreaterThan(0);
+  place(w, h, camp.position.x - 130, camp.position.y);
+  const hp = camp.hp;
+  expect(w.skills.cast(h, { slot: 'E', targetUnitId: camp.id })).toBe(true);
+  advance(w, 2);
+  expect(camp.hp).toBeLessThan(hp);
+  expect(camp.marks.pix?.sourceSeat).toBe(h.seatId);
+  expect(h.shield).toBe(0);
 });

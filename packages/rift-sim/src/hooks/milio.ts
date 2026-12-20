@@ -83,7 +83,7 @@ function kick(c: CastEffect, p: Part<'P01'>) {
   const refund = () => {
     if (refunded) return;
     refunded = true;
-    h.mana = Math.min(h.maxMana, h.mana + Math.round(h.spec.kit.Q.manaCostByRank[rank - 1]! * frozenValue(h, 'Q', 'RefundRatio', rank)));
+    h.mana = Math.min(h.maxMana, h.mana + Math.round((token.manaCost ?? h.spec.kit.Q.manaCostByRank[rank - 1]!) * frozenValue(h, 'Q', 'RefundRatio', rank)));
   };
   ball.onContact = (u) => {
     if (u.type === 'ward' || u.type === 'structure') return 'pierce';
@@ -197,6 +197,10 @@ export const milio: ChampionHooks = {
     if (slot === 'E' && target && (target.type !== 'hero' || target.side !== h.side)) return false;
     return slot !== 'W' || (camps.get(h)?.nextCommand ?? 0) <= w.tick;
   },
+  cast(_w, h, slot) {
+    // Haste shortens recharge, not the static lock between the two charges.
+    if (slot === 'E') h.skills.E.cooldownTicks = h.spec.kit.E.cooldownTicksByRank[h.skills.E.rank - 1]!;
+  },
   primitive(c) {
     const { w, h, p, token, rank, target } = c;
     if (token.slot === 'Q' && p.id === 'P01') { kick(c, p); return true; }
@@ -206,11 +210,15 @@ export const milio: ChampionHooks = {
       const ally = target?.type === 'hero' && target.side === h.side ? target : h;
       const duration = ticks(h, 'E', 'MoveSpeedDuration');
       const speed = Math.round(10000 * frozenValue(h, 'E', 'MoveSpeedAmount', rank));
-      const stacks = Math.min(2, 1 + ((ally.marks.milio_warm_hugs?.expiresTick ?? 0) > w.tick ? ally.marks.milio_warm_hugs!.stacks : 0));
+      const first = ally.marks.milio_warm_hugs;
+      const stacks = first && first.expiresTick > w.tick ? 2 : 1;
       const mark = { sourceSeat: h.seatId, stacks, maxStacks: 2, expiresTick: w.tick + duration };
       ally.marks.milio_warm_hugs = mark;
+      ally.fastBps = Math.max(ally.fast > w.tick ? ally.fastBps : 0, stacks * speed);
       ally.fast = Math.max(ally.fast, mark.expiresTick);
-      ally.fastBps = Math.max(ally.fastBps, stacks * speed);
+      w.later(duration, () => {
+        if (ally.marks.milio_warm_hugs === mark) delete ally.marks.milio_warm_hugs;
+      });
       shield(w, h, ally, Math.round(frozenCalculation(h, 'E', 'ShieldCalc', ally, rank)), duration, 'E', true);
       enchant(w, h, ally);
       return true;

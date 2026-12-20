@@ -2,7 +2,7 @@ import type { Vec2 } from '@arena/protocol';
 import { controlDuration, unitSpellCallForHelp } from './combat.js';
 import { isTeleportAnchoredMinion } from './minion-aggro.js';
 import { onImmobilize } from './keystones.js';
-import { skillPower } from './entities.js';
+import { blackShield, skillPower } from './entities.js';
 import type { Hero, Unit } from './entities.js';
 import type { Part } from './hooks/types.js';
 import { distance2, point, segmentDistance2 } from './navigation.js';
@@ -11,7 +11,7 @@ import type { RiftWorld } from './world.js';
 export function airborne(w: RiftWorld, u: Unit, ticks: number, source?: Hero) {
   if (!u.hp || ticks <= 0 || (u.type !== 'hero' && u.type !== 'minion') ||
       (w.lolRules && u.type === 'minion' && isTeleportAnchoredMinion(w, u)) ||
-      (u.type === 'hero' && (u.dash?.unstoppable || u.hooks?.controlImmune?.(w,u) || w.untargetableFrom(u, source)))) return;
+      (u.type === 'hero' && (u.dash?.unstoppable || blackShield(u,w.tick) || u.hooks?.controlImmune?.(w,u) || w.untargetableFrom(u, source)))) return;
   u.airborneUntil = Math.max(u.airborneUntil, w.tick + ticks);
   if (u.type === 'hero') { u.attackAt = 0; u.dash = null; u.recallAt = 0; u.charge = null; }
   if (w.lolRules && source) onImmobilize(w, source, u);
@@ -20,7 +20,7 @@ export function airborne(w: RiftWorld, u: Unit, ticks: number, source?: Hero) {
 export function forceMove(w: RiftWorld, h: Hero, u: Unit, end: Vec2, ticks: number, slam?: Part<'P25'>, rank = 1, unitTargeted = false) {
   if (!u.hp || (u.type !== 'hero' && u.type !== 'minion') ||
       (w.lolRules && u.type === 'minion' && isTeleportAnchoredMinion(w, u)) ||
-      (u.type === 'hero' && (u.dash?.unstoppable || u.hooks?.controlImmune?.(w,u) || w.untargetableFrom(u, h)))) return;
+      (u.type === 'hero' && (u.dash?.unstoppable || (h.side !== u.side && blackShield(u,w.tick)) || u.hooks?.controlImmune?.(w,u) || w.untargetableFrom(u, h)))) return;
   u.forcedMove = { from: { ...u.position }, end: { ...end }, start: w.tick, ticks: Math.max(1, ticks), hostile: h.side !== u.side, source: h, slam, rank, unitTargeted, hit: new Set() };
   if (u.type === 'hero') { u.dash = u.charge = null; u.attackAt = u.recallAt = 0; }
   w.displaced.add(u);
@@ -45,6 +45,11 @@ export function advanceDisplacements(w: RiftWorld) {
     // Quadratic ease-out. Sample the original arc, so rounding never accumulates across ticks.
     const frac = elapsed * (2 * f.ticks - elapsed) / (f.ticks * f.ticks);
     const next = point(f.from.x + (f.end.x - f.from.x) * frac, f.from.y + (f.end.y - f.from.y) * frac);
+    if (f.overTerrain) {
+      w.place(u,next);
+      if (elapsed === f.ticks) { u.forcedMove = null; w.displaced.delete(u); }
+      continue;
+    }
     const start = { ...u.position };
     const nav = f.ignoreTeamWall ? w.nav : w.nav.forSide(u.side);
     const hitWall = nav.hitsSolidSegment(start.x, start.y, next.x, next.y) ||

@@ -30,12 +30,12 @@ export const noDamage: Damage = { type: 'physical', base: 0, perRank: 0, attackD
 // Target allegiance from the frozen ability descriptions. Secondary heals, shields
 // and explosions do not necessarily land on the selected unit.
 const castTargets: Readonly<Record<string, Partial<Record<SkillSlot, NonNullable<HeroKitMetadataV2['Q']['targetTeam']>>>>> = {
-  alistar: { W: 'enemy' }, braum: { W: 'ally' }, ivern: { E: 'ally' }, janna: { E: 'ally' }, kayle: { W: 'ally', R: 'ally' },
+  alistar: { W: 'enemy' }, braum: { W: 'ally' }, galio: { R: 'ally' }, ivern: { E: 'ally' }, janna: { E: 'ally' }, kayle: { W: 'ally', R: 'ally' },
   lee_sin: { W: 'ally' }, lulu: { W: 'either', E: 'either', R: 'ally' }, milio: { E: 'ally' },
   morgana: { E: 'ally' }, nami: { W: 'either', E: 'ally' }, nunu: { Q: 'enemy' },
-  orianna: { E: 'ally' }, rakan: { E: 'ally' }, renata_glasc: { W: 'ally' }, senna: { Q: 'either' },
-  soraka: { W: 'ally' }, tahm_kench: { Q: 'enemy', R: 'either' }, taric: { W: 'ally' },
-  vladimir: { Q: 'enemy' }, volibear: { W: 'enemy' }, zilean: { E: 'either', R: 'ally' },
+  orianna: { E: 'ally' }, poppy: { E: 'enemy' }, rakan: { E: 'ally' }, renata_glasc: { W: 'ally' }, senna: { Q: 'either' },
+  sett: { R: 'enemy' }, soraka: { W: 'ally' }, tahm_kench: { Q: 'enemy', R: 'either' }, taric: { W: 'ally' },
+  vi: { R: 'enemy' }, vladimir: { Q: 'enemy' }, volibear: { W: 'enemy' }, zilean: { E: 'either', R: 'ally' },
 };
 
 export function damage(spell: LolSnapshotSpell, type: Damage['type'], formula: number | string = 0, divisor = 1): Damage {

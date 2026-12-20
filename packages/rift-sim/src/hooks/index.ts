@@ -31,6 +31,7 @@ import { karma } from './karma.js';
 import { nidalee } from './hunter-traps.js';
 import { ekko } from './ekko.js';
 import { elise } from './elise.js';
+import { sivir } from './sivir.js';
 import { twitch } from './twitch.js';
 import { volibear } from './volibear.js';
 import { xinZhao } from './xin-zhao.js';
@@ -62,6 +63,10 @@ import { taric } from './taric.js';
 import { yunara } from './yunara.js';
 import { zaahen } from './zaahen.js';
 import { zilean } from './zilean.js';
+import { galio } from './galio.js';
+import { lulu } from './lulu.js';
+import { poppy } from './poppy.js';
+import { vi } from './vi.js';
 import { zoe } from './zoe.js';
 import { m4AreaHooks } from './m4-a-roster.js';
 import { m4FighterHooks } from './m4-b-roster.js';
@@ -72,9 +77,13 @@ import { m23BotSupportHooks } from './m23-bot-support.js';
 
 export const championHooks: Readonly<Record<string, ChampionHooks | undefined>> = Object.freeze({
   darius, malphite, aatrox, lee_sin: leeSin, pyke, yasuo, orianna, zed, vayne, caitlyn, thresh, lux,
-  garen, nasus, veigar, renekton, jhin, ahri, annie, jinx, katarina, yone, braum, kennen, tryndamere, vel_koz: velKoz, senna, twitch, ekko, elise, kindred, nidalee, karma, volibear, gwen, gnar, xin_zhao: xinZhao, milio,
+  garen, nasus, veigar, renekton, jhin, ahri, annie, jinx, katarina, yone, braum, kennen, tryndamere, vel_koz: velKoz, senna, sivir, twitch, ekko, elise, kindred, nidalee, karma, volibear, gwen, gnar, xin_zhao: xinZhao, milio,
   akshan, ambessa, azir, briar, gangplank, heimerdinger, illaoi, ivern, kalista, karthus, kayle, kled,
   ksante, locke, malzahar, mel, qiyana, rengar, tahm_kench: tahmKench, taric, yunara, zaahen, zilean, zoe,
+  galio,
+  lulu,
+  poppy,
+  vi,
   ...m4AreaHooks, ...m4FighterHooks,
   ...m23TopFighterHooks, ...m23JungleHooks, ...m23MidHooks, ...m23BotSupportHooks,
 });

@@ -110,7 +110,8 @@ export const m2Top = {
       Q: (s) => s.direction('slash_heavy', s.blast('physical', 160, 430), s.blast('physical', 160, 430, 20)),
       W: (s) => s.self('shield_brace', s.zone('magic', 400, 40, 40, { slowBps: 2500, grounding: true, followCaster: true })),
       E: (s) => s.unit('headbutt_ram', s.dash(475), s.kick('physical', 300, 32)),
-      R: (s) => s.unit('suplex_slam', s.kick('physical', 1200, 0, 20)),
+      R: (s) => s.direction('suplex_slam', { ...s.snipe(s.formula('physical','Damage'),500,1200,s.ticks('ChannelMaxDuration')),
+        selfSlowBps: s.value('SelfSlow') * 100 }),
     },
     { passive: () => on('on_attack', { kind: 'damage', damage: innateDamage('magic', 20) }, 320) }
   ),

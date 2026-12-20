@@ -8,7 +8,7 @@ import { closeRecast, consumeEmpower, endForm, insideStage, releaseAttack, setMa
 import { ITEM_CATALOG, LOL_S16_CONSTANTS, RANGED_ATTACK_MIN_RANGE, RIFT_MAP_SPEC, TICK_RATE_HZ, lolRespawnTicks, lolSharedXpFactorBps, lolStatCentiAtLevel, resolveItemSpec } from '@arena/protocol';
 import type { HeroKitMetadata, SkillSlot, TickAction, Vec2 } from '@arena/protocol';
 import { BASIC_MISSILE_SPEED, activeKit, activeInventory, baseAttackDamage, baseHealthAtLevel, chargedSkillPower, chargeMultiplier, chargeProgress, chargeReleaseShape,
-  critChanceBps, isGroveCamp, experience, grantGold, hasMagazineMana, initialResource, lolAttackWindupTicks, lolCritMultiplierBps, opposite, refresh, setStasis, skillPower } from './entities.js';
+  blackShield, critChanceBps, isGroveCamp, experience, grantGold, hasMagazineMana, initialResource, lolAttackWindupTicks, lolCritMultiplierBps, opposite, refresh, setStasis, skillPower } from './entities.js';
 import type { CastToken, DamageSpec, Hero, Monster, ReleasedAttack, Unit } from './entities.js';
 import { baronEmpowered, callForHelp, changeFocus, killedMinion, killedMonster, summonHerald, triggerTurretCallForHelp, vulnerable } from './battlefield.js';
 import { handOfBaronTakenBps, isTeleportAnchoredMinion, lolBaronEmpowered } from './minion-aggro.js';
@@ -49,8 +49,11 @@ function corrosion(h: Hero, tick: number) {
   return h.corrosionUntil > tick ? h.corrosionHalfPoints / 2 : 0;
 }
 function diceMultiplier(u: Unit, tick: number) {
-  const mark = u.marks.dice;
-  return mark && mark.expiresTick > tick ? 1 - (mark.payload ?? 0) / 10000 : 1;
+  const { dice, dented, crushing_blow, dragon_strike } = u.marks;
+  let multiplier = 1;
+  for (const mark of [dice, dented, crushing_blow, dragon_strike])
+    if (mark && mark.expiresTick > tick) multiplier *= 1 - (mark.payload ?? 0) / 10000;
+  return multiplier;
 }
 function armorAfterShred(h: Hero, tick: number) {
   const perStack = h.lolRules ? LOL_S16_CONSTANTS.blackCleaverShredPerStackBps / 10000 : 0.05;
@@ -184,14 +187,25 @@ function expireShields(w: RiftWorld, h: Hero) {
     h.shield -= w.overhealShield[i]!; w.overhealShield[i] = w.overhealUntil[i] = 0;
   }
 }
-export function absorbShield(w: RiftWorld, h: Hero, amount: number, attacker?: Unit | null, hit?: Hit) {
+export function magicShield(w: RiftWorld, source: Hero, target: Hero, amount: number, ticks: number, effect: string, blocksControl = false) {
+  shield(w,source,target,amount,ticks,effect);
+  const layer = target.temporaryShields.find(s => s.source === source.seatId && s.effect === effect);
+  if (layer) { layer.magicOnly = true; layer.blocksControl = blocksControl; }
+}
+function applicableShield(h: Hero, type?: DamageSpec['type']) {
+  let value = h.shield;
+  if (value && type && type !== 'magic') for (const layer of h.temporaryShields) if (layer.magicOnly) value -= layer.amount;
+  return value;
+}
+export function absorbShield(w: RiftWorld, h: Hero, amount: number, attacker?: Unit | null, hit?: Hit, type?: DamageSpec['type']) {
   let reactions: ((attacker: Unit, hit: Hit) => void)[] | undefined;
-  const absorbed = Math.min(h.shield, amount), i = h.index;
+  const absorbed = Math.min(applicableShield(h,type), amount), i = h.index;
   if (h.lolRules && absorbed) {
     const layers = h.temporaryShields;
-    let remaining = absorbed;
+    let remaining = absorbed, cursor = layers.length - 1;
     while (remaining > 0) {
-      const layer = layers[layers.length - 1];
+      const layer = layers[cursor];
+      if (layer?.magicOnly && type && type !== 'magic') { cursor--; continue; }
       if (w.overhealShield[i] && (!layer || w.overhealUntil[i]! < layer.expires)) {
         const used = Math.min(remaining, w.overhealShield[i]!);
         w.overhealShield[i] = w.overhealShield[i]! - used; remaining -= used;
@@ -200,7 +214,10 @@ export function absorbShield(w: RiftWorld, h: Hero, amount: number, attacker?: U
         const used = Math.min(remaining, layer.amount);
         layer.amount -= used; remaining -= used;
         if (used && attacker && (hit === 'attack' || hit === 'spell') && layer.onDamage) (reactions ??= []).push(layer.onDamage);
-        if (!layer.amount) layers.pop();
+        if (!layer.amount) {
+          if (cursor === layers.length-1) layers.pop(); else layers.splice(cursor,1);
+          cursor--;
+        }
       } else {
         if (h.mountainSoulShield) {
           const used = Math.min(h.mountainSoulShield, remaining);
@@ -225,6 +242,8 @@ export function absorbShield(w: RiftWorld, h: Hero, amount: number, attacker?: U
   return amount - absorbed;
 }
 export function passive(w: RiftWorld, h: Hero, trigger: HeroKitMetadata['passive']['trigger'], target: Unit | null) {
+  // These passives require champion-specific targets or hit types.
+  if (h.lolRules && (h.spec.slug === 'vi' || h.spec.slug === 'sivir')) return;
   const p = activeKit(h).passive;
   if (!h.hp || h.passiveBusy || p.trigger !== trigger || h.passiveAt > w.tick) return;
   const e = p.effect;
@@ -324,7 +343,7 @@ export function basicAttack(w: RiftWorld, h: Hero, target: Unit, opening: Damage
     raw *= 1 + 0.1 * Math.min(1, Math.sqrt(distance2(h.position, target.position)) / 750);
   }
   if (!lolStruct && h.passives.has('mist_edge')) raw += Math.min(target.type === 'hero' ? Infinity : 100, target.hp * 0.08);
-  const attack = released ?? (h.empower || h.spec.resourceType === 'ammo' ? releaseAttack(w,h,false,target) : undefined);
+  const attack: ReleasedAttack | undefined = released ?? (h.empower || h.spec.resourceType === 'ammo' ? releaseAttack(w, h, false, target) : undefined);
   const fourth = attack?.fourth;
   if (fourth && !lolStruct) raw += (target.maxHp - target.hp) * (h.level >= 11 ? 0.25 : h.level >= 6 ? 0.2 : 0.15);
   let sunderedCrit = false;
@@ -344,6 +363,7 @@ export function basicAttack(w: RiftWorld, h: Hero, target: Unit, opening: Damage
   const naturalCrit = !lolStruct && (fourth || attack?.empower?.p.guaranteedCrit || ((h.lolRules || h.items.critChanceBps) && rollCrit(w, h)));
   if (fiendCrit && naturalCrit) fiendBonusTrue = Math.round(power * 0.25);
   const crit = !lolStruct && (naturalCrit || sunderedCrit || fiendCrit);
+  if (attack) attack.critical = crit;
   if (h.lolRules && h.spec.slug === 'ashe' && target.type !== 'structure') {
     const frost = target.marks.frost_shot;
     if (frost?.sourceSeat === h.seatId && frost.expiresTick > w.tick) {
@@ -374,7 +394,7 @@ export function basicAttack(w: RiftWorld, h: Hero, target: Unit, opening: Damage
   const empoweredPower = attack?.empower && h.hooks?.empoweredAttackDamage?.(w, h, target, attack.empower);
   const empoweredType = typeof empoweredPower === 'number' ? 'magic' : empoweredPower?.type;
   if (empoweredPower != null) raw += (typeof empoweredPower === 'number' ? empoweredPower : empoweredPower.amount) - power;
-  const dealt = w.damage(h, target, raw, empoweredType ?? (structure?.magic ? 'magic' : 'physical'), 'attack');
+  const dealt = w.damage(h, target, raw * (attack?.damageRatio ?? 1), empoweredType ?? (structure?.magic ? 'magic' : 'physical'), 'attack');
   if (lolStruct && dealt && target.hp && target.overgrowthActive && target.overgrowthReadyAt !== undefined &&
       w.space.nearest(target.position, 900, siegeSupport, h.side)) {
     const sumMinus5 = w.teams[h.side].reduce((total, hero) => total + hero.level, 0) - 5;
@@ -437,7 +457,7 @@ export function frostSlow(h: Hero, critical = false) {
   return Math.round((2000 + (h.level - 1) * 1000 / 17) * (critical ? 2 : 1));
 }
 export function slow(w: RiftWorld, h: Unit, bps: number, ticks: number, caster?: Hero) {
-  if (h.type === 'hero' && h.stacks.frost_armor) return;
+  if (h.type === 'hero' && (h.stacks.frost_armor || (caster?.side !== h.side && blackShield(h,w.tick)))) return;
   if (caster && w.untargetableFrom(h, caster)) return;
   if (w.lolRules && h.type === 'hero' && h.passives.has('slow_resist')) bps = Math.max(1, Math.round(bps * 0.75));
   const until = w.tick + controlDuration(h, ticks, w.tick);
@@ -607,7 +627,7 @@ export function lethalSpell(w: RiftWorld, h: Hero, u: Unit, power: number, type:
   if (u.stasis > w.tick || (u.passives.has('spell_shield') && u.spellShieldReady <= w.tick) || healthFloor(u, w.tick) ||
       (u.passives.has('revive') && u.reviveReady <= w.tick)) return false;
   if (execute) return u.hp <= power;
-  let protection = u.shield;
+  let protection = applicableShield(u,type);
   if (triggersLifeline(u, amount, w.tick)) protection += shieldAmount(u, Math.round(u.maxHp * 0.27));
   const remaining = u.hp - Math.max(0, amount - protection);
   return remaining <= 0 || (amount > 0 && h.elderBuff > w.tick && remaining * 5 < u.maxHp);
@@ -815,10 +835,10 @@ export function dealDamage(w: RiftWorld, source: Unit | null, target: Unit, raw:
     if (w.lolRules && source?.type === 'hero' && hit !== 'deferred' && hit !== 'execute' && hit !== 'proc') amount = bonePlatingReduce(w, target, source, amount);
     if (w.lolRules && amount > 0 && hit !== 'deferred' && hit !== 'execute') guardianCheck(w, target, source, amount);
     if (hit !== 'execute' && target.lolRules) {
-      const toHealth = amount - target.shield;
+      const toHealth = amount - applicableShield(target,type);
       if (toHealth > 0 && target.lifelineReady <= t && target.hp >= target.maxHp * 0.3 && target.hp - toHealth < target.maxHp * 0.3 &&
           (target.passives.has('lifeline') || (type === 'magic' && target.passives.has('magic_lifeline')))) {
-        amount = absorbShield(w, target, amount, source, hit);
+        amount = absorbShield(w, target, amount, source, hit, type);
         s16TriggerLifeline(w, target, type, toHealth, s16CombatOps);
       }
     } else if (hit !== 'execute' && triggersLifeline(target, amount, t)) {
@@ -834,7 +854,7 @@ export function dealDamage(w: RiftWorld, source: Unit | null, target: Unit, raw:
       target.itemState.shieldReaverBps = Math.max(target.itemState.shieldReaverBps, cutBps);
     }
     const triggeredElder = amount > 0 && h && h.elderBuff > t && hit !== 'deferred';
-    amount = absorbShield(w, target, amount, source, hit);
+    amount = absorbShield(w, target, amount, source, hit, hit === 'execute' ? undefined : type);
     let elderExecuteAmount = 0;
     if (triggeredElder && (w.lolRules || amount > 0)) {
       if (w.lolRules ? (target.hp - amount) * 5 < target.maxHp : target.hp - amount <= target.maxHp * 0.2) {

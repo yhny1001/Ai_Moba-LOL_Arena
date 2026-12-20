@@ -1,6 +1,7 @@
 import type { Vec2 } from '@arena/protocol';
 import { closeRecast, openRecast, procMark, setMark } from '../advanced.js';
-import { heal, shield, slow } from '../combat.js';
+import { channelControlled } from './channel.js';
+import { heal, shield, slow, hastedCooldownTicks } from '../combat.js';
 import { close, open, ticksAt } from './m4-b-roster-common.js';
 import { isTeleportAnchoredMinion } from '../minion-aggro.js';
 import { commandCompanion, companions } from '../companions.js';
@@ -10,7 +11,7 @@ import type { CastToken, DamageSpec, Deployable, Hero, Unit } from '../entities.
 import { frozenCalculation, frozenValue } from '../frozen-numbers.js';
 import { distance2, point, segmentDistance2, toward } from '../navigation.js';
 import { hardControl } from '../s16-mechanics.js';
-import type { Missile } from '../skills.js';
+import type { Field, Missile } from '../skills.js';
 import type { RiftWorld } from '../world.js';
 import { line, placement } from './m4-a-effects.js';
 import type { CastEffect, ChampionHooks, Part } from './types.js';
@@ -798,7 +799,57 @@ export const leblanc: ChampionHooks = {
 // 7. Anivia (Rebirth Eggnivia + Flash Frost Mid-Flight Detonation + Chilled 2x Frostbite)
 // ---------------------------------------------------------------------------
 
-const aniviaRStartTicks = new WeakMap<CastToken, number>();
+const storms = new WeakMap<Hero, { field: Field; start: number; growth: number; radius: number; cost: number }>();
+
+function endStorm(w: RiftWorld, h: Hero) {
+  if (!storms.delete(h)) return;
+  w.skills.endFields(h, 'R');
+  close(h, 'R');
+  delete h.skills.R.activeUntil;
+  const base = activeKit(h).R.cooldownTicksByRank[h.skills.R.rank - 1]!;
+  h.skills.R.cooldownTicks = Math.max(ticksAt(h, 'R', 'MinCooldown'), hastedCooldownTicks(w, h, 'R', base, w.tick));
+}
+
+function advanceStorm(w: RiftWorld, h: Hero) {
+  const storm = storms.get(h);
+  if (!storm) return;
+  const { field: f, start, growth, radius, cost } = storm;
+  const age = w.tick - start;
+  if (channelControlled(h, w.tick) || !h.hp || h.recallAt || h.teleportAt ||
+    distance2(h.position, f.position) > frozenValue(h, 'R', 'LeashBreak') ** 2) return endStorm(w, h);
+  const zone = f.zone!;
+  if (age > 0 && age % zone.spec.pulseIntervalTicks === 0) {
+    // The cumulative cost keeps half-point pulses exact with integer mana.
+    const debit = Math.round(cost * age / 20) - Math.round(cost * (age - zone.spec.pulseIntervalTicks) / 20);
+    if (h.mana < debit) return endStorm(w, h);
+    h.mana -= debit;
+  }
+  if (age <= growth) {
+    const size = Math.round(200 + (radius - 200) * age / growth);
+    const bonus = age === growth ? 1 + frozenValue(h, 'R', 'AdditionalSlowPercentAtMax') : 1;
+    zone.spec = { ...zone.spec, radius: size, slowBps: Math.round(100 * bonus * frozenValue(h, 'R', 'SlowAmount')) };
+    f.geometry = { shape: 'circle', center: f.position, radius: size };
+  }
+}
+
+function iceWall(w: RiftWorld, h: Hero, origin: Vec2, aim: Vec2, p: Part<'P13'>, rank: number, token: CastToken) {
+  const length = frozenValue(h, 'W', 'WallWidth', rank);
+  const center = placement(origin, aimDirection(h, origin, aim), p.range);
+  const dx = center.x - origin.x, dy = center.y - origin.y, n = Math.hypot(dx, dy) || 1;
+  const tx = -dy / n * length / 2, ty = dx / n * length / 2;
+  const a = point(center.x - tx, center.y - ty), b = point(center.x + tx, center.y + ty);
+  const wall = w.skills.field(h, 'P13', center, { shape: 'wall', from: a, to: b, width: p.width }, w.tick + p.durationTicks);
+  w.skills.barriers.push({ ...wall, a, b, width: p.width, cells: w.nav.addWall(a, b, p.width) });
+  w.space.visit(center, length / 2 + 150, u => {
+    if (!u.hp || (u.type !== 'hero' && u.type !== 'minion') || segmentDistance2(u.position, a, b) > (p.width / 2 + u.radius) ** 2 ||
+      (u.side !== h.side && w.skills.resisted(u, token))) return;
+    const side = (u.position.x - center.x) * dx + (u.position.y - center.y) * dy >= 0 ? 1 : -1;
+    const push = side * frozenValue(h, 'W', u.type === 'hero' ? 'ChampPushDistance' : 'NonChampPushDistance', rank);
+    const end = point(u.position.x + dx / n * push, u.position.y + dy / n * push);
+    forceMove(w, h, u, w.nav.landing(u.position, end, true), 2);
+    if (u.forcedMove?.source === h && u.forcedMove.start === w.tick) u.forcedMove.overTerrain = true;
+  });
+}
 
 const ANIVIA_Q_EXPLOSION_FALLBACK: DamageSpec = {
   type: 'magic',
@@ -820,7 +871,7 @@ export const anivia: ChampionHooks = {
     if (!h.lolRules) return;
     h.preventDeath = (w, self) => {
       if (!self.lolRules || isEggnivia(self, w.tick) || w.tick < self.reviveReady) return false;
-      self.reviveReady = w.tick + 4800;
+      self.reviveReady = w.tick + ticksAt(self, 'P', 'Cooldown');
       const until = w.tick + 120;
       self.stacks.eggnivia_until = until;
 
@@ -836,7 +887,7 @@ export const anivia: ChampionHooks = {
       self.destination = null;
       self.path = [];
       if (self.recasts.Q) closeRecast(self, 'Q');
-      w.skills.endFields(self, 'R');
+      endStorm(w, self);
 
       refresh(self, w.tick);
       self.hp = self.maxHp;
@@ -858,6 +909,7 @@ export const anivia: ChampionHooks = {
   },
   death(w, h) {
     if (!h.lolRules) return;
+    endStorm(w, h);
     if (h.stacks.eggnivia_until !== undefined) {
       delete h.stacks.eggnivia_until;
       w.emit({ kind: 'transform', tick: w.tick, position: h.position, seatId: h.seatId, formId: 'eggnivia', active: false });
@@ -874,6 +926,7 @@ export const anivia: ChampionHooks = {
   },
   tick(w, h) {
     if (!h.lolRules) return;
+    advanceStorm(w, h);
     if (isEggnivia(h, w.tick)) {
       h.rooted = Math.max(h.rooted, h.stacks.eggnivia_until!);
       h.attackAt = 0;
@@ -883,9 +936,10 @@ export const anivia: ChampionHooks = {
       h.path = [];
     }
   },
-  canCast(w, h, slot) {
+  canCast(w, h, slot, target) {
     if (!h.lolRules) return true;
     if (isEggnivia(h, w.tick)) return false;
+    if (slot === 'E' && (!target || target.side === h.side || target.type === 'ward')) return false;
     if (slot === 'Q' && h.recasts.Q && w.tick < h.recasts.Q.readyAt) return false;
     return true;
   },
@@ -904,13 +958,45 @@ export const anivia: ChampionHooks = {
     if (slot === 'Q' && !token.stage) {
       h.skills.Q.cooldownTicks = 0;
     }
-    if (slot === 'R') {
-      aniviaRStartTicks.set(token, w.tick);
+    if (slot === 'R' && token.stage) {
+      const field = storms.get(h)?.field, zone = field?.zone;
+      if (field && zone) {
+        const last = nextImpact(zone.token);
+        for (const u of w.enemiesIn(h, field.position, zone.spec.radius)) {
+          if (distance2(u.position, field.position) <= zone.spec.radius ** 2)
+            w.skills.hit(h, u, zone.spec.damage, zone.rank, last, zone.factor?.(u) ?? 1);
+        }
+      }
+      endStorm(w, h);
     }
   },
   primitive({ w, h, p, aim, origin, target, rank, token }) {
     if (!h.lolRules) return;
 
+    if (p.id === 'P13' && token.slot === 'W') {
+      iceWall(w, h, origin, aim, p, rank, token);
+      return true;
+    }
+    if (p.id === 'P19' && token.slot === 'R') {
+      if (token.stage) return true;
+      const center = placement(origin, aim, p.range), until = w.maxTicks + 1;
+      const growth = ticksAt(h, 'R', 'GrowthTime'), interval = ticksAt(h, 'R', 'TickRate');
+      const multiplier = frozenValue(h, 'R', 'BonusMultiplier') / 100, start = w.tick;
+      const f = w.skills.field(h, p.id, center, { shape: 'circle', center, radius: 200 }, until);
+      f.slot = 'R'; f.impact = start;
+      f.zone = {
+        token, rank, spec: { ...p, durationTicks: until - start, pulseIntervalTicks: interval },
+        factor: () => interval / 20 * (w.tick - start >= growth ? multiplier : 1)
+      };
+      w.skills.addZone(f);
+      storms.set(h, { field: f, start, growth, radius: p.radius, cost: frozenValue(h, 'R', 'ManaCostPerSecond') });
+      h.skills.R.stage = 1;
+      h.skills.R.activeUntil = h.skills.R.recastUntil = until;
+      h.skills.R.recastReadyAt = start + interval;
+      h.skills.R.cooldownTicks = 0;
+      advanceStorm(w, h);
+      return true;
+    }
     if (token.slot === 'Q') {
       if (p.id === 'P02' && !token.stage) {
         const stunTicks = Math.round(20 * frozenValue(h, 'Q', 'StunDuration', rank));
@@ -967,18 +1053,17 @@ export const anivia: ChampionHooks = {
   hit(w, h, u, token) {
     if (!h.lolRules || !token.slot || !u.hp) return;
     if (token.slot === 'Q') {
-      const qRank = Math.max(1, token.rank ?? h.skills.Q.rank);
-      const rRank = h.skills.R.rank;
-      const slowBps = Math.max(1500 + 500 * qRank, 1000 + 1000 * Math.max(1, rRank));
-      setMark(w, h, u, 'anivia_chilled', 1, 1, 60);
-      slow(w, u, slowBps, 60, h);
+      const duration = ticksAt(h, 'Q', 'SlowDuration');
+      setMark(w, h, u, 'anivia_chilled', 1, 1, duration);
+      slow(w, u, 100 * frozenValue(h, 'R', 'SlowAmount', Math.max(1, h.skills.R.rank)), duration, h);
     } else if (token.slot === 'R') {
-      const root = token.credit ?? token;
-      const started = aniviaRStartTicks.get(root) ?? w.tick;
-      if (w.tick - started >= 30) {
-        setMark(w, h, u, 'anivia_chilled', 1, 1, 60);
-        const rRank = Math.max(1, token.rank ?? h.skills.R.rank);
-        slow(w, u, 1500 + 1500 * rRank, 30, h);
+      const storm = storms.get(h);
+      if (storm && w.tick - storm.start < storm.growth)
+        slow(w, u, 100 * frozenValue(h, 'R', 'SlowAmount'), ticksAt(h, 'R', 'ChillDuration'), h);
+      if (storm && w.tick - storm.start >= storm.growth) {
+        const duration = ticksAt(h, 'R', 'ChillDuration');
+        setMark(w, h, u, 'anivia_chilled', 1, 1, duration);
+        slow(w, u, 100 * frozenValue(h, 'R', 'SlowPercentEmpoweredTT'), Math.round(duration * frozenValue(h, 'R', 'SlowDurationAtMaxMultiplier')), h);
       }
     }
   },

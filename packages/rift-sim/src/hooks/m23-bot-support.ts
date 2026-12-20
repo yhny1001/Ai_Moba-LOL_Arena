@@ -1,8 +1,8 @@
-import { freezeData } from '@arena/protocol';
+import { freezeData, MAP_SIZE } from '@arena/protocol';
 import type { LolChampionSpec, SkillSlot, Vec2 } from '@arena/protocol';
-import { closeRecast, damageFromMark, endForm, procMark, setMark } from '../advanced.js';
-import { frostSlow, heal, owner, shield, slow, useQuicksilver } from '../combat.js';
-import { frozenCalculation } from '../frozen-numbers.js';
+import { closeRecast, openRecast, damageFromMark, endForm, procMark, setMark } from '../advanced.js';
+import { absorbShield, controlDuration, frostSlow, heal, magicShield, owner, shield, slow, useQuicksilver } from '../combat.js';
+import { frozenCalculation, frozenValue } from '../frozen-numbers.js';
 import { onRuneMobility } from '../rune-effects.js';
 import { onRuneAid } from '../keystones.js';
 import type { Hit } from '../combat.js';
@@ -163,8 +163,68 @@ function armSpinningAxe(w: RiftWorld, h: Hero, fromCastToken?: CastToken) {
   }
 }
 
+function returnAxes(w: RiftWorld, h: Hero, origin: Vec2) {
+  const entry = h.recasts.R, outward = entry?.token.recastMissile;
+  if (!entry || !outward || outward.p?.id !== 'P16' || outward.p.effect.kind !== 'beam') return;
+  const damage = outward.p.effect.damage;
+  closeRecast(h, 'R');
+  w.skills.removeMissile(outward);
+  const back = w.skills.launch(h,outward.p,h.position,entry.rank,nextImpact(entry.token),undefined,undefined,origin);
+  back.homing = h;
+  back.interceptUnits = 'all';
+  back.onContact = u => {
+    w.skills.hit(h,u,damage,entry.rank,back.token,Math.max(0.5,1-0.05*(back.seen.size-1)));
+    return 'pierce';
+  };
+  back.onTravel = (from,to) => {
+    if (segmentDistance2(h.position,from,to) <= h.radius ** 2) w.skills.removeMissile(back);
+  };
+}
+
 export const draven: ChampionHooks = {
+  canCast(_w,h,slot) {
+    return slot !== 'R' || !h.recasts.R || !!h.recasts.R.token.recastMissile;
+  },
+  primitive(c) {
+    const { w,h,p,token,aim,origin,rank } = c;
+    if (!first(c)) return;
+    if (token.slot === 'W' && p.id === 'P18') {
+      w.skills.apply(h,{...p,moveSpeedBps:0,attackSpeedBps:Math.round(frozenValue(h,'W','AttackSpeed',rank)*10000)},aim,null,rank,token);
+      h.fast = w.tick+Math.round(20*frozenValue(h,'W','MoveSpeedDuration',rank));
+      h.fastBps = Math.round(10000*frozenValue(h,'W','MoveSpeed',rank));
+      h.stacks.bloodRush = h.fast;
+      return true;
+    }
+    if (token.slot === 'E' && p.id === 'P02') {
+      const m = w.skills.launch(h,p,aim,rank,token);
+      token.onImpact = u => {
+        if (!u.hp) return;
+        const sign = (u.position.x-origin.x)*m.dy - (u.position.y-origin.y)*m.dx < 0 ? -1 : 1;
+        forceMove(w,h,u,point(u.position.x+sign*m.dy*150,u.position.y-sign*m.dx*150),Math.round(20*frozenValue(h,'E','KnockbackDuration',rank)));
+        slow(w,u,Math.round(100*frozenValue(h,'E','SlowAmount',rank)),Math.round(20*frozenValue(h,'E','SlowDuration',rank)),h);
+      };
+      return true;
+    }
+    if (token.slot !== 'R' || p.id !== 'P16' || p.effect.kind !== 'beam') return;
+    const damage = p.effect.damage;
+    const axe = w.skills.launch(h,p,aim,rank,token);
+    const edge = (x:number,dx:number) => dx ? ((dx>0 ? MAP_SIZE : 0)-x)/dx : Infinity;
+    axe.range = Math.max(1, Math.round(Math.min(p.range,edge(origin.x,axe.dx),edge(origin.y,axe.dy))));
+    openRecast(w,h,{...p,id:'P23',kind:'RECAST_FOLLOWUP',trigger:'cast',windowTicks:Math.ceil(axe.range/axe.speed)+1,
+      castDelayTicks:0,followup:{kind:'detonate',radius:0,damage}},token,null,origin,rank);
+    token.recastMissile = axe;
+    axe.impactPower = () => Math.max(0.5,1 - 0.05*(axe.seen.size-1));
+    axe.onContact = u => {
+      w.skills.hit(h,u,damage,rank,token,axe.impactPower!(u));
+      if (u.type !== 'hero') return 'pierce';
+      returnAxes(w,h,{...u.position});
+      return 'stop';
+    };
+    axe.onRangeEnd = pos => returnAxes(w,h,pos);
+    return true;
+  },
   cast(w, h, slot) {
+    if (slot === 'R' && h.recasts.R?.token.recastMissile) returnAxes(w,h,h.recasts.R.token.recastMissile.position);
     if (!h.lolRules || slot !== 'Q') return;
     const p = dravenAxePrimitive(h);
     if (p && h.empower?.p === p && h.empower.until > w.tick) {
@@ -202,6 +262,10 @@ export const draven: ChampionHooks = {
   },
   tick(w, h) {
     if (!h.lolRules || !h.hp) return;
+    if (h.recasts.R && !h.recasts.R.token.recastMissile) closeRecast(h,'R');
+    if (h.fast > w.tick && h.stacks.bloodRush === h.fast) {
+      h.fastBps = Math.round(10000*frozenValue(h,'W','MoveSpeed')*(h.fast-w.tick)/(20*frozenValue(h,'W','MoveSpeedDuration')));
+    }
     for (const d of w.deployables) {
       if (!d.hp || d.owner !== h || !dravenAxes.has(d)) continue;
       if (distance2(h.position, d.position) <= 140 ** 2) {
@@ -222,19 +286,19 @@ export const draven: ChampionHooks = {
   },
   kill(_w, h, u) {
     if (!h.lolRules) return;
-    if (u.type === 'minion' || u.type === 'monster') {
+    if (u.type === 'minion' || u.type === 'monster' || u.type === 'structure' && u.kind === 'turret') {
       const streak = (h.stacks.draven_streak ?? 0) + 1;
       h.stacks.draven_streak = streak;
       h.stacks.adoration = (h.stacks.adoration ?? 0) + 1 + (streak % 6 === 0 ? 2 : 0);
     } else if (u.type === 'hero' && u.side !== h.side) {
       const stacks = h.stacks.adoration ?? 0;
-      grantGold(h, 40 + Math.round(2.5 * stacks));
+      grantGold(h, frozenValue(h,'P','PassiveGoldBase') + Math.round(frozenValue(h,'P','PassiveGoldPerStack') * stacks));
       h.stacks.adoration = 0;
     }
   },
   death(_w, h) {
     if (!h.lolRules) return;
-    h.stacks.adoration = Math.floor((h.stacks.adoration ?? 0) * 0.25);
+    h.stacks.adoration = Math.floor((h.stacks.adoration ?? 0) * (1-frozenValue(h,'P','PercentOfStacksLost')/100));
     h.stacks.draven_streak = 0;
     delete h.stacks.draven_second_axe_until;
   },
@@ -253,11 +317,18 @@ function plantFeather(w: RiftWorld, h: Hero, pos: Vec2): Deployable {
 }
 
 export const xayah: ChampionHooks = {
+  canCast(w,h,slot) {
+    if ((h.skills.R.activeUntil ?? 0) > w.tick) return false;
+    return slot !== 'E' || w.deployables.some(d => d.hp && d.owner === h && xayahFeathers.has(d));
+  },
+  untargetableFrom(w,h,source) {
+    return source.side !== h.side && (h.skills.R.activeUntil ?? 0) > w.tick;
+  },
   cast(w, h, slot, _target, token) {
     if (!h.lolRules) return;
-    if (slot === 'Q' || slot === 'W' || slot === 'R') {
+    if (slot === 'Q' || slot === 'W' || slot === 'E' || slot === 'R') {
       h.stacks.clean_cuts = Math.min(5, (h.stacks.clean_cuts ?? 0) + 3);
-      h.stacks.clean_cuts_until = w.tick + 120;
+      h.stacks.clean_cuts_until = w.tick + Math.round(20 * frozenValue(h,'P','PEmpoweredDuration'));
     }
     if (slot === 'E') {
       delete token.tether;
@@ -268,64 +339,75 @@ export const xayah: ChampionHooks = {
     if (!h.lolRules) return;
     if (token.slot === 'Q') {
       if (p.id === 'P27') return true;
-      if (p.id === 'P02') {
-        const dirAim = distance2(origin, aim) > 0 ? aim : headingAim(origin, h.heading, 1100);
-        const dx = dirAim.x - origin.x;
-        const dy = dirAim.y - origin.y;
-        const norm = Math.hypot(dx, dy) || 1;
-        const px = (-dy / norm) * 24;
-        const py = (dx / norm) * 24;
-        const endA = toward(origin, dirAim, 1050);
-        const endB = toward(origin, dirAim, 1100);
-        plantFeather(w, h, point(endA.x + px, endA.y + py));
-        plantFeather(w, h, point(endB.x - px, endB.y - py));
-      }
-      return;
+      if (p.id !== 'P02') return;
+      const dir = distance2(origin, aim) ? aim : headingAim(origin, h.heading, p.range);
+      const length = Math.sqrt(distance2(origin,dir));
+      const ox = Math.round((origin.y-dir.y)*20/length), oy = Math.round((dir.x-origin.x)*20/length);
+      const fire = (sign:number) => {
+        const from = point(origin.x + sign*ox, origin.y + sign*oy);
+        const speed = Math.round(frozenValue(h,'Q',sign === 1 ? 'Missile1DelaySpeed' : 'Missile2DelaySpeed') / 20);
+        const m = w.skills.launch(h,{...p, projectileSpeed:speed},point(dir.x + sign*ox,dir.y + sign*oy),rank,nextImpact(token),undefined,undefined,from);
+        m.impactPower = () => m.seen.size > 1 ? frozenValue(h,'Q','MultiHitRatio',rank) : 1;
+        m.onRangeEnd = pos => { if (h.hp) plantFeather(w,h,pos); };
+      };
+      fire(1);
+      w.later(Math.round(20*(frozenValue(h,'Q','Missile2DelayTime')-frozenValue(h,'Q','Missile1DelayTime'))), () => fire(-1));
+      return true;
     }
-    if (token.slot === 'R' && first(c)) {
-      const dirAim = distance2(origin, aim) > 0 ? aim : headingAim(origin, h.heading, 1050);
-      const baseAngle = Math.atan2(dirAim.y - origin.y, dirAim.x - origin.x);
-      const offsetsDeg = [-24, -12, 0, 12, 24] as const;
-      for (const deg of offsetsDeg) {
-        const rad = baseAngle + (deg * Math.PI) / 180;
-        plantFeather(w, h, point(origin.x + Math.cos(rad) * 1050, origin.y + Math.sin(rad) * 1050));
-      }
-      return;
+    if (token.slot === 'R' && first(c) && p.id === 'P06') {
+      const duration = Math.round(20 * frozenValue(h,'R','RUntargetable'));
+      const until = w.tick + duration;
+      h.skills.R.activeUntil = until;
+      h.attackAt = 0; h.attackTarget = null;
+      h.nextAttack = Math.max(h.nextAttack,until);
+      const dir = distance2(origin,aim) ? aim : headingAim(origin,h.heading,p.range);
+      const angle = Math.atan2(dir.y-origin.y,dir.x-origin.x);
+      // Keep movement free during the leap. Fire in the original direction from the new position.
+      w.later(Math.round(20 * frozenValue(h,'R','RAttackDelay')), () => {
+        if (!h.hp || h.skills.R.activeUntil !== until) return;
+        const end = (a:number) => point(h.position.x + Math.cos(a)*1050, h.position.y + Math.sin(a)*1050);
+        for (const deg of [-24,-12,0,12,24]) plantFeather(w,h,end(angle+deg*Math.PI/180));
+        w.skills.apply(h,{...p},end(angle),null,rank,token);
+      });
+      w.later(duration, () => { if (h.skills.R.activeUntil === until) delete h.skills.R.activeUntil; });
+      return true;
     }
     if (token.slot === 'E') {
-      if (!first(c)) return true;
+      if (!first(c) || p.id !== 'P02') return true;
       const feathers = w.deployables.filter(
-        (d) => d.hp > 0 && d.owner === h && (xayahFeathers.has(d) || (d.companionKind === 'orb' && d.variant === 'spell_shard'))
+        (d) => d.hp > 0 && d.owner === h && xayahFeathers.has(d)
       );
       if (!feathers.length) return true;
-      const bonusAD = Math.max(0, h.stats.attackDamage - baseAttackDamage(h));
-      const baseFeatherDmg =
-        (50 + 10 * (rank - 1) + 0.6 * bonusAD) * (1 + (0.75 * critChanceBps(h)) / 10000);
-      const hitsPerTarget = new Map<Unit, number>();
+      const baseFeatherDmg = skillPower(h,p.damage,rank);
       for (const feather of feathers) {
-        const victims = enemiesAlongSegment(w, h, feather.position, h.position, 60);
-        for (const u of victims) {
-          if (u.type === 'structure' || u.type === 'ward') continue;
-          const prev = hitsPerTarget.get(u) ?? 0;
-          if (prev === 0 && w.skills.resisted(u, token)) continue;
-          const nextCount = prev + 1;
-          hitsPerTarget.set(u, nextCount);
-          const falloff = Math.max(0.1, 1 - 0.05 * prev);
-          const minionMod = u.type === 'minion' ? 0.5 : 1;
-          const raw = Math.max(1, Math.round(baseFeatherDmg * falloff * minionMod));
-          const dealt = w.damage(h, u, raw, 'physical', 'spell', false, token);
-          if (dealt > 0) {
-            w.skills.landed(h, u, token);
-            if (prev === 0) h.hooks?.hit?.(w, h, u, token);
-          }
-          if (nextCount === 3 && u.hp > 0) {
-            if (u.type === 'hero') hardControl(w, h, u, 'root', 25);
-            else u.stunned = Math.max(u.stunned, w.tick + 25);
-          }
-        }
         xayahFeathers.delete(feather);
         feather.hp = 0;
       }
+      w.later(ticksAt(h,'E','FeatherReturnDelay'), () => {
+        const hitsPerTarget = new Map<Unit, number>();
+        for (const feather of feathers) {
+          const victims = enemiesAlongSegment(w, h, feather.position, h.position, 60);
+          for (const u of victims) {
+            if (u.type === 'structure' || u.type === 'ward') continue;
+            const prev = hitsPerTarget.get(u) ?? 0;
+            if (prev === 0 && w.skills.resisted(u, token)) continue;
+            const nextCount = prev + 1;
+            hitsPerTarget.set(u, nextCount);
+            const falloff = Math.max(0.1, 1 - frozenValue(h,'E','FeatherFalloff',rank) * prev);
+            const minionMod = u.type === 'minion' ? frozenValue(h,'E','MinionMultiplier',rank) : 1;
+            const raw = Math.max(1, Math.round(baseFeatherDmg * falloff * minionMod));
+            const dealt = w.damage(h, u, raw, 'physical', 'spell', false, token);
+            if (dealt > 0) {
+              w.skills.landed(h, u, token);
+              if (prev === 0) h.hooks?.hit?.(w, h, u, token);
+            }
+            if (nextCount === frozenValue(h,'E','FeatherThreshold',rank) && u.hp > 0) {
+              if (u.type === 'hero') hardControl(w,h,u,'root',ticksAt(h,'E','RootDuration'));
+              else u.stunned = Math.max(u.stunned, w.tick + 25);
+            }
+          }
+        }
+      });
       return true;
     }
   },
@@ -874,18 +956,58 @@ export const smolder: ChampionHooks = {
 };
 
 // ---------------------------------------------------------------------------
-// 11. Blitzcrank — Mana Barrier (< 30% Max HP -> 30% Max Mana Shield, 90s CD)
+// 11. Blitzcrank — Mana Barrier / Overdrive / Power Fist / Static Field
 // ---------------------------------------------------------------------------
 export const blitzcrank: ChampionHooks = {
   takeDamage(w, h) {
-    if (!h.lolRules || !h.hp || w.tick < h.hookReady) return;
-    if (h.hp * 10 < h.maxHp * 3) {
-      const barrier = Math.round(h.maxMana * 0.3);
-      if (barrier > 0) {
-        h.hookReady = w.tick + 1800;
-        shield(w, h, h, barrier, 80, 'mana_barrier');
-      }
+    if (!h.hp || w.tick < h.hookReady || h.hp >= Math.round(h.maxHp * numberAt(h, 'P', 'HealthThreshold'))) return;
+    h.hookReady = w.tick + ticksAt(h, 'P', 'Cooldown');
+    shield(w, h, h, Math.round(frozenCalculation(h, 'P', 'ShieldAmount')), ticksAt(h, 'P', 'ShieldDuration'), 'mana_barrier');
+  },
+  primitive({ w, h, p, rank, token, aim }) {
+    if (p.id === 'P18' && p.moveSpeedBps) {
+      h.skills.W.activeUntil = w.tick + ticksAt(h, 'W', 'Duration');
+      w.skills.apply(h, { ...p, moveSpeedBps: 0, attackSpeedBps: Math.round(10000 * numberAt(h, 'W', 'AttackSpeedMod')) }, aim, null, rank, token);
+      return true;
     }
+    if (p.id === 'P29' && p.control) {
+      w.skills.apply(h, { ...p, control: undefined }, aim, null, rank, token);
+      return true;
+    }
+    if (p.id === 'P06' && token.slot === 'R') {
+      for (const u of w.enemiesIn(h, h.position, numberAt(h, 'R', 'ActiveRange'))) {
+        if (w.skills.resisted(u, token)) continue;
+        if (u.type === 'hero' && u.shield > 0) absorbShield(w, u, u.shield);
+        if (w.skills.hit(h, u, p.damage, rank, token) && u.hp && (u.type === 'hero' || u.type === 'minion') &&
+          (u.type !== 'hero' || !u.hooks?.controlImmune?.(w, u)))
+          u.silenced = Math.max(u.silenced, w.tick + controlDuration(u, ticksAt(h, 'R', 'SilenceDuration'), w.tick));
+      }
+      return true;
+    }
+  },
+  attackImpact(w, h, u, attack) {
+    if (!u.hp || u.type === 'structure' || u.type === 'ward') return;
+    if (attack?.empower?.token.slot === 'E') airborne(w, u, ticksAt(h, 'E', 'CCDuration'), h);
+    if (!h.skills.R.rank || h.skills.R.cooldownTicks) return;
+    const delay = ticksAt(h, 'R', 'ZapCountdown'), power = frozenCalculation(h, 'R', 'PassiveDamage', u);
+    setMark(w, h, u, 'static_field', 1, 1, delay);
+    w.later(delay, () => { if (u.hp) w.damage(h, u, power, 'magic', 'effect'); });
+  },
+  stats(h, tick) {
+    const until = h.skills.W.activeUntil;
+    if (!until || until <= tick) return;
+    const age = ticksAt(h, 'W', 'Duration') - (until - tick);
+    const min = numberAt(h, 'W', 'MoveSpeedModMin'), max = numberAt(h, 'W', 'MoveSpeedMod');
+    h.stats.moveSpeed = Math.round(h.stats.moveSpeed * (1 + min + (max - min) * Math.max(0, 1 - age / ticksAt(h, 'W', 'MoveSpeedModMinTime'))));
+  },
+  tick(w, h) {
+    const until = h.skills.W.activeUntil;
+    if (!until) return;
+    if (w.tick >= until) {
+      delete h.skills.W.activeUntil;
+      slow(w, h, Math.round(10000 * numberAt(h, 'W', 'MoveSpeedModReduction')), ticksAt(h, 'W', 'SlowDuration'), h);
+    }
+    if ((until - w.tick) % 5 === 0) refresh(h, w.tick);
   },
 };
 
@@ -971,6 +1093,54 @@ export const nautilus: ChampionHooks = {
 // 13. Morgana — Soul Siphon (18% Spell/Effect Post-Mitigation Vamp)
 // ---------------------------------------------------------------------------
 export const morgana: ChampionHooks = {
+  canCast(w,h,slot,target) {
+    if (slot === 'E') return target?.type === 'hero' && target.side === h.side;
+    return slot !== 'R' || w.teams[opposite(h.side)].some(u=>u.hp && u.stasis <= w.tick &&
+      distance2(h.position,u.position) <= h.spec.kit.R.primitives[0]!.range ** 2 && !w.untargetableFrom(u,h));
+  },
+  primitive(c) {
+    const {w,h,p,rank,target,aim,token} = c;
+    if (p.id === 'P01' && token.slot === 'Q') {
+      delete token.tether;
+      token.onImpact = u => hardControl(w,h,u,'root',ticksAt(h,'Q','RootDuration'));
+      return;
+    }
+    if (p.id === 'P19' && token.slot === 'W') {
+      const center = placement(h.position,aim,p.range);
+      const f = w.skills.field(h,p.id,center,{shape:'circle',center,radius:p.radius},w.tick+p.durationTicks);
+      const amp = numberAt(h,'W','MissingHealthAmpPercent'), monster = numberAt(h,'W','MonsterMod')/100;
+      f.zone = { spec:p, rank, token, factor:u => (1+amp*(1-u.hp/u.maxHp)) * (u.type === 'monster' ? monster : 1) };
+      f.impact = w.tick; f.slot = 'W';
+      w.skills.addZone(f);
+      return true;
+    }
+    if (token.slot === 'E' && target?.type === 'hero') {
+      magicShield(w,h,target,Math.round(frozenCalculation(h,'E','TotalShieldStrength')),ticksAt(h,'E','ShieldDuration'),'E',true);
+      return true;
+    }
+    if (token.slot !== 'R') return;
+    if (p.id !== 'P06') return true;
+    const life = ticksAt(h,'R','ChainDuration'), end = w.tick+life;
+    const chained = new Set<Hero>();
+    for (const u of w.teams[opposite(h.side)]) {
+      if (!u.hp || distance2(h.position,u.position) > p.range**2 || !w.skills.hit(h,u,p.damage,rank,token) || !u.hp) continue;
+      chained.add(u);
+    }
+    const check = () => {
+      if (!h.hp) return;
+      for (const u of chained) {
+        if (!u.hp || distance2(h.position,u.position)>p.range**2) { chained.delete(u); continue; }
+        if (w.tick === end) {
+          if (w.skills.hit(h,u,p.damage,rank,nextImpact(token))) hardControl(w,h,u,'stun',ticksAt(h,'R','StunDuration'));
+        } else slow(w,u,numberAt(h,'R','SlowPercent')*100,2,h);
+      }
+      if (!chained.size || w.tick >= end) return;
+      h.fast = w.tick+2; h.fastBps = numberAt(h,'R','HastePercent')*100;
+      w.later(1,check);
+    };
+    check();
+    return true;
+  },
   outgoingDamage(w, h, target, amount, hit) {
     if (!h.lolRules || !h.hp || amount <= 0 || target.side === h.side) return;
     if (hit !== 'spell' && hit !== 'effect') return;
@@ -979,8 +1149,12 @@ export const morgana: ChampionHooks = {
       target.type === 'monster' ||
       (target.type === 'minion' && (target.kind === 'siege' || target.kind === 'super'));
     if (!eligible) return;
-    const siphonHeal = Math.round(amount * 0.18);
-    if (siphonHeal > 0) heal(w, h, h, siphonHeal);
+    const before = h.hp;
+    heal(w,h,h,Math.round(amount*numberAt(h,'P','HealPercent')/100));
+    if (h.hp > before && h.skills.W.cooldownTicks > 0) {
+      const cd = h.spec.kit.W.cooldownTicksByRank[h.skills.W.rank-1] ?? 0;
+      h.skills.W.cooldownTicks = Math.max(0,h.skills.W.cooldownTicks - Math.round(cd*numberAt(h,'W','CDRefundPercent')));
+    }
   },
 };
 

@@ -1,10 +1,11 @@
-import { ticksAt } from './m4-b-roster-common.js';
+import { commandCompanion, companions } from '../companions.js';
+import { open, close, ticksAt } from './m4-b-roster-common.js';
 import { onRuneMobility } from '../rune-effects.js';
 import { RANGED_ATTACK_MIN_RANGE } from '@arena/protocol';
 import type { Vec2 } from '@arena/protocol';
 import { closeRecast, openRecast, procMark, setMark } from '../advanced.js';
 import { vulnerable } from '../battlefield.js';
-import { applySpellOnHit, hastedCooldownTicks, heal, owner, rollCrit, slow } from '../combat.js';
+import { applySpellOnHit, hastedCooldownTicks, heal, owner, rollCrit, shield, slow } from '../combat.js';
 import type { Hit } from '../combat.js';
 import { airborne, forceMove } from '../displacement.js';
 import { frozenCalculation, frozenValue } from '../frozen-numbers.js';
@@ -24,6 +25,7 @@ import type { CastToken, DamageSpec, Deployable, Hero, Recast, Structure, Unit }
 import { distance2, point, segmentDistance2, toward } from '../navigation.js';
 import { hardControl } from '../s16-mechanics.js';
 import type { RiftWorld } from '../world.js';
+import type { Field } from '../skills.js';
 import type { ChampionHooks, Part } from './types.js';
 
 const NO_DAMAGE: DamageSpec = Object.freeze({
@@ -276,13 +278,13 @@ function jarvanFlags(w: RiftWorld, h: Hero): Deployable[] {
       d.expires > w.tick &&
       d.owner === h &&
       d.kind === 'beacon' &&
-      (d.variant === 'sun_disc' || d.castSlot === 'E' || Number.isFinite(d.expires))
+      d.castSlot === 'E'
   );
 }
 
 function updateJarvanAura(w: RiftWorld, h: Hero) {
   const flags = h.hp > 0 && h.skills.E.rank > 0 ? jarvanFlags(w, h) : [];
-  const bonusBps = h.skills.E.rank > 0 ? 2000 + 300 * (h.skills.E.rank - 1) : 0;
+  const bonusBps = h.skills.E.rank ? Math.round(10000 * frozenValue(h, 'E', 'BaseAuraAS')) : 0;
   const stackKey = 'j4_standard_as_' + h.seatId;
   for (const ally of w.teams[h.side]) {
     const inRange =
@@ -322,21 +324,54 @@ export const jarvanIv: ChampionHooks = {
 
   bonusAttackSpeedBps(h) {
     if (!h.lolRules) return 0;
-    return h.stacks['j4_standard_as_' + h.seatId] ?? 0;
+    return (h.skills.E.rank ? Math.round(10000 * frozenValue(h, 'E', 'PermanentAttackSpeed')) : 0) +
+      (h.stacks['j4_standard_as_' + h.seatId] ?? 0);
   },
 
   attackImpact(w, h, u) {
     if (!h.lolRules || !u.hp || u.side === h.side || u.type === 'structure' || u.type === 'ward') return;
     if ((u.marks.martial_cadence_cd?.expiresTick ?? 0) > w.tick) return;
-    const cdTicks = h.level >= 16 ? 60 : h.level >= 11 ? 80 : h.level >= 6 ? 100 : 120;
+    const cdTicks = Math.round(frozenCalculation(h, 'P', 'TooltipCooldown') * 20);
     setMark(w, h, u, 'martial_cadence_cd', 1, 1, cdTicks);
-    let raw = Math.max(20, Math.round(u.hp * 0.08));
-    if (u.type !== 'hero') raw = Math.min(400, raw);
+    let raw = Math.max(frozenValue(h, 'P', 'MinimumCadenceDamage'), Math.round(u.hp * frozenValue(h, 'P', 'TooltipCurrentHealthDamage')));
+    if (u.type !== 'hero') raw = Math.min(frozenValue(h, 'P', 'MaximumCadenceDamage'), raw);
     w.damage(h, u, raw, 'physical', 'effect');
   },
 
+  canCast(_w, h, slot, target) {
+    return slot !== 'R' || !!h.recasts.R || (target?.type === 'hero' && target.side !== h.side);
+  },
+  cast(w, h, slot, _target, token) {
+    if (slot !== 'R' || !token.stage) return;
+    closeRecast(h, 'R');
+    const walls = w.skills.barriers;
+    for (let i = walls.length - 1; i >= 0; i--) {
+      const wall = walls[i]!;
+      if (wall.owner !== h || wall.slot !== 'R' || !wall.cells) continue;
+      w.nav.removeWall(wall.cells);
+      walls.splice(i, 1);
+    }
+  },
+  hit(w, h, u, token) {
+    if (token.slot === 'Q' && u.hp) setMark(w, h, u, 'dragon_strike', 1, 1, ticksAt(h, 'Q', 'e3'),
+      Math.round(10000 * frozenValue(h, 'Q', 'BaseARShred')));
+  },
   primitive({ w, h, p, aim, origin, rank, token }) {
     if (!h.lolRules) return;
+    if (token.slot === 'W') {
+      if (p.id === 'P06') {
+        let champions = 0;
+        for (const u of w.enemiesIn(h, h.position, p.range)) {
+          if (u.type === 'ward' || w.skills.resisted(u, token)) continue;
+          if (u.type === 'hero') champions++;
+          slow(w, u, Math.round(10000 * frozenValue(h, 'W', 'BaseSlowAmount')), ticksAt(h, 'W', 'e5'), h);
+          w.skills.landed(h, u, token);
+        }
+        const amount = frozenCalculation(h, 'W', 'TotalShield') + champions * frozenCalculation(h, 'W', 'BonusShield');
+        shield(w, h, h, Math.round(amount), ticksAt(h, 'W', 'e4'), 'golden_aegis');
+      }
+      return true;
+    }
     if (token.slot === 'E' && p.id === 'P10') {
       const dist = Math.sqrt(distance2(origin, aim));
       const placement = p.range && dist > p.range ? toward(origin, aim, p.range) : aim;
@@ -364,7 +399,8 @@ export const jarvanIv: ChampionHooks = {
         .filter((f) => segmentDistance2(f.position, origin, lineEnd) <= 160 ** 2)
         .sort((a, b) => distance2(a.position, origin) - distance2(b.position, origin) || a.index - b.index)[0];
 
-      if (flag && !w.skills.grounded(h)) {
+      // A flag can intersect the spear in mid-leap. Keep Cataclysm's landing callback.
+      if (flag && !h.dash?.unstoppable && h.rooted <= w.tick && !w.skills.grounded(h)) {
         const dest = w.nav.landing(origin, flag.position, true);
         const knocked = new Set<number>();
         const sweepPath = (from: Vec2, to: Vec2, radius: number) => {
@@ -377,25 +413,13 @@ export const jarvanIv: ChampionHooks = {
             w.skills.landed(h, u, token);
           }
         };
-        let prevPos = { ...h.position };
-        const dashState: NonNullable<Hero['dash']> = {
-          end: dest,
-          remaining: 7,
-          through: true,
-          hit: new Set(),
-          rank,
-          token,
-          landing: () => sweepPath(prevPos, h.position, 180),
+        onRuneMobility(h, w.tick);
+        h.dash = {
+          end: dest, through: true, hit: new Set(), rank, token,
+          remaining: Math.max(1, Math.ceil(20 * Math.sqrt(distance2(origin, dest)) / frozenValue(h, 'E', 'EDashSpeed'))),
+          onStep: (from, to) => sweepPath(from, to, 125),
+          landing: () => sweepPath(h.position, h.position, frozenValue(h, 'E', 'EKnockUpAoE')),
         };
-        h.dash = dashState;
-        const stepSweep = () => {
-          if (!h.hp) return;
-          sweepPath(prevPos, h.position, 125);
-          prevPos = { ...h.position };
-          if (h.dash === dashState) w.later(1, stepSweep);
-        };
-        sweepPath(origin, h.position, 125);
-        w.later(1, stepSweep);
       }
       return true;
     }
@@ -556,69 +580,175 @@ export const khaZix: ChampionHooks = {
 // ---------------------------------------------------------------------------
 // 5. Wukong — Stone Skin (Stacking Armor & Max HP Regeneration)
 // ---------------------------------------------------------------------------
-function addStoneSkinStack(w: RiftWorld, h: Hero, u: Unit) {
-  if (!h.lolRules || u.side === h.side || (u.type !== 'hero' && u.type !== 'monster')) return;
-  const current = (h.stacks.stone_skin_until ?? 0) > w.tick ? (h.stacks.stone_skin ?? 0) : 0;
-  const next = Math.min(10, current + 1);
-  h.stacks.stone_skin = next;
-  h.stacks.stone_skin_until = w.tick + 100;
-  setMark(w, h, h, 'stone_skin', next, 10, 100);
+function monkeyHit(w: RiftWorld, h: Hero, u: Unit, crushed = false) {
+  if (u.type === 'structure' || u.type === 'ward' || u.side === h.side) return;
+  h.skills.Q.cooldownTicks = Math.max(0, h.skills.Q.cooldownTicks - ticksAt(h, 'Q', 'CooldownDecrease'));
+  if (crushed && u.hp) setMark(w, h, u, 'crushing_blow', 1, 1, ticksAt(h, 'Q', 'ShredDuration'),
+    Math.round(10000 * frozenValue(h, 'Q', 'ArmorShredPercent')));
+  if (u.hp) setMark(w, h, u, 'monkey_target', 1, 1, ticksAt(h, 'P', 'CombatDuration'));
+  if (u.type !== 'hero' && u.type !== 'monster') return;
+  const max = frozenValue(h, 'P', 'MaxStacks');
+  const stacks = Math.min(max, (h.marks.stone_skin?.stacks ?? 0) + 1);
+  setMark(w, h, h, 'stone_skin', stacks, max, ticksAt(h, 'P', 'StackDuration'), undefined, current => {
+    if (current) refresh(h, w.tick);
+  });
+  refresh(h, w.tick);
+}
+
+const mirrorSpin = new WeakMap<Hero, { shadow: Deployable; field: Field; fromW: boolean }>();
+function endMirror(w: RiftWorld, h: Hero) {
+  const active = mirrorSpin.get(h);
+  if (!active) return;
+  active.field.expires = w.tick;
+  mirrorSpin.delete(h);
+}
+
+function cyclone(w: RiftWorld, h: Hero, p: Part<'P19'>, rank: number, token: CastToken, shadow?: Deployable, fromW = false) {
+  const center = { ...(shadow ?? h).position }, end = Math.min(h.skills.R.activeUntil!, shadow?.expires ?? Infinity);
+  const f = w.skills.field(h, 'P19', center, { shape: 'circle', center, radius: p.radius }, end);
+  f.slot = 'R';
+  f.impact = w.tick;
+  const interval = ticksAt(h, 'R', 'SecondsPerTick');
+  const ratio = interval / 20 * (shadow ? frozenValue(h, 'W', 'CloneDamageMod') : 1);
+  f.zone = {
+    token, rank, spec: { ...p, pulseIntervalTicks: interval, followCaster: !shadow },
+    factor: u => u.type === 'monster' ? ratio * Math.min(1, frozenCalculation(h, 'R', 'MonsterCap', u) /
+      Math.max(1, skillPower(h, p.damage, rank, u))) : ratio
+  };
+  if (shadow) {
+    // A new spin replaces the clone's previous damage field, even if the owner stopped early.
+    endMirror(w, h);
+    mirrorSpin.set(h, { shadow, field: f, fromW });
+  }
+  w.skills.addZone(f);
+}
+
+// Stage 1 cancels the first spin, stage 2 starts the second, stage 3 cancels it.
+// Only an explicit cast in stage 2 starts another damaging spin.
+function endCyclone(w: RiftWorld, h: Hero) {
+  const state = h.skills.R;
+  if (!state.activeUntil) return;
+  w.skills.endFollowingZones(h, 'R');
+  delete state.activeUntil;
+  const next = w.tick + ticksAt(h, 'R', 'LockoutTimeBetweenCasts');
+  const recastEndTick = (h.stacks.cycloneUntil ?? 0) - ticksAt(h, 'R', 'SpinDuration') + ticksAt(h, 'R', 'RecastWindow');
+  if (state.stage === 1 && next < recastEndTick) {
+    state.recastUntil = recastEndTick;
+    state.stage = 2;
+    state.recastReadyAt = next;
+  } else close(h, 'R');
   refresh(h, w.tick);
 }
 
 export const wukong: ChampionHooks = {
-  attackImpact(w, h, u) {
-    if (!h.lolRules) return;
-    h.stacks.wukong_stack_tick = w.tick;
-    addStoneSkinStack(w, h, u);
+  canCast(_w, h, slot, target) {
+    return slot !== 'E' || (!!target && target.side !== h.side && target.type !== 'ward');
   },
-
-  hit(w, h, u) {
-    if (!h.lolRules) return;
-    h.stacks.wukong_stack_tick = w.tick;
-    addStoneSkinStack(w, h, u);
+  forcedTarget(w, h) {
+    if ((h.skills.R.activeUntil ?? 0) > w.tick) return null;
   },
-
-  outgoingDamage(w, h, target, amount, hitKind) {
-    if (!h.lolRules || amount <= 0 || hitKind === 'deferred' || hitKind === 'proc') return;
-    if (h.stacks.wukong_stack_tick === w.tick) return;
-    h.stacks.wukong_stack_tick = w.tick;
-    addStoneSkinStack(w, h, target);
+  attackReach(w, h) {
+    if (h.empower?.token.slot === 'Q' && h.empower.until > w.tick)
+      return h.stats.attackRange + frozenValue(h, 'Q', 'AttackRangeBonus');
   },
-
+  attackImpact(w, h, u, attack) { monkeyHit(w, h, u, attack?.empower?.token.slot === 'Q'); },
+  hit(w, h, u, token) {
+    monkeyHit(w, h, u);
+    const until = h.stacks.cycloneUntil ?? 0;
+    if (token.slot !== 'R' || !u.hp || until <= w.tick || u.marks.cyclone?.expiresTick === until) return;
+    setMark(w, h, u, 'cyclone', 1, 1, until - w.tick);
+    airborne(w, u, ticksAt(h, 'R', 'KnockupDuration'), h);
+  },
+  cast(w, h, slot, _u, token) {
+    const state = h.skills.R;
+    if (slot === 'Q') {
+      h.stacks.shadow_q = w.tick + ticksAt(h, 'Q', 'BuffDuration');
+      if (mirrorSpin.get(h)?.fromW) endMirror(w, h);
+    }
+    if (slot !== 'R') {
+      if (slot !== 'W') endCyclone(w, h);
+      return;
+    }
+    if (token.stage === 1 || token.stage === 3) {
+      token.cancelled = true;
+      state.cooldownTicks = Math.max(0, (h.stacks.cycloneCdEnd ?? 0) - w.tick);
+      endCyclone(w, h);
+      return;
+    }
+    const duration = ticksAt(h, 'R', 'SpinDuration'), second = token.stage === 2;
+    open(w, h, 'R', second ? duration : ticksAt(h, 'R', 'RecastWindow'), second ? 3 : 1);
+    state.recastReadyAt = w.tick + 10;
+    h.stacks.cycloneCdEnd = w.tick + state.cooldownTicks;
+    const until = h.stacks.cycloneUntil = state.activeUntil = w.tick + duration;
+    h.attackAt = 0;
+    refresh(h, w.tick);
+    w.later(duration, () => { if (state.activeUntil === until) endCyclone(w, h); });
+  },
+  primitive(c) {
+    const { w, h, p, aim, origin, rank, target, token } = c;
+    if (p.id === 'P27') {
+      commandCompanion(c, p, origin);
+      const spin = w.skills.zones.find(f => f.owner === h && f.slot === 'R' && f.zone?.spec.followCaster)?.zone;
+      if (spin && token.anchor) {
+        cyclone(w, h, spin.spec, spin.rank, nextImpact(spin.token), token.anchor, true);
+        endCyclone(w, h);
+      }
+      return true;
+    }
+    if (p.id === 'P07' && token.slot === 'E' && target) {
+      const ticks = Math.max(1, Math.ceil(20 * Math.sqrt(distance2(origin, target.position)) / frozenValue(h, 'E', 'DashSpeed')));
+      onRuneMobility(h, w.tick);
+      h.dash = {
+        end: { ...target.position }, track: target, remaining: ticks, through: true, hit: new Set(), rank, token, landing() {
+          if (!h.hp || !target.hp) return;
+          const others = w.enemiesIn(h, target.position, frozenValue(h, 'E', 'ExtraTargetRange'))
+            .filter(u => u !== target && u.type !== 'structure' && u.type !== 'ward' && u.hp && w.fog.visible(h.side, u))
+            .sort((a, b) => distance2(target.position, a.position) - distance2(target.position, b.position) || a.index - b.index);
+          for (const u of [target, ...others.slice(0, frozenValue(h, 'E', 'ExtraTargets'))]) w.skills.hit(h, u, p.damage, rank, token);
+          const boost = h.spec.kit.E.primitives.find(part => part.id === 'P18');
+          if (boost) w.skills.apply(h, { ...boost, attackSpeedBps: Math.round(10000 * frozenValue(h, 'E', 'AttackSpeed')) }, aim, null, rank, token);
+        }
+      };
+      return true;
+    }
+    if (p.id === 'P18' && target) return true;
+    if (p.id === 'P04') return true;
+    if (p.id === 'P19') {
+      cyclone(w, h, p, rank, token);
+      for (const d of companions(w, h, 'shadow')) cyclone(w, h, p, rank, nextImpact(token), d);
+      return true;
+    }
+  },
   companion(w, d) {
     const h = d.owner;
-    if (!h.lolRules || d.kind !== 'shadow' || w.tick < d.nextAttack) return;
-    const foe = w
-      .enemiesIn(h, d.position, 175)
-      .filter((u) => u.hp > 0 && u.type !== 'ward')
-      .sort((a, b) => Number(a.type !== 'hero') - Number(b.type !== 'hero') || distance2(a.position, d.position) - distance2(b.position, d.position) || a.index - b.index)[0];
+    if (!h.hp || d.kind !== 'shadow' || w.tick < d.nextAttack || mirrorSpin.get(h)?.shadow === d) return;
+    const q = (h.stacks.shadow_q ?? 0) > w.tick;
+    const range = h.stats.attackRange + (q ? frozenValue(h, 'Q', 'AttackRangeBonus') : 0);
+    const foe = w.enemiesIn(h, d.position, range)
+      .filter(u => u.hp && u.marks.monkey_target?.sourceSeat === h.seatId && w.fog.visible(h.side, u))
+      .sort((a, b) => Number(a.type !== 'hero') - Number(b.type !== 'hero') ||
+        distance2(a.position, d.position) - distance2(b.position, d.position) || a.index - b.index)[0];
     if (!foe) return;
-    const rank = Math.max(1, h.skills.W.rank);
-    const mod = 0.4 + 0.05 * (rank - 1);
+    const p = h.spec.kit.Q.primitives[0];
+    const bonus = q && p?.id === 'P29' && p.onHitDamage ? skillPower(h, p.onHitDamage, h.skills.Q.rank, foe) : 0;
+    if (q) h.stacks.shadow_q = 0;
     d.nextAttack = w.tick + Math.max(10, Math.round(1000 / Math.max(1, h.stats.attacksPerThousandTicks)));
-    const dealt = w.damage(d, foe, Math.max(1, Math.round(h.stats.attackDamage * mod)), 'physical', 'attack');
-    if (dealt > 0) addStoneSkinStack(w, h, foe);
+    if (w.damage(d, foe, (h.stats.attackDamage + bonus) * frozenValue(h, 'W', 'CloneDamageMod'), 'physical', 'attack'))
+      monkeyHit(w, h, foe, q);
   },
-
+  death(w, h) { endMirror(w, h); w.skills.endFields(h, 'R'); delete h.stacks.cycloneUntil; delete h.stacks.shadow_q; },
   stats(h, tick) {
-    if (!h.lolRules) return;
-    const stacks = (h.stacks.stone_skin_until ?? 0) > tick ? (h.stacks.stone_skin ?? 0) : 0;
-    const baseArmor = 5 + Math.round((25 * (h.level - 1)) / 17);
-    h.stats.armor += Math.round(baseArmor * (1 + 0.4 * stacks));
+    const stacks = h.marks.stone_skin?.stacks ?? 0;
+    h.stats.armor += Math.round(frozenCalculation(h, 'P', 'BonusArmor') * (1 + stacks * frozenValue(h, 'P', 'StackMultiplier')));
+    if ((h.skills.R.activeUntil ?? 0) > tick) h.stats.moveSpeed = Math.round(h.stats.moveSpeed * (1 + frozenValue(h, 'R', 'MoveSpeed')));
   },
-
   tick(w, h) {
-    if (!h.lolRules) return;
-    if ((h.stacks.stone_skin ?? 0) > 0 && (h.stacks.stone_skin_until ?? 0) <= w.tick) {
-      h.stacks.stone_skin = 0;
-      refresh(h, w.tick);
-    }
-    const stacks = (h.stacks.stone_skin_until ?? 0) > w.tick ? (h.stacks.stone_skin ?? 0) : 0;
-    if (h.hp > 0 && stacks > 0 && w.tick % 10 === 0) {
-      const regen = Math.max(1, Math.round(h.maxHp * 0.00035 * stacks));
-      heal(w, h, h, regen);
-    }
+    const active = mirrorSpin.get(h);
+    if (active && (!active.shadow.hp || active.field.expires <= w.tick)) endMirror(w, h);
+    if (h.steroid?.token.slot === 'E' && (h.skills.R.activeUntil ?? 0) > w.tick)
+      h.steroid.expires = w.tick + ticksAt(h, 'E', 'AttackSpeedDuration');
+    if (h.hp && h.hp < h.maxHp && w.tick % 10 === 0)
+      heal(w, h, h, h.maxHp * frozenValue(h, 'P', 'HealthPercentPer5') * (1 + (h.marks.stone_skin?.stacks ?? 0)) / 10);
   },
 };
 

@@ -13,7 +13,7 @@ export interface ChampionHooks {
   init?(w: RiftWorld, h: Hero): void;
   death?(w: RiftWorld, h: Hero): void;
   fountainArrival?(w: RiftWorld, h: Hero): void;
-  recastCost?(slot: SkillSlot): number;
+  recastCost?(slot: SkillSlot, h: Hero): number;
   recastHitMultiplier?(u: Unit): number;
   canCast?(w: RiftWorld, h: Hero, slot: SkillSlot, target: Unit | null, aim: Vec2): boolean;
   managesFury?: boolean;
@@ -61,4 +61,5 @@ export interface ChampionHooks {
   executesThroughShield?: boolean;
   executePower?(h: Hero, u: Unit, d: DamageSpec, rank: number): number;
   chargeLimit?(h: Hero, slot: SkillSlot): number | undefined;
+  releaseCharge?(w: RiftWorld,h: Hero,charge: NonNullable<Hero['charge']>,aim: Vec2): void;
 }

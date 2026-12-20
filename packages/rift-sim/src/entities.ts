@@ -42,7 +42,7 @@ export function setStasis(w: RiftWorld, h: Hero, until: number, slots?: readonly
     if (h.stasisWindow === permission) h.stasisWindow = undefined;
   });
 }
-export interface ReleasedAttack { empower: Hero['empower']; fourth: boolean; fishbones?: boolean }
+export interface ReleasedAttack { empower: Hero['empower']; fourth: boolean; critical?: boolean; damageRatio?: number; fishbones?: boolean }
 export const BASIC_MISSILE_SPEED = 105;
 export function lolAttackWindupTicks(h: Hero, interval: number) {
   return Math.max(1, Math.min(interval - 1, Math.round(interval * (h.spec.attackWindupBps ?? 2500) / 10000)));
@@ -53,6 +53,7 @@ export function nextImpact(token: CastToken): CastToken {
 }
 export interface ForcedMove {
   ignoreTeamWall?: boolean;
+  overTerrain?: boolean;
   from: Vec2; end: Vec2; start: number; ticks: number; hostile: boolean; source: Hero; slam?: Part<'P25'>; rank: number; hit: Set<number>;
   unitTargeted?: boolean; hitWall?: boolean; onLand?: () => void;
 }
@@ -131,7 +132,7 @@ export interface Hero extends Body {
   lastMarked: Unit | null; hookReady: number; counter: number;
   mana: number; maxMana: number; level: number; experience: number; cs: number; kills: number; deaths: number; assists: number;
   gold: number; earned: number; damageDealt: number; jungleCs: number; junglePetReady: number; visionScore: number; visionScoreCenti: number; wardsCleared: number; supportMinionsShared?: number; shield: number; shieldUntil: number; respawnAt: number; recallAt: number; lastRecall: number;
-  graniteShield: number; temporaryShields: { source: SeatId; effect: string; amount: number; expires: number; onDamage?: (attacker: Unit, hit: Hit) => void }[];
+  graniteShield: number; temporaryShields: { magicOnly?: boolean; blocksControl?: boolean; source: SeatId; effect: string; amount: number; expires: number; onDamage?: (attacker: Unit, hit: Hit) => void }[];
   lastChampionDamage: number;
   teleportStart: number; teleportAt: number; teleportTarget: Unit | null;
   skills: Mutable<SelfHeroState['skills']>; summoners: Mutable<SelfHeroState['summoners']>; inventory: Inv;
@@ -157,7 +158,7 @@ export interface Hero extends Body {
   mountainSoulShield: number; mountainSoulReady: number; infernalSoulReady: number; hextechSoulReady: number; oceanSoulReady: number; oceanSoulStart: number; oceanSoulHp: number; oceanSoulMana: number; cloudSoulUntil: number; cloudSoulReady: number;
   dragonBuffs: Record<Element,number>;
   charge: { p: Part<'P11'>; start: number; aim: Vec2; slot: SkillSlot; rank: number; token: CastToken } | null;
-  dash: { end: Vec2; remaining: number; through: boolean; damage?: DamageSpec; secondaryDamage?: DamageSpec; control?: HardControl; hit: Set<number>; rank: number; token: CastToken; unstoppable?: boolean; landing?: () => void; track?: Unit; collideHeroes?: boolean } | null;
+  dash: { end: Vec2; remaining: number; through: boolean; damage?: DamageSpec; secondaryDamage?: DamageSpec; control?: HardControl; hit: Set<number>; rank: number; token: CastToken; unstoppable?: boolean; landing?: () => void; track?: Unit; onStep?: (from: Vec2, to: Vec2) => void; captive?: Hero; collideHeroes?: boolean } | null;
   priorCast: Hero['lastCast']; critMisses: number; critRun: number; critBalance: number; critRate: number; bountyBaseline: number; streak: number; lastKill: number; multi: number; lastCast: { slot: NonNullable<TickAction['cast']>['slot']; tick: number; spell?: SummonerSpell } | null;
   steroid: { spec: Extract<SkillPrimitiveSpecV2, { id: 'P18' }>; expires: number; rank: number; token: CastToken; target?: Unit } | null;
   intentTick: number; intent: string; bill: Bill; cpuTotal: number; fuelUsed?: number; trajectory: Int32Array;
@@ -197,6 +198,9 @@ export interface Deployable extends Body {
   lane: Lane; charged: boolean;
 }
 export type Unit = Hero | Minion | Structure | Monster | Deployable;
+export function blackShield(h: Hero, tick: number) {
+  return h.shield > 0 && h.temporaryShields.some(s => s.blocksControl && s.amount > 0 && s.expires > tick);
+}
 export function isGroveCamp(u: Unit | null): u is Monster {
   return u?.type === 'monster' && (u.homeSide !== null || u.kind === 'scuttle');
 }
@@ -426,7 +430,8 @@ export function refresh(h: Hero, tick: number) {
   if (steroid) stats.moveSpeed += Math.round(stats.moveSpeed * steroid.moveSpeedBps / 10000);
   stats.attackRange = base.attackRange + g.attackRange * levels;
   const steroidAttackSpeed = activeSteroid?.spec.attackSpeedBpsByRank?.[activeSteroid.rank - 1] ?? steroid?.attackSpeedBps ?? 0;
-  let bonusAsBps = (b.attackSpeedBps ?? 0) + steroidAttackSpeed + (h.inspired > tick ? 2500 : 0) + ((h.marks.call_of_the_freljord?.expiresTick ?? 0) > tick ? h.marks.call_of_the_freljord!.payload ?? 0 : 0) +
+  const whimsy = h.marks.whimsy;
+  let bonusAsBps = (whimsy && whimsy.expiresTick>tick ? whimsy.payload ?? 0 : 0) + (b.attackSpeedBps ?? 0) + steroidAttackSpeed + (h.inspired > tick ? 2500 : 0) + ((h.marks.call_of_the_freljord?.expiresTick ?? 0) > tick ? h.marks.call_of_the_freljord!.payload ?? 0 : 0) +
     (h.lolRules ? h.dragonBuffs.hextech * LOL_S16_CONSTANTS.dragons.hextech.attackSpeedBps + s16BonusAttackSpeedBps(h, tick) + runeAttackSpeed(h, tick) + (h.hooks?.bonusAttackSpeedBps?.(h) ?? 0) : 0);
   if (h.attackMarks) for (const {slot,primitive} of h.attackMarks) {
     bonusAsBps += primitive.passiveAttackSpeedBpsByRank?.[h.skills[slot].rank - 1] ?? 0;
@@ -485,6 +490,8 @@ export function refresh(h: Hero, tick: number) {
     if (h.elixir === 'elixir_of_sorcery') stats.abilityPower += 50;
     if (h.elixir === 'elixir_of_wrath') stats.attackDamage += 30;
     stats.health += h.bonusPermHp;
+    const growth = h.marks.wild_growth;
+    if (growth && growth.expiresTick > tick) stats.health += growth.payload ?? 0;
     applyS16ItemStats(h, tick);
     applyRuneStats(h, tick);
     let adDrain = 0;

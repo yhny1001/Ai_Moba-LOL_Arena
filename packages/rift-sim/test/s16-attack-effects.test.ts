@@ -1,7 +1,11 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { spawnMinion } from '../src/battlefield.js';
-import { basicAttack, estimate, shield } from '../src/combat.js';
-import { advance, statParityArena } from './fixtures.js';
+import { basicAttack, estimate, mitigated, shield } from '../src/combat.js';
+import { airborne, forceMove } from '../src/displacement.js';
+import { refresh } from '../src/entities.js';
+import { hardControl } from '../src/s16-mechanics.js';
+import { advance, highHealthDuel, statParityArena } from './fixtures.js';
+import { cast, place } from './lol-world-fixture.js';
 
 it('requires five distinct Trample pulses even in a crowd and spends the stun only on a champion', () => {
   const { w, h, e, other } = statParityArena('alistar', 'darius');
@@ -277,7 +281,7 @@ it.each([0, 100])('casts a magic Zeri zap at charge %i, with no extra physical a
   expect(hp - e.hp).toBe(forecast);
   expect(forecast).toBe(charge ? 80 : 10);
   expect(h.stacks.charge).toBe(0);
-  h.items.critChanceBps = 10000;
+  h.items = { ...h.items, critChanceBps: 10000 };
   const q = estimate(w, h, 'Q', e), before = e.hp;
   expect(w.skills.cast(h, { slot: 'Q', targetPos: e.position })).toBe(true);
   advance(w, 5);
@@ -299,4 +303,246 @@ it.each([true, false])('starts Overcharge only after the nova hits a champion (%
     expect(h.steroid!.expires).toBeGreaterThan(until);
     expect(h.stacks.hypercharge).toBe(1);
   }
+});
+
+it('Black Shield only absorbs magic and prevents control until spent, alongside a regular shield', () => {
+  const { w, h, e } = statParityArena('morgana', 'galio');
+  shield(w, h, h, 60, 200, 'other');
+  cast(w, h, 'E', h); expect(h.shield).toBe(160);
+  w.damage(e, h, 65, 'true', 'attack'); expect(h.hp).toBe(h.maxHp - 5); expect(h.shield).toBe(100);
+  w.damage(e, h, 30, 'physical', 'attack'); expect(h.shield).toBe(100);
+  hardControl(w, e, h, 'taunt', 20); airborne(w, h, 20, e); forceMove(w, e, h, e.position, 5);
+  expect([h.taunted, h.airborneUntil, h.forcedMove]).toEqual([0, 0, null]);
+  w.damage(e, h, 200, 'magic', 'spell'); expect(h.shield).toBe(0);
+  hardControl(w, e, h, 'taunt', 20); expect(h.taunted).toBe(20);
+});
+
+it('Blitzcrank R zap requires a ready ultimate, low HP triggers a 35% mana barrier, W ends in a slow', () => {
+  const { w, h, e } = highHealthDuel('blitzcrank');
+  w.damage(e, h, Math.floor(h.hp * 0.8), 'true');
+  expect(h.shield).toBe(Math.round(0.35 * h.maxMana));
+  expect(h.temporaryShields[0]?.expires).toBe(w.tick + 200);
+  const events: number[] = [];
+  e.afterHit = (world) => { events.push(world.tick); };
+  basicAttack(w, h, e);
+  cast(w, h, 'W');
+  const speed = h.stats.moveSpeed;
+  advance(w, 22);
+  expect(events).toEqual([0, 20]);
+  expect(h.stats.moveSpeed).toBeLessThan(speed);
+  advance(w, 79);
+  expect(h.slowBps).toBe(3000);
+  h.skills.R.cooldownTicks = 100;
+  basicAttack(w, h, e);
+  advance(w, 22);
+  expect(events).toHaveLength(3);
+});
+
+it('Blitzcrank breaks shields before R and E knocks up instead of a tenacity-reduced stun', () => {
+  const { w, h, e } = highHealthDuel('blitzcrank');
+  shield(w, e, e, 3000, 120, 'test');
+  cast(w, h, 'R');
+  expect(e.shield).toBe(0);
+  expect(e.hp).toBeLessThan(e.maxHp);
+  expect(e.silenced).toBe(w.tick + 10);
+  cast(w, h, 'E');
+  basicAttack(w, h, e);
+  expect(e.airborneUntil).toBe(w.tick + 20);
+  expect(e.stunned).toBe(0);
+});
+
+it('Cho Gath E has three piercing attacks and consumes one charge even when the primary dies', () => {
+  const { w, h, e, other } = highHealthDuel('cho_gath');
+  place(w, e, 7720); place(w, other, 7890);
+  e.hp = 1;
+  cast(w, h, 'E');
+  expect(h.hooks?.attackReach?.(w, h, e)).toBe(h.stats.attackRange + 50);
+  basicAttack(w, h, e);
+  advance(w, 8);
+  expect(e.hp).toBe(0);
+  expect(other.hp).toBeLessThan(other.maxHp);
+  expect(other.slow).toBeGreaterThan(w.tick);
+  expect(h.empower?.left).toBe(2);
+});
+
+it('Feast uses all bonus health and each stack scales once when R ranks up', () => {
+  const { w, h, e, other } = highHealthDuel('cho_gath');
+  place(w, e, 7740);
+  h.hp -= 1500;
+  const max = h.maxHp;
+  e.hp = 50;
+  cast(w, h, 'R', e);
+  advance(w, 8);
+  expect(h.maxHp - max).toBe(80);
+  expect(h.hp).toBeLessThan(max - 1500 + 145);
+  h.skills.R.rank = 2;
+  refresh(h, w.tick);
+  expect(h.maxHp - max).toBe(120);
+  h.skills.R.cooldownTicks = 0;
+  place(w, other, 7740);
+  expect(w.skills.cast(h, { slot: 'R', targetUnitId: h.id })).toBe(false);
+});
+
+it('Haymaker consumes grit once, shields and only deals true damage in its center', () => {
+  const { w, h, e, other } = statParityArena('sett', 'ashe'); place(w, other, 8160, 8200);
+  w.damage(e, h, 240, 'true', 'spell');
+  const log = vi.spyOn(w, 'damage');
+  cast(w, h, 'W', e); expect(h.shield).toBe(240); expect(h.stacks.grit).toBe(0);
+  advance(w, 16);
+  const burst = log.mock.calls.filter(a => a[0] === h && a[2] > 0 && a[6]?.slot === 'W');
+  expect(burst.map(a => [a[1].id, a[2], a[3]])).toEqual(expect.arrayContaining([[e.id, 140, 'true'], [other.id, 140, 'physical']]));
+  advance(w, 21); expect(h.shield).toBeLessThan(240); expect(h.shield).toBeGreaterThan(0);
+  advance(w, 26); expect(h.shield).toBe(0);
+});
+
+it('Jarvan gains E passive plus aura, ignores unrelated beacons and shreds armor with Q', () => {
+  const { w, h, e, ally } = highHealthDuel('jarvan_iv');
+  place(w, ally, 7800, 8200);
+  const bonus = () => h.hooks?.bonusAttackSpeedBps?.(h);
+  expect(bonus()).toBe(2000);
+  w.deploy(h, 'beacon', { x: 8000, y: 8000 }, 1, 200);
+  cast(w, h, 'Q', undefined, e.position);
+  expect(h.dash).toBeNull();
+  advance(w, 6);
+  expect(e.marks.dragon_strike?.payload).toBe(1000);
+  cast(w, h, 'E', undefined, e.position);
+  expect(bonus()).toBe(4000);
+  expect(ally.marks.demacian_standard_aura?.payload).toBe(2000);
+});
+
+it('Lulu buffs the selected ally, polymorphs enemies, transfers Pix and grants temporary health', () => {
+  const { w, h, e, ally } = statParityArena('lulu', 'ashe', 'xayah'); place(w, ally, 7740);
+  const a = ally.stats.attacksPerThousandTicks, b = h.stats.attacksPerThousandTicks;
+  cast(w, h, 'W', ally);
+  expect(ally.stats.attacksPerThousandTicks).toBeGreaterThan(a); expect(ally.fast).toBeGreaterThan(0);
+  expect(h.stats.attacksPerThousandTicks).toBe(b); expect(h.fast).toBe(0);
+  h.skills.W.cooldownTicks = 0; advance(w, 1);
+  cast(w, h, 'W', e); expect(e.polymorphed).toBeGreaterThan(w.tick); expect(h.fast).toBe(0);
+  advance(w, 2); cast(w, h, 'E', ally); advance(w, 6);
+  expect(ally.marks.pix?.sourceSeat).toBe(h.seatId);
+  const hp = ally.maxHp, s = ally.shield;
+  cast(w, h, 'R', ally); advance(w, 6);
+  expect(ally.maxHp).toBe(hp + 275); expect(ally.shield).toBe(s); expect(e.airborneUntil).toBeGreaterThan(w.tick);
+  advance(w, 145); expect(ally.maxHp).toBe(hp); expect(ally.stats.attacksPerThousandTicks).toBe(a);
+});
+
+it('Overwhelm tests lethality after magic resistance and ignores unrelated item damage', () => {
+  const { w, h, e } = statParityArena('mel', 'ezreal');
+  h.skills.R.rank = 0; e.stats.magicResist = 100; e.hp = 55;
+  w.damage(h, e, 1, 'true', 'spell'); w.damage(h, e, 2, 'true', 'spell');
+  expect(e.hp).toBe(52);
+  w.damage(h, e, 1, 'true', 'effect'); expect(e.marks.overwhelm_B1?.stacks).toBe(2);
+  e.hp = 28; w.damage(h, e, 1, 'true', 'attack'); expect(e.hp).toBe(0);
+});
+
+it('Pantheon E protects only the front, preserves tower damage and grants empowered resists after the bash', () => {
+  const { w, h, e, other } = highHealthDuel('pantheon');
+  place(w, other, 7400);
+  const armor = h.stats.armor;
+  cast(w, h, 'E', undefined, e.position);
+  expect(h.stats.armor).toBe(armor);
+  expect(w.damage(e, h, 200, 'true')).toBe(0);
+  expect(w.damage(other, h, 200, 'true')).toBe(200);
+  const tower = [...w.units.values()].find(u => u.type === 'structure' && u.side === 'red' && u.kind === 'turret')!;
+  expect(w.damage(tower, h, 100, 'true')).toBe(100);
+  expect(w.skills.cast(h, { slot: 'E' })).toBe(false);
+  advance(w, 9);
+  const before = e.hp, cd = h.skills.E.cooldownTicks;
+  cast(w, h, 'E');
+  expect(h.skills.E.cooldownTicks).toBe(cd);
+  expect(e.hp).toBeLessThan(before);
+  expect(h.stats.armor).toBeGreaterThan(armor);
+  expect(w.damage(e, h, 200, 'true')).toBe(200);
+  advance(w, 81);
+  expect(h.stats.armor).toBe(armor);
+});
+
+it('Poppy only receives her returning buckler on pickup, and doubles W defenses at low health', () => {
+  const { w, h, e } = statParityArena('poppy', 'ashe');
+  advance(w, 1); const armor = h.stats.armor;
+  cast(w, h, 'AA', e); advance(w, 18);
+  const drop = w.deployables.find(d => d.owner === h && d.hp && d.variant === 'spell_shard');
+  expect(drop).toBeDefined(); expect(h.shield).toBe(0);
+  w.place(h, drop!.position); advance(w, 1); expect(h.shield).toBeGreaterThan(0);
+  h.hp = 100; advance(w, 1); expect(h.stats.armor).toBeGreaterThan(armor);
+});
+
+it('Shield of Durand reduces both damage types during charge and a bounded linger', () => {
+  const { w, h, e } = statParityArena('galio', 'ashe');
+  const hit = () => w.damage(e, h, 80, 'physical', 'spell');
+  const base = hit(); cast(w, h, 'W'); advance(w, 6);
+  expect(hit()).toBeLessThan(base); cast(w, h, 'W');
+  expect(hit()).toBeLessThan(base); advance(w, 41); expect(hit()).toBe(base);
+});
+
+it('Sivir E consumes one hostile spell, heals and hastes her, without blocking attacks', () => {
+  const { w, h, e } = highHealthDuel('sivir', 'blitzcrank');
+  h.hp -= 800;
+  cast(w, h, 'E');
+  const start = h.hp, speed = h.stats.moveSpeed;
+  basicAttack(w, e, h);
+  expect(h.hp).toBeLessThan(start);
+  const token = { caster: e, slot: 'Q' as const, hit: false, opening: null };
+  const before = h.hp;
+  expect(w.skills.resisted(h, token, true)).toBe(true);
+  expect(h.hp).toBe(before);
+  expect(w.skills.resisted(h, token)).toBe(true);
+  expect(h.hp).toBeGreaterThan(before);
+  expect(h.stats.moveSpeed).toBeGreaterThan(speed);
+  expect(w.skills.resisted(h, token)).toBe(true);
+  expect(w.skills.resisted(h, { caster: e, slot: 'E', hit: false, opening: null })).toBe(false);
+});
+
+it('Sivir R hastes nearby teammates and only refunds basics on champion attacks', () => {
+  const { w, h, e, ally } = highHealthDuel('sivir');
+  place(w, ally, 7450);
+  cast(w, h, 'R');
+  advance(w, 7);
+  expect(ally.fast).toBeGreaterThan(w.tick);
+  h.skills.Q.cooldownTicks = 50;
+  basicAttack(w, h, e);
+  expect(h.skills.Q.cooldownTicks).toBe(40);
+});
+
+it('Twitch Q fades in, breaks into attack speed and refreshes only on a poisoned champion death', () => {
+  const { w, h, e, other } = highHealthDuel('twitch');
+  const speed = h.stats.attacksPerThousandTicks;
+  cast(w, h, 'Q');
+  expect(h.stealth).toBe(0);
+  advance(w, 22);
+  expect(h.stealth).toBeGreaterThan(w.tick);
+  expect(w.fog.visible(e.side, h)).toBe(true);
+  cast(w, h, 'E');
+  advance(w, 1);
+  expect(h.stealth).toBe(0);
+  expect(h.stats.attacksPerThousandTicks).toBeGreaterThan(speed);
+  w.damage(h, other, 90000, 'true');
+  expect(h.skills.Q.cooldownTicks).toBeGreaterThan(0);
+  basicAttack(w, h, e);
+  w.damage(h, e, 90000, 'true');
+  expect(h.skills.Q.cooldownTicks).toBe(0);
+});
+
+it('Vi retains E charges and pierces behind the target, then shreds on the third hit', () => {
+  const { w, h, e, other } = statParityArena('vi', 'ashe'); place(w, e, 7740); place(w, other, 7950);
+  expect(h.skills.E.charges).toBe(2);
+  const speed = h.stats.attacksPerThousandTicks, armor = () => mitigated(h, e, 200, 'physical', w.tick), before = armor();
+  basicAttack(w, h, e); expect(h.shield).toBe(0);
+  cast(w, h, 'E'); basicAttack(w, h, e); expect(h.skills.E.charges).toBe(1);
+  expect(other.hp).toBeLessThan(other.maxHp); expect(h.shield).toBeGreaterThan(0);
+  const cd = h.passiveAt; basicAttack(w, h, e);
+  expect(armor()).toBeGreaterThan(before); expect(h.stats.attacksPerThousandTicks).toBeGreaterThan(speed);
+  expect(h.passiveAt).toBe(cd - 80);
+  advance(w, 81); expect(armor()).toBe(before); expect(h.stats.attacksPerThousandTicks).toBe(speed);
+});
+
+it('Wukong Q extends the next strike, shreds armor and refunds cooldown', () => {
+  const { w, h, e } = highHealthDuel('wukong');
+  cast(w, h, 'Q');
+  advance(w, 11);
+  expect(h.hooks?.attackReach?.(w, h, e)).toBe(h.stats.attackRange + 135);
+  const cd = h.skills.Q.cooldownTicks;
+  basicAttack(w, h, e);
+  expect(h.skills.Q.cooldownTicks).toBe(cd - 10);
+  expect(e.marks.crushing_blow?.expiresTick).toBe(w.tick + 60);
 });
