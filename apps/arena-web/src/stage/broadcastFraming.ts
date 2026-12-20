@@ -564,14 +564,17 @@ export class BroadcastFraming {
         count += 1 - T.MathUtils.smoothstep(gap, 620, 1550);
         if (sideOf(other.id) !== sideOf(f.id)) enemy = true;
       }
-      const pressure = T.MathUtils.smoothstep(count, 2, 5) * T.MathUtils.smoothstep(heat, .35, .82);
-      return enemy && pressure > 0 ? [{ ...world(f), pressure }] : [];
+      const activity = T.MathUtils.smoothstep(heat, .35, .82);
+      const pressure = T.MathUtils.smoothstep(count, 2, 5) * activity;
+      // Names and silhouettes already compact at five. Keep thinning decoration up to 8+.
+      const decoration = T.MathUtils.smoothstep(count, 2, 8) * activity;
+      return enemy && pressure > 0 ? [{ ...world(f), pressure, decoration }] : [];
     });
-    const pressureAt = (x: number, z: number) => {
+    const pressureAt = (x: number, z: number, kind?: 'decoration') => {
       let weight = 0;
       for (const p of clusters) {
         const d2 = (x - p.x) ** 2 + (z - p.z) ** 2;
-        if (d2 < 1.69) weight = Math.max(weight, p.pressure * (1 - T.MathUtils.smoothstep(d2, .16, 1.69)));
+        if (d2 < 1.69) weight = Math.max(weight, (kind ? p.decoration : p.pressure) * (1 - T.MathUtils.smoothstep(d2, .16, 1.69)));
       }
       return weight;
     };

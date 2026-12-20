@@ -488,6 +488,8 @@ export class Battlefield {
   private readonly cues: CombatCues;
   private readonly performance = {} as Record<SeatId, HeroPerformance>;
   private readonly hero = {} as Record<SeatId, FamilyRig>;
+  private readonly boonTint = new T.Color();
+  private readonly boonColor = new T.Color();
   private readonly silhouettes = {} as Record<SeatId, HeroOcclusionSilhouette>;
   private statues: { i: number; rig: StructureRig; id: string; occlusion: number }[] = [];
   private turretCrystals = new Map<number, T.Object3D>();
@@ -803,7 +805,17 @@ export class Battlefield {
         rig.root.position.set(pos.x, walkingSurfaceAt(h.position) + heroGroundOffset, pos.z);
         rig.root.rotation.y=h.yaw;
         rig.setStealthOpacity(h.opacity);
-        const tint = h.spirit ? 0x74caff : h.frenzy ? 0xff4d5e : 0xffffff;
+        let tint = 0xffffff;
+        if (h.spirit) tint = 0x74caff;
+        else if (h.frenzy) tint = 0xff4d5e;
+        else if (rigVisible && !h.dead && h.stasis === undefined) {
+          this.boonTint.setHex(0xffffff);
+          for (const boon of this.index.boons) {
+            if (boon.seat === id && t >= boon.start && t < boon.end)
+              this.boonTint.lerp(this.boonColor.set(boon.color), boon.kind === 'soul' ? .14 : .24);
+          }
+          tint = this.boonTint.getHex();
+        }
         if (rig.root.userData.bodyTint !== tint) {
           rig.setTint(tint);
           rig.root.userData.bodyTint = tint;

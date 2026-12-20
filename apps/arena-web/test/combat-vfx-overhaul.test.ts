@@ -260,6 +260,56 @@ it('reserves independent local capacity for attacks and spell telegraphs', () =>
   }
 });
 
+it('removes status circles in a melee but keeps both sides of each live range and the complete terrain wall', () => {
+  const fx = createFx(), lineup = bySeat(() => CATALOG[0]!);
+  const entities: Entity[] = [heroEntity('B1'),
+    { kind: 'skillshot', id: 'self', owner: 'B1', primitiveId: 'P18', geometry: { shape: 'circle', center, radius: 260 } },
+    { kind: 'skillshot', id: 'zone', owner: 'R1', primitiveId: 'P19', geometry: { shape: 'circle', center, radius: 520 } },
+  ];
+  // Share a screen cell and exceed the normal control-particle allowance.
+  for (let i = 0; i < 16; i++) {
+    const edge = (j: number) => ({ x: center.x + Math.round(380 * Math.cos(j * Math.PI / 8)),
+      y: center.y + Math.round(380 * Math.sin(j * Math.PI / 8)) });
+    entities.push({ kind: 'skillshot', id: 'wall' + i, owner: 'B1', primitiveId: 'P13',
+      geometry: { shape: 'wall', from: edge(i), to: edge(i + 1), width: 65 } });
+  }
+  for (const radius of [600, 610]) entities.push({ kind: 'skillshot', id: 'area' + radius, owner: 'R2', primitiveId: 'P05',
+    geometry: { shape: 'ring', center, radius, innerRadius: radius - 200 } });
+  const index = new ReplayIndex({ ...demo, entities, events: [] });
+  const frame = entities.map(() => stateAt(center, { shield: 150 }));
+  const view = { frame, visible: () => true, crystals: new Map(), projection: new Matrix4().makeScale(.02, .02, .02),
+    pressureAt: () => 1, combatHeat: 1 };
+  const boon = { kind: 'baron' as const, seat: 'B1' as const, start: 0, end: 60, expires: 60, color: '#C38AFF' };
+  for (const tick of [5, 61, 5]) {
+    const states = tick < 60 ? frame : [frame[0]];
+    fx.update(index, tick, states, lineup, [], [boon], undefined, [], { ...view, frame: states });
+    const terrain = getMesh(fx, 'terrain');
+    expect(terrain.count).toBe(tick < 60 ? 16 : 0);
+    for (let i = 0; i < terrain.count; i++) {
+      const m = new Matrix4();
+      terrain.getMatrixAt(i, m);
+      const wall = entities[i + 3]!;
+      if (wall.kind !== 'skillshot' || wall.geometry.shape !== 'wall') throw Error('Expected a terrain segment');
+      for (const [x, endpoint] of [[-.5, wall.geometry.from], [.5, wall.geometry.to]] as const) {
+        const v = new Vector3(x, -.5, 0).applyMatrix4(m);
+        expect(v.x).toBeCloseTo(world(endpoint).x, 5);
+        expect(v.y).toBeCloseTo(walkingSurfaceAt(endpoint) + .055, 5);
+        expect(v.z).toBeCloseTo(world(endpoint).z, 5);
+      }
+    }
+    expect(getMesh(fx, 'rimBeam').count).toBe(tick < 60 ? 16 : 0);
+    expect(getMesh(fx, 'factionRing').count).toBe(tick < 60 ? 1 : 0);
+    const rings = getMesh(fx, 'ring');
+    expect(rings.count).toBe(tick < 60 ? 4 : 0);
+    for (let i = 0; i < rings.count; i++) {
+      const matrix = new Matrix4();
+      rings.getMatrixAt(i, matrix);
+      expect(matrix.elements[0]).toBeCloseTo([.6, .4, .61, .41][i]!, 4);
+      expect(rings.geometry.getAttribute('fxFade').getX(i)).toBeGreaterThan(.5);
+    }
+  }
+});
+
 describe('P20-P30 primitive 3D VFX coverage', () => {
   it('renders non-zero unmistakable 3D geometry for every primitive P20 through P30 and clears on rewind', () => {
     expect(p20ToP30Fixtures.map((p) => p.id)).toEqual([
@@ -469,6 +519,13 @@ describe('P20-P30 primitive 3D VFX coverage', () => {
     expect(getMesh(fx, 'ring').count).toBeGreaterThanOrEqual(2);
     expect(getMesh(fx, 'crystal').count).toBeGreaterThanOrEqual(2);
     expect(getMesh(fx, 'arc').count).toBeGreaterThanOrEqual(3);
+
+    const frame = idx.frame(12);
+    fx.update(idx, 12, frame, lineup, [], [], undefined, [], {
+      frame, visible: () => true, crystals: new Map(), pressureAt: () => 1,
+    });
+    expect(getMesh(fx, 'ring').count + getMesh(fx, 'arc').count).toBe(0);
+    expect(getMesh(fx, 'crystal').count).toBeGreaterThan(0);
 
     fx.update(idx, 47, idx.frame(47), lineup, [], []);
     expect(getMesh(fx, 'shockwave').count).toBeGreaterThanOrEqual(2);

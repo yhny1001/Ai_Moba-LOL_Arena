@@ -156,7 +156,7 @@ export interface LivingView {
   transitions?: readonly import('./combatCues.js').CombatTransition[];
   turretShots?: ReadonlyMap<number, TurretShot>;
   combatHeat?: number;
-  pressureAt?: (x: number, z: number) => number;
+  pressureAt?: (x: number, z: number, kind?: 'decoration') => number;
   projection?: T.Matrix4;
 }
 export interface VfxHeatDucking {
@@ -285,10 +285,11 @@ export class TacticalCommsFx {
       heart: new T.ExtrudeGeometry(heart, { depth: .19, bevelEnabled: false, curveSegments: 8 }),
       pixel: new T.BoxGeometry(),
       dome: new T.SphereGeometry(1, 18, 8, 0, TAU, 0, Math.PI / 2),
-      ring: new T.TorusGeometry(1, 0.021, 5, 56),
+      ring: new T.TorusGeometry(1, .013, 5, 80),
       shaft: new T.CylinderGeometry(1, 1, 1, 6),
       spark: new T.OctahedronGeometry(1),
       wall: new T.BoxGeometry(1, 1, 1),
+      terrain: new T.BoxGeometry(),
       disc: new T.CircleGeometry(1, 40),
       cone: new T.CircleGeometry(1, 48, -.5, 1),
       arc: new T.TorusGeometry(1, 0.052, 5, 24, 1.7),
@@ -300,14 +301,14 @@ export class TacticalCommsFx {
       aaBolt: new T.SphereGeometry(1, 10, 6),
       aaBeam: new T.CylinderGeometry(1, 1, 1, 5),
       aaSpark: new T.OctahedronGeometry(1),
-      rimRing: new T.TorusGeometry(1, .038, 5, 56),
+      rimRing: new T.TorusGeometry(1, .023, 5, 80),
       rimArc: new T.TorusGeometry(1, .088, 5, 24, 1.7),
       rimBeam: new T.CylinderGeometry(1, 1, 1, 6),
       shockwave: new T.TorusGeometry(1, 0.013, 5, 80),
       beam: ribbonGeometry(1),
       ribbonSpine: ribbonGeometry(.27),
       rimRibbon: ribbonGeometry(1.38, true),
-      factionRing: new T.TorusGeometry(1, .032, 4, 40),
+      factionRing: new T.TorusGeometry(1, .019, 4, 72),
       minionBolt: new T.OctahedronGeometry(1),
       dragonBreath: new T.OctahedronGeometry(1),
       breathPlume: breathGeometry(),
@@ -322,7 +323,7 @@ export class TacticalCommsFx {
       ? new T.TextureLoader().setPath('/assets/vfx/') : undefined;
     for (const id of Object.keys(decals)) shapes[id] = new T.PlaneGeometry(2, 2);
     for (const [id, g] of Object.entries(shapes)) {
-      const faceted = id === 'crystal' || id === 'hexDome';
+      const faceted = id === 'crystal' || id === 'hexDome' || id === 'terrain';
       if (faceted) {
         if (id === 'hexDome') g.computeVertexNormals();
         // Bake distinct lit faces so rotating shards remain legible above the bright island.
@@ -333,12 +334,18 @@ export class TacticalCommsFx {
         }
         g.setAttribute('color', new T.Float32BufferAttribute(facets, 3));
       }
+      if (id === 'disc' || id === 'cone') {
+        // Leave the middle clear under the heroes, with color strongest at the actual edge.
+        const colors: number[] = [];
+        for (let i = 0; i < g.getAttribute('position').count; i++) colors.push(1, 1, 1, i ? 1 : .12);
+        g.setAttribute('color', new T.Float32BufferAttribute(colors, 4));
+      }
       const rim = id.startsWith('rim'), aa = id.startsWith('aa');
       const ambient = id === 'minionBolt' || id === 'turretLaser' || id === 'corruptionPool' || id === 'factionRing';
       const scorch = id === 'scorch', ribbon = g.name === 'tapered-ribbon';
       const decal = Object.hasOwn(decals, id);
       const translucent = decal || ambient || scorch || id === 'breathPlume' || ['dome', 'hexDome', 'afterimage', 'disc', 'wall', 'cone'].includes(id);
-      const core = !rim && !aa && !translucent;
+      const core = !rim && !aa && !translucent && id !== 'terrain';
       const luminous = core;
       const additive = luminous || id === 'minionBolt';
       const initialOpacity = decal ? decals[id as Decal] : rim ? .76 : scorch ? .62 : ambient ? .55 : aa ? .6 : id === 'breathPlume' ? .66 :
@@ -418,7 +425,10 @@ export class TacticalCommsFx {
     if (i >= m.instanceMatrix.count) return false;
     const x = matrix.elements[12], z = matrix.elements[14];
     const pressure = this.pressureAt?.(x, z) ?? 0;
-    if (this.projection && !paired) {
+    // A filled cell may drop particles, never part of a spell boundary or a wall.
+    const boundary = this.layer >= Layer.Skill && (type === 'ring' || type === 'rimRing' || type === 'factionRing'
+      || type === 'cone' || type === 'wall' || type === 'terrain' || (type === 'rimBeam' && !paired));
+    if (this.projection && !paired && !boundary) {
       const p = this.screen.setFromMatrixPosition(matrix).applyMatrix4(this.projection);
       const col = Math.floor((p.x + 1) * columns / 2), row = Math.floor((p.y + 1) * rows / 2);
       // Long beams can cross the viewport even if their midpoint is off screen.
@@ -433,7 +443,7 @@ export class TacticalCommsFx {
       }
     }
     const attr = m.geometry.getAttribute('fxFade');
-    if (attr) attr.setX(i, fade * this.castFade * (1 - pressure * (crowdFade[type] ?? .18)));
+    if (attr) attr.setX(i, fade * this.castFade * (1 - pressure * (boundary ? .24 : crowdFade[type] ?? .18)));
     m.setMatrixAt(i, matrix);
     m.setColorAt(i, this.tint.set(color));
     m.count++;
@@ -449,7 +459,7 @@ export class TacticalCommsFx {
     this.obj.updateMatrix();
     this.write(id, this.obj.matrix, color, fade);
   }
-  private put(type: string, pos: T.Vector3, scale: T.Vector3, color: Tint, rotation?: T.Quaternion) {
+  private put(type: string, pos: T.Vector3, scale: T.Vector3, color: Tint, rotation?: T.Quaternion, fade = 1) {
     this.obj.position.copy(pos);
     this.obj.scale.copy(scale);
     this.obj.quaternion.copy(rotation ?? this.identity);
@@ -459,13 +469,13 @@ export class TacticalCommsFx {
       this.obj.scale.z *= this.castScale;
     }
     this.obj.updateMatrix();
-    if (!this.write(type, this.obj.matrix, color)) return;
+    if (!this.write(type, this.obj.matrix, color, fade)) return;
     const rim = type === 'ring' ? 'rimRing' : type === 'arc' ? 'rimArc' : type === 'shaft' ? 'rimBeam' : undefined;
     if (rim) {
       this.obj.position.y -= .012;
       if (type === 'shaft') { this.obj.scale.x *= 1.85; this.obj.scale.z *= 1.85; }
       this.obj.updateMatrix();
-      this.write(rim, this.obj.matrix, this.faction ? factions[this.faction][type === 'arc' ? 'edge' : 'rim'] : 0x493848, 1, true);
+      this.write(rim, this.obj.matrix, this.faction ? factions[this.faction][type === 'arc' ? 'edge' : 'rim'] : 0x493848, fade, true);
     }
   }
   get hasGlow() {
@@ -478,8 +488,7 @@ export class TacticalCommsFx {
   }
   private circle(p: T.Vector3, r: number, c: Tint, shape = 'ring', angle = 0, sweep = 1.24) {
     if (this.projection && (shape === 'ring' || shape === 'disc' || shape === 'shockwave')) {
-      const key = [this.layer, this.faction, shape, Math.round(p.x * 30), Math.round(p.y * 30),
-        Math.round(p.z * 30), Math.round(r * 40)].join('/');
+      const key = [this.layer, this.faction, shape, p.x, p.y, p.z, r].join('/');
       if (this.sharedRings.has(key)) return;
       this.sharedRings.add(key);
     }
@@ -488,6 +497,15 @@ export class TacticalCommsFx {
       cone.geometry.getAttribute('sweep').setX(cone.count, sweep);
     }
     this.put(shape, p, this.size.setScalar(r), c, this.rotation.setFromEuler(this.euler.set(-Math.PI / 2, 0, angle)));
+  }
+  private crowd(p: T.Vector3) {
+    return this.pressureAt?.(p.x, p.z, 'decoration') ?? 0;
+  }
+  // Non-spatial feedback only. Never claim a shared range or hide a nearby skill behind it.
+  private accent(p: T.Vector3, r: number, color: Tint, shape = 'ring', angle = 0) {
+    const fade = 1 - T.MathUtils.smoothstep(this.crowd(p), 0, .5);
+    if (fade > 0) this.put(shape, p, this.size.setScalar(r), color,
+      this.rotation.setFromEuler(this.euler.set(-Math.PI / 2, 0, angle)), fade);
   }
   private ribbon(a: T.Vector3, b: T.Vector3, from: number, to: number, lift: number, width: number, palette: Palette) {
     this.forward.subVectors(b, a);
@@ -508,16 +526,13 @@ export class TacticalCommsFx {
     this.write('ribbonSpine', this.transform, 0xffffff, 1, true);
   }
   private empower(p: T.Vector3, t: number, radius: number, palette: Palette) {
-    const r = Math.max(0.28, radius);
-    for (let i = 0; i < 2; i++) {
-      const phase = (t / 24 + i / 2) % 1;
-      this.circle(p.clone().addScaledVector(this.up, phase * 0.72), r * (1 - phase * 0.25),
-        i ? palette.accent : palette.core);
-    }
-    for (let i = 0; i < 4; i++) {
-      const angle = t * 0.12 + i * TAU / 4;
-      const spark = p.clone().add(new T.Vector3(Math.cos(angle) * r, 0.4 + 0.15 * Math.sin(angle), Math.sin(angle) * r));
-      this.put('spark', spark, this.size.set(.055, .12, .055), palette.accent);
+    // P18 follows the owner. It has no damage radius.
+    const r = Math.min(.23, radius), pressure = this.crowd(p);
+    this.accent(this.offset(p, 0, .15, 0), r, palette.core);
+    const count = Math.round(4 - 3 * pressure);
+    for (let i = 0; i < count; i++) {
+      const angle = t * .08 + i * TAU / count;
+      this.chip('spark', this.orbit(p, angle, r, .32 + .07 * Math.sin(angle)), .024, .053, .024, palette.accent);
     }
   }
   private activeItem(e: Cast, actor: ReplayFrameState | undefined, target: ReplayFrameState | undefined, age: number) {
@@ -532,15 +547,15 @@ export class TacticalCommsFx {
         const u = age / 50;
         this.circle(p, 0.58, '#4BF2A1', 'disc');
         this.circle(p, 0.58, '#6BFFB5');
-        this.circle(p, 0.14 + 0.44 * u, '#E4FF9E');
-        this.circle(p, 0.46, '#9EFFC8', 'arc', u * TAU * 1.5);
-        this.circle(p, 0.46, '#FFE88A', 'arc', u * TAU * 1.5 + Math.PI);
+        this.accent(p, 0.14 + 0.44 * u, '#E4FF9E');
+        this.accent(p, 0.46, '#9EFFC8', 'arc', u * TAU * 1.5);
+        this.accent(p, 0.46, '#FFE88A', 'arc', u * TAU * 1.5 + Math.PI);
       } else {
         const b = (age - 50) / 18;
         this.line(p, this.scratchA.copy(p).addScaledVector(this.up, 3.2 * (1 - b * 0.2)), 0.24 * (1 - b * 0.75), '#6BFFB5');
         this.line(p, this.scratchB.copy(p).addScaledVector(this.up, 3.4 * (1 - b * 0.2)), 0.10 * (1 - b * 0.8), '#FFF8CF');
-        this.circle(p, 0.58 + b * 0.52, '#7CFFC0', 'shockwave');
-        this.circle(p, 0.42 + b * 0.36, '#FFE993');
+        this.accent(p, 0.58 + b * 0.52, '#7CFFC0', 'shockwave');
+        this.accent(p, 0.42 + b * 0.36, '#FFE993');
         for (let i = 0; i < 10; i++) {
           const a = i * TAU / 10 + b * 1.1, r = 0.22 + 0.36 * (i % 3) / 2;
           const q = this.point.set(p.x + Math.cos(a) * r, p.y + 0.12 + b * (0.95 + 0.25 * (i % 3)), p.z + Math.sin(a) * r);
@@ -554,8 +569,8 @@ export class TacticalCommsFx {
       const u = age / 28, gargoyle = item === 'gargoyle_plate';
       const domeR = gargoyle ? 0.45 + 0.08 * Math.sin(u * Math.PI) : 0.40 + u * 0.34;
       this.put('hexDome', anchor, this.size.set(domeR, domeR * (gargoyle ? 0.46 : 0.38), domeR), gargoyle ? '#E8B85A' : '#FFD166');
-      this.circle(anchor, gargoyle ? 0.48 : 0.34 + u * 0.64, gargoyle ? '#FFF0B8' : '#FFE48C', 'shockwave');
-      this.circle(anchor, domeR, gargoyle ? '#C98F3A' : '#FFCA58', 'arc', u * TAU);
+      this.accent(anchor, gargoyle ? 0.48 : 0.34 + u * 0.64, gargoyle ? '#FFF0B8' : '#FFE48C', 'shockwave');
+      this.accent(anchor, domeR, gargoyle ? '#C98F3A' : '#FFCA58', 'arc', u * TAU);
       if (u < 0.45) {
         for (let i = 0; i < 6; i++) {
           const a = i * TAU / 6 + u * 2.2, r = domeR * 0.92;
@@ -623,8 +638,8 @@ export class TacticalCommsFx {
       if (age >= 18) return;
       const u = age / 18, mikael = item === 'mikaels_blessing';
       const center = mikael ? aimVec : anchor;
-      this.circle(center, 0.20 + u * 0.50, mikael ? '#FFE896' : '#7EF6FF', 'shockwave');
-      this.circle(center, 0.16 + u * 0.36, '#FFFFFF');
+      this.accent(center, 0.20 + u * 0.50, mikael ? '#FFE896' : '#7EF6FF', 'shockwave');
+      this.accent(center, 0.16 + u * 0.36, '#FFFFFF');
       this.shards(center, u, mikael ? '#FFF0A8' : '#A8FAFF', 8);
       if (u < 0.4) {
         this.line(center, this.scratchA.copy(center).addScaledVector(this.up, 1.35 * (1 - u)), 0.065 * (1 - u), mikael ? '#FFF4BD' : '#C8FCFF');
@@ -635,9 +650,9 @@ export class TacticalCommsFx {
       if (age >= 22) return;
       const u = age / 22, gold = item === 'shurelyas_battlesong';
       const [core, accent] = gold ? ['#FFD866', '#FFF6C4'] : ['#C452FF', '#FF8CE6'];
-      this.circle(anchor, 0.28 + u * (gold ? 0.72 : 0.42), core, 'shockwave');
-      this.circle(anchor, 0.26 + u * 0.30, accent, 'arc', u * TAU * 1.4);
-      this.circle(anchor, 0.26 + u * 0.30, core, 'arc', u * TAU * 1.4 + Math.PI);
+      this.accent(anchor, 0.28 + u * (gold ? 0.72 : 0.42), core, 'shockwave');
+      this.accent(anchor, 0.26 + u * 0.30, accent, 'arc', u * TAU * 1.4);
+      this.accent(anchor, 0.26 + u * 0.30, core, 'arc', u * TAU * 1.4 + Math.PI);
       for (let i = 0; i < 6; i++) {
         const a = i * TAU / 6 - u * 2.4, r = 0.24 + u * (gold ? 0.55 : 0.30);
         const q = this.point.set(anchor.x + Math.cos(a) * r, anchor.y + 0.16 + u * 0.42, anchor.z + Math.sin(a) * r);
@@ -648,8 +663,8 @@ export class TacticalCommsFx {
     if (item === 'actualizer') {
       if (age >= 20) return;
       const u = age / 20;
-      this.circle(anchor, 0.24 + u * 0.48, '#8CE7FF', 'shockwave');
-      this.circle(anchor, 0.20 + u * 0.30, '#D98AFF', 'arc', u * TAU * 1.6);
+      this.accent(anchor, 0.24 + u * 0.48, '#8CE7FF', 'shockwave');
+      this.accent(anchor, 0.20 + u * 0.30, '#D98AFF', 'arc', u * TAU * 1.6);
       for (let i = 0; i < 6; i++) {
         const a = i * TAU / 6 + u * 2.0, r = 0.28;
         const q = this.point.set(anchor.x + Math.cos(a) * r, anchor.y + 0.10 + u * 0.78, anchor.z + Math.sin(a) * r);
@@ -659,7 +674,7 @@ export class TacticalCommsFx {
     }
     if (item === 'zhonya_hourglass' && age < 12) {
       const u = age / 12;
-      this.circle(anchor, 0.24 + u * 0.52, '#FFE078', 'shockwave');
+      this.accent(anchor, 0.24 + u * 0.52, '#FFE078', 'shockwave');
       this.line(anchor, this.scratchA.copy(anchor).addScaledVector(this.up, 1.8 * (1 - u * 0.6)), 0.09 * (1 - u * 0.8), '#FFF2B2');
     }
   }
@@ -675,6 +690,9 @@ export class TacticalCommsFx {
     this.put('aaSpark', p, this.size.set(.038, .064, .038).multiplyScalar(1 - progress), 0xffebaa);
   }
   private shards(p: T.Vector3, f: number, color: string, count: number, direction?: number, scale = 1) {
+    const crowd = this.crowd(p);
+    count = Math.max(1, Math.round(count * (1 - .7 * crowd)));
+    scale *= 1 - .42 * crowd;
     for (let i = 0; i < count; i++) {
       const angle = direction === undefined ? i * TAU / count : direction + (i / Math.max(1, count - 1) - .5) * 1.9;
       const reach = (.075 + f * (.27 + .045 * (i % 3))) * scale;
@@ -717,8 +735,8 @@ export class TacticalCommsFx {
       }
     }
     if (bits & B.EXHAUSTED) {
-      this.circle(p, .36, '#745582');
-      for (let j = 0; j < 3; j++) this.circle(this.offset(body, 0, .15 + j * .07, 0), .26,
+      this.accent(p, .36, '#745582');
+      for (let j = 0; j < 3; j++) this.accent(this.offset(body, 0, .15 + j * .07, 0), .26,
         j % 2 ? '#9262AC' : '#BF9949', 'arc', -turn + j * TAU / 3);
     }
     if (bits & B.GHOSTED) {
@@ -728,7 +746,7 @@ export class TacticalCommsFx {
         const length = .38 + .10 * Math.cos(turn + j);
         this.line(q, this.offset(q, dx * length, -.12, dz * length), .018, j ? '#2CB7E8' : '#5EF2FF');
       }
-      this.circle(p, .29, '#5EF2FF', 'slamArc', turn * 2);
+      this.accent(p, .29, '#5EF2FF', 'slamArc', turn * 2);
     }
     if (bits & B.TELEPORTING) {
       const casts = index.casts[seat];
@@ -752,18 +770,17 @@ export class TacticalCommsFx {
     }
     for (const bit of [B.RED_BUFF, B.BLUE_BUFF]) {
       if (!(bits & bit)) continue;
-      const red = bit === B.RED_BUFF, r = red ? .38 : .46, color = red ? '#ED5935' : '#419AFF';
-      const base = this.offset(p, 0, .03 - .055, 0);
-      this.circle(base, r, color);
-      this.circle(base, r - .042, color, 'shockwave');
-      for (let j = 0; j < 2; j++) this.chip(red ? 'spark' : 'crystal', this.orbit(base, j * Math.PI + turn, r, .045),
-        .025, red ? .055 : .04, .025, red ? '#FFAA3B' : '#9BEBFF');
+      const red = bit === B.RED_BUFF;
+      const tip = this.offset(p, red ? -.175 : .175, .29 + .025 * Math.sin(turn), .08);
+      this.chip(red ? 'spark' : 'crystal', tip, .026, .052, .026, red ? '#FF833B' : '#71CFFF');
     }
     if (bits & B.CONQUEROR_MAX) {
-      for (let j = 0; j < 2; j++) this.circle(p, .35, j ? '#FFD86A' : '#FF6534', 'slamArc', turn + j * Math.PI);
+      for (let j = 0; j < 2; j++) this.accent(p, .35, j ? '#FFD86A' : '#FF6534', 'slamArc', turn + j * Math.PI);
     }
     if (bits & B.BONE_PLATING) {
-      for (let j = 0; j < 3; j++) this.chip('crystal', this.orbit(body, turn + j * TAU / 3, .26, .24), .08, .13, .045, '#94DCAF');
+      const scale = .72 - .36 * this.crowd(p);
+      for (let j = 0; j < 3; j++) this.chip('crystal', this.orbit(body, turn + j * TAU / 3, .20, .24),
+        .08 * scale, .13 * scale, .045 * scale, '#94DCAF');
     }
     if (!stasis) this.controlStatus(bits, p, body, turn, beat);
   }
@@ -772,7 +789,7 @@ export class TacticalCommsFx {
     const head = body.clone().addScaledVector(this.up, .56);
     if (bits & B.ROOTED) {
       const ankle = this.offset(p, 0, .06 - .055, 0);
-      this.circle(ankle, .22, '#A3E635');
+      this.accent(ankle, .22, '#A3E635');
       for (let i = 0; i < 4; i++) this.line(this.orbit(ankle, i * TAU / 4, .32, 0),
         this.orbit(ankle, i * TAU / 4, .17, .17), .025, '#D4CD70');
     }
@@ -804,7 +821,7 @@ export class TacticalCommsFx {
       for (let j = 0; j < 5; j++) this.chip('crystal', this.orbit(head, turn + j * TAU / 5, .18, .02),
         .034, .13, .04, '#EF233C', Math.sin(j) * .6);
     } else if (bits & B.TAUNTED) {
-      for (let j = 0; j < 2; j++) this.circle(head, .24, '#FF4D5E', 'slamArc', turn + j * Math.PI);
+      for (let j = 0; j < 2; j++) this.accent(head, .24, '#FF4D5E', 'slamArc', turn + j * Math.PI);
     } else if (bits & B.SLEEPING) {
       for (let j = 0; j < 3; j++) {
         const f = (beat + j / 3) % 1, r = .045 + f * .04;
@@ -812,7 +829,7 @@ export class TacticalCommsFx {
       }
     } else if (bits & (B.POLYMORPHED | B.AIRBORNE | B.STUNNED)) {
       const color = bits & B.POLYMORPHED ? '#D493FF' : '#FDE047';
-      this.circle(head, .20, color);
+      this.accent(head, .20, color);
       for (let j = 0; j < 3; j++) {
         const angle = turn * 1.75 + j * TAU / 3;
         this.chip('star', this.orbit(head, angle, .20, .026 * Math.sin(angle)), .072, .072, .072, color, angle);
@@ -851,8 +868,8 @@ export class TacticalCommsFx {
     switch (e.proc) {
       case 'teleport_arrive': {
         const color = this.faction === 'blue' ? '#71DEFF' : '#FF95AE';
-        this.circle(p, .24 + f * .7, color, 'shockwave');
-        this.circle(p, .13 + f * .54, '#FFE8B0');
+        this.accent(p, .24 + f * .7, color, 'shockwave');
+        this.accent(p, .13 + f * .54, '#FFE8B0');
         this.shards(p, f, color, 8, undefined, 1.4);
         break;
       }
@@ -863,7 +880,7 @@ export class TacticalCommsFx {
           this.line(points[i - 1]!, points[i]!, .048 * fade, '#FF2A4B');
           this.line(points[i - 1]!, points[i]!, .019 * fade, '#FFF0F3');
         }
-        for (let i = 0; i < 3; i++) this.circle(p, .22 + f * .33, '#FF5261', 'arc', i * TAU / 3 + f);
+        for (let i = 0; i < 3; i++) this.accent(p, .22 + f * .33, '#FF5261', 'arc', i * TAU / 3 + f);
         break;
       }
       case 'arcane_comet': {
@@ -878,7 +895,7 @@ export class TacticalCommsFx {
           for (let i = 0; i < 3; i++) this.line(flight(Math.max(0, u - (i + 1) * .09)),
             flight(Math.max(0, u - i * .09)), .041 - i * .009, i ? '#7269ED' : '#9BEAFF');
         } else {
-          this.circle(p, .18 + f * .55, '#B89FFF', 'shockwave');
+          this.accent(p, .18 + f * .55, '#B89FFF', 'shockwave');
           this.chip('star', q, .19, .19, .12, '#D4E4FF', age * .1);
         }
         break;
@@ -893,12 +910,12 @@ export class TacticalCommsFx {
         break;
       }
       case 'aftershock_arm':
-        for (let j = 0; j < 3; j++) this.circle(this.offset(p, 0, .06 + f * .23, 0),
+        for (let j = 0; j < 3; j++) this.accent(this.offset(p, 0, .06 + f * .23, 0),
           .47 - f * .22, '#85E99A', 'arc', j * TAU / 3 + f * 3);
         break;
       case 'aftershock_burst':
-        this.circle(p, .32 + f * .92, '#51D989', 'shockwave');
-        this.circle(p, .18 + f * .63, '#ACFFC0');
+        this.accent(p, .32 + f * .92, '#51D989', 'shockwave');
+        this.accent(p, .18 + f * .63, '#ACFFC0');
         this.shards(p, f, '#84A78C', 8, undefined, 1.65);
         break;
       case 'grasp_of_the_undying':
@@ -911,10 +928,12 @@ export class TacticalCommsFx {
         }
         break;
       case 'press_the_attack':
-        for (let j = 0; j < 3; j++) this.circle(this.offset(p, 0, j * .06, 0), .12 + j * .10 + f * .22, '#FFDA64');
+        this.chip('spark', q, .04 * fade, .09 * fade, .04 * fade, '#FFDA64');
+        for (let j = 0; j < 3; j++) this.accent(this.offset(p, 0, j * .06, 0), .12 + j * .10 + f * .22, '#FFDA64');
         break;
       case 'lethal_tempo':
-        for (let j = 0; j < 3; j++) this.circle(q, .28 + .05 * Math.sin(age), '#FFD24B', 'arc', age * .4 + j * TAU / 3);
+        this.chip('spark', q, .04 * fade, .09 * fade, .04 * fade, '#FFD24B');
+        for (let j = 0; j < 3; j++) this.accent(q, .28 + .05 * Math.sin(age), '#FFD24B', 'arc', age * .4 + j * TAU / 3);
         break;
       case 'first_strike':
         this.chip('star', q, .24 * fade, .28 * fade, .16, '#FFDA68', f);
@@ -939,7 +958,7 @@ export class TacticalCommsFx {
       case 'elder_burn':
       case 'scorch':
         this.shards(p, f, e.proc === 'elder_burn' ? '#8FA6FF' : e.proc === 'red_burn' ? '#FD6245' : '#FFB438', e.proc === 'scorch' ? 5 : 3);
-        if (e.proc === 'ignite_tick') this.circle(p, .31 + f * .34, '#FF6F30', 'shockwave');
+        if (e.proc === 'ignite_tick') this.accent(p, .31 + f * .34, '#FF6F30', 'shockwave');
         break;
       case 'elder_execute':
         for (const sign of [-1, 1]) this.line(this.offset(p, sign * .35, .94, 0),
@@ -958,11 +977,11 @@ export class TacticalCommsFx {
         break;
       }
       case 'shield_bash':
-        this.circle(q, .13 + f * .49, '#FFE3A3', 'shockwave');
+        this.accent(q, .13 + f * .49, '#FFE3A3', 'shockwave');
         this.shards(p, f, '#FFFAE2', 4);
         break;
       case 'demolish':
-        this.circle(p, .42 + f * .77, '#D8B681', 'shockwave');
+        this.accent(p, .42 + f * .77, '#D8B681', 'shockwave');
         this.shards(p, f, '#E5BC8B', 9, undefined, 1.9);
         break;
       case 'bone_plating':
@@ -973,12 +992,13 @@ export class TacticalCommsFx {
         break;
       case 'fleet_footwork':
       case 'phase_rush':
-        for (let j = 0; j < 3; j++) this.circle(this.offset(p, 0, j * .07, 0), .29 + f * .19,
+        this.chip('spark', q, .04 * fade, .09 * fade, .04 * fade, e.proc === 'phase_rush' ? '#86C6FF' : '#FCDE74');
+        for (let j = 0; j < 3; j++) this.accent(this.offset(p, 0, j * .07, 0), .29 + f * .19,
           e.proc === 'phase_rush' ? '#86C6FF' : '#FCDE74', 'arc', f * 4 + j * TAU / 3);
         break;
       case 'triumph':
         this.shards(this.offset(p, 0, .3 * f, 0), f, '#B7F380', 6);
-        this.circle(this.offset(p, 0, .52 * f, 0), .30 * (1 - .6 * f), '#FFE39C');
+        this.accent(this.offset(p, 0, .52 * f, 0), .30 * (1 - .6 * f), '#FFE39C');
         break;
     }
     this.faction = undefined;
@@ -1012,7 +1032,7 @@ export class TacticalCommsFx {
         const trail = this.point.lerpVectors(a, b, .48).addScaledVector(this.up, .22);
         this.put('afterimage', trail, this.size.set(.14, .26, .11).multiplyScalar(1 - .65 * f), palette.accent);
         this.ribbon(a, b, f * .44, 1, .21, .087 * (1 - .75 * f), palette);
-        this.circle(b, .12 + .31 * f, '#FFE066');
+        this.accent(b, .12 + .31 * f, '#FFE066');
         this.shards(b, f, '#AEFFFF', 4);
         break;
       }
@@ -1031,7 +1051,7 @@ export class TacticalCommsFx {
         const kink = b.clone().add(new T.Vector3(-.09, .78, .04));
         this.line(top, kink, .05 * (1 - f), '#FFCB57');
         this.line(kink, b, .053 * (1 - f), '#FFFCDF');
-        this.circle(b, .13 + .6 * f, '#FFE48D');
+        this.accent(b, .13 + .6 * f, '#FFE48D');
         this.shards(b, f, '#FFF7DE', 7);
         break;
       }
@@ -1041,7 +1061,7 @@ export class TacticalCommsFx {
         break;
       case 'heal':
         for (const p of cue.target === undefined || cue.target === index.heroes[cue.caster] ? [caster] : [caster, b]) {
-          this.circle(p, .12 + .53 * f, '#44E895');
+          this.accent(p, .12 + .53 * f, '#44E895');
           for (let i = 0; i < 3; i++) {
             const angle = i * TAU / 3;
             const q = p.clone().add(new T.Vector3(.22 * Math.cos(angle), .12 + .55 * f, .22 * Math.sin(angle)));
@@ -1052,16 +1072,16 @@ export class TacticalCommsFx {
         break;
       case 'barrier':
         this.put('hexDome', caster, new T.Vector3(.34, .22, .34), '#FFA942');
-        this.circle(caster, .34, '#FFD47A');
-        this.circle(caster.clone().addScaledVector(this.up, .06 + f * .14), .32 - f * .13, '#FFF0AD', 'arc', f * TAU * 2);
+        this.accent(caster, .34, '#FFD47A');
+        this.accent(caster.clone().addScaledVector(this.up, .06 + f * .14), .32 - f * .13, '#FFF0AD', 'arc', f * TAU * 2);
         break;
       case 'exhaust':
         this.line(caster.clone().addScaledVector(this.up, .22), b.clone().addScaledVector(this.up, .19), .016, '#A575B8');
-        this.circle(b, .49 - .28 * f, '#9863C2');
+        this.accent(b, .49 - .28 * f, '#9863C2');
 
         break;
       case 'cleanse':
-        this.circle(caster, .17 + .62 * f, '#6DECF0');
+        this.accent(caster, .17 + .62 * f, '#6DECF0');
         this.shards(caster, f, '#EAFFFF', 8);
         break;
       case 'teleport': {
@@ -1161,7 +1181,7 @@ export class TacticalCommsFx {
         const sweep = prim?.id === 'P06' ? T.MathUtils.degToRad(prim.angleDeg) : 1.24;
         if (sweep >= TAU - .001) this.circle(a, radius, c, 'factionRing');
         else this.circle(a, radius, c, 'cone', yaw, sweep);
-        if (sweep > 1.8 && sweep < Math.PI) this.decal('blade', a, radius * .85, yaw, 1 - f ** 2, light);
+        if (sweep > 1.8 && sweep < Math.PI) this.decal('blade', a, radius * .85, yaw, (1 - f ** 2) * (1 - .5 * this.crowd(a)), light);
         break;
       }
       case 'P08': {
@@ -1191,19 +1211,16 @@ export class TacticalCommsFx {
         if (shield) {
           const trayHeight = Math.min(0.16, radius * 0.32);
           this.put('dome', a, this.size.set(radius, trayHeight, radius), c);
-          const wave = a.clone();
-          wave.y += trayHeight * f;
-          this.circle(wave, radius * Math.sqrt(1 - f * f), light);
         } else {
-          this.circle(a, radius * (.55 + .45 * f), light);
-          for (let i = 0; i < 4; i++) {
+          const count = Math.round(4 - 2 * this.crowd(a));
+          for (let i = 0; i < count; i++) {
             const p = a.clone(),
-              angle = (i * TAU) / 4 + 0.4;
+              angle = (i * TAU) / count + 0.4;
             p.x += Math.cos(angle) * radius * 0.63;
             p.z += Math.sin(angle) * radius * 0.63;
             p.y += 0.13 + f * 0.38;
-            this.put('pixel', p, this.size.set(.093, .033, .033), light);
-            this.put('pixel', p, this.size.set(.033, .104, .033), light);
+            this.put('pixel', p, this.size.set(.093, .033, .033), '#6BFFAB');
+            this.put('pixel', p, this.size.set(.033, .104, .033), '#6BFFAB');
           }
         }
         break;
@@ -1260,9 +1277,11 @@ export class TacticalCommsFx {
         break;
       }
       case 'P14':
+        this.decal('smoke', a, .21 + .12 * f, f, 1 - f, c);
+        this.chip('afterimage', this.offset(a, 0, .21 + f * .16, 0), .14 * (1 - f), .23, .11 * (1 - f), c);
         for (let i = 0; i < 3; i++) {
           const phase = (f + i / 3) % 1;
-          this.circle(a, 0.49 - phase * 0.32, c, 'arc', (i * TAU) / 3 - f * TAU);
+          this.accent(a, 0.49 - phase * 0.32, c, 'arc', (i * TAU) / 3 - f * TAU);
         }
         break;
       case 'P15': {
@@ -1297,8 +1316,9 @@ export class TacticalCommsFx {
         break;
       }
       case 'P18':
-        this.circle(a, .21 + .14 * f, c, 'arc', f * TAU);
-        this.circle(a, .21 + .14 * f, light, 'arc', f * TAU + Math.PI);
+        this.accent(a, .21 + .14 * f, c, 'arc', f * TAU);
+        this.accent(a, .21 + .14 * f, light, 'arc', f * TAU + Math.PI);
+        this.chip('spark', this.offset(a, 0, .28 + f * .12, 0), .035, .08, .035, light);
         break;
       case 'P19':
         this.circle(b, radius, palette.edge, 'factionRing');
@@ -1368,14 +1388,14 @@ export class TacticalCommsFx {
       case 'P22': {
         for (let ring = 0; ring < 3; ring++) {
           const r = 0.2 + ring * 0.085;
-          this.circle(b, r, ring % 2 ? light : c);
-          this.circle(this.scratchA.set(b.x, b.y + 0.02 + ring * 0.02, b.z), r * 0.96, light, 'arc', f * TAU + (ring * TAU) / 3);
+          this.accent(b, r, ring % 2 ? light : c);
+          this.accent(this.scratchA.set(b.x, b.y + 0.02 + ring * 0.02, b.z), r * 0.96, light, 'arc', f * TAU + (ring * TAU) / 3);
           const boltAngle = (ring * TAU) / 3 + f * 1.8;
           const boltPos = this.scratchB.set(b.x + Math.cos(boltAngle) * 0.26, b.y + 0.16 + 0.08 * Math.sin(f * Math.PI), b.z + Math.sin(boltAngle) * 0.26);
           this.put('crystal', boltPos, this.size.set(0.042, 0.14, 0.042), ring === 2 ? 0xffffff : light);
         }
         const burstF = f > 0.45 ? (f - 0.45) / 0.55 : f * 0.5;
-        this.circle(b, 0.18 + 0.46 * burstF, light, 'shockwave');
+        this.accent(b, 0.18 + 0.46 * burstF, light, 'shockwave');
         for (let j = 0; j < 6; j++) {
           const ang = (j * TAU) / 6 + burstF;
           const sparkPos = this.scratchC.set(b.x + Math.cos(ang) * (0.14 + 0.3 * burstF), b.y + 0.12 + 0.24 * Math.sin(burstF * Math.PI), b.z + Math.sin(ang) * (0.14 + 0.3 * burstF));
@@ -1561,9 +1581,9 @@ export class TacticalCommsFx {
       }
       case 'P30': {
         const brandB = flatLen > 0.04 ? this.scratchA.copy(b) : this.scratchA.copy(a).addScaledVector(dir, 0.58);
-        const pulse = 0.35 + 0.045 * Math.sin(f * TAU * 3);
-        this.circle(brandB, pulse, c);
-        this.circle(brandB, pulse * 0.86, c, 'disc');
+        const pulse = (.35 + .045 * Math.sin(f * TAU * 3)) * (1 - .42 * this.crowd(brandB));
+        this.accent(brandB, pulse, c);
+        this.accent(brandB, pulse * 0.86, c, 'disc');
         for (let i = 0; i < 6; i++) {
           const a0 = (i * TAU) / 6 + f * 0.6,
             a1 = ((i + 1) * TAU) / 6 + f * 0.6;
@@ -1582,7 +1602,7 @@ export class TacticalCommsFx {
           this.line(x0, x1, 0.015, light);
         }
         const popF = f > 0.5 ? (f - 0.5) / 0.5 : f * 0.4;
-        this.circle(brandB, 0.2 + 0.42 * popF, light, 'shockwave');
+        this.accent(brandB, 0.2 + 0.42 * popF, light, 'shockwave');
         for (let j = 0; j < 6; j++) {
           const ang = (j * TAU) / 6 + 0.52;
           const sh = this.scratchC.set(brandB.x + Math.cos(ang) * (0.14 + 0.28 * popF), brandB.y + 0.14 + 0.22 * popF, brandB.z + Math.sin(ang) * (0.14 + 0.28 * popF));
@@ -1806,7 +1826,7 @@ export class TacticalCommsFx {
           this.faction = side;
           this.line(this.caster.lerpVectors(this.start, this.end, Math.max(0, phase - .38)),
             this.castPoint.lerpVectors(this.start, this.end, phase), hero ? .042 : .016, hero ? 0xffe5a6 : factions[side].edge);
-          if (hero) this.circle(vec(aim), .3 + age * .006, age % 5 < 3 ? 0xff364e : 0xffa28e);
+          if (hero) this.accent(vec(aim), .3 + age * .006, age % 5 < 3 ? 0xff364e : 0xffa28e);
           this.faction = undefined;
         }
       } else if (e.kind === 'monster') {
@@ -1906,8 +1926,10 @@ export class TacticalCommsFx {
         }
       } else {
         const height = .27 + .035 * Math.sin(t * .12);
-        this.brush.chip('crystal', this.scratchA.copy(center).addScaledVector(this.up, height), .084, .14, .084, 0xd0abff, t * .08);
-        this.circle(center, .14, '#9dc4ff');
+        const scale = 1 - .48 * this.crowd(center);
+        this.brush.chip('crystal', this.scratchA.copy(center).addScaledVector(this.up, height),
+          .084 * scale, .14 * scale, .084 * scale, 0xd0abff, t * .08);
+        this.accent(center, .14, '#9dc4ff');
       }
     }
     for (const seat of SEAT_IDS) {
@@ -1937,10 +1959,10 @@ export class TacticalCommsFx {
         const stacks = Math.min(3, Math.max(1, e.stacks));
         const groundP = vec(e.position, 0.03, this.scratchA);
         for (let ring = 0; ring < stacks; ring++) {
-          this.circle(groundP, 0.2 + ring * 0.08 + procF * 0.14, ring % 2 ? procPalette.accent : procPalette.core);
+          this.accent(groundP, 0.2 + ring * 0.08 + procF * 0.14, ring % 2 ? procPalette.accent : procPalette.core);
         }
-        this.circle(groundP, 0.22 + procF * 0.52, procPalette.accent, 'shockwave');
-        if (kind === 'death' || (kind === 'silver' && e.stacks >= 3)) {
+        this.accent(groundP, 0.22 + procF * 0.52, procPalette.accent, 'shockwave');
+        if (kind === 'death' || (kind === 'silver' && e.stacks >= 3 && this.crowd(p) < .5)) {
           this.castScale = heat > 0 ? ducking.signatureScale : 1;
           try {
             drawSignature(kind === 'death' ? 'zed_detonate' : 'vayne_silver', {
@@ -2039,7 +2061,7 @@ export class TacticalCommsFx {
       } else if (hit.damage > 0 && elapsed < 5 && (hit.skillHit || isBurst(hit.damage, hit.maxHp))) {
         const shardDir = hit.source ? Math.atan2(hit.source.y - target.y, target.x - hit.source.x) : undefined;
         this.shards(vec(target, 0.16), elapsed / 5, hit.smite ? '#FFE18B' : '#FFF2C6', isBurst(hit.damage, hit.maxHp) ? 6 : 4, shardDir, dmgScale);
-        this.circle(vec(target, 0.12, this.scratchA), (0.1 + 0.22 * (elapsed / 5)) * dmgScale, hit.smite ? '#FFE18B' : '#FFD89B', 'shockwave');
+        this.accent(vec(target, 0.12, this.scratchA), (0.1 + 0.22 * (elapsed / 5)) * dmgScale, hit.smite ? '#FFE18B' : '#FFD89B', 'shockwave');
       }
     }
     this.layer = Layer.Ambient;
@@ -2075,14 +2097,14 @@ export class TacticalCommsFx {
       }
       for (let ring = 0; ring < silver; ring++) {
         const r = 0.19 + ring * 0.075;
-        this.circle(p, r, ring % 2 ? 0xc2dbff : 0xeefbff);
+        this.accent(p, r, ring % 2 ? 0xc2dbff : 0xeefbff);
         const pipAng = t * 0.14 + (ring * TAU) / Math.max(1, silver);
         this.put('crystal', this.scratchA.set(p.x + Math.cos(pipAng) * 0.25, p.y + 0.12, p.z + Math.sin(pipAng) * 0.25),
           this.size.set(0.034, 0.1, 0.034), 0xeefbff);
       }
       if (blood > 0) {
         for (let ring = 0; ring < Math.min(3, blood); ring++) {
-          this.circle(p, 0.22 + ring * 0.065, blood >= 5 ? 0xff455e : 0xc91d3e, 'arc', -t * 0.1 + (ring * TAU) / 3);
+          this.accent(p, 0.22 + ring * 0.065, blood >= 5 ? 0xff455e : 0xc91d3e, 'arc', -t * 0.1 + (ring * TAU) / 3);
         }
         for (let pip = 0; pip < blood; pip++) {
           const ang = -t * 0.11 + (pip * TAU) / blood;
@@ -2092,8 +2114,9 @@ export class TacticalCommsFx {
       }
       if (genericStacks > 0) {
         const markPal = genericSeat ? skillPalette(champions[genericSeat].class, genericSeat) : skillPalette(champions[id].class, id);
-        for (let ring = 0; ring < genericStacks; ring++) {
-          this.circle(p, 0.2 + ring * 0.072, ring % 2 ? markPal.accent : markPal.core, 'arc', t * 0.12 + (ring * TAU) / genericStacks);
+        for (let i = 0; i < genericStacks; i++) {
+          const pos = this.offset(p, (i - (genericStacks - 1) / 2) * .055, .26, .19);
+          this.chip('spark', pos, .02, .04, .02, i % 2 ? markPal.accent : markPal.core);
         }
       }
       if ((view?.vitals?.[id].marks?.deathSeconds ?? 0) > 0) {
@@ -2148,8 +2171,8 @@ export class TacticalCommsFx {
       const statsNow = latest(index.stats[id], t);
       const brittleActive = (statsNow?.marks?.ornn_brittle?.expiresTick ?? 0) > t;
       if (brittleActive) {
-        this.circle(p, 0.35, '#FF7A2F', 'arc', t * 0.16);
-        this.circle(p, 0.35, '#FFD166', 'arc', t * 0.16 + Math.PI);
+        this.accent(p, 0.35, '#FF7A2F', 'arc', t * 0.16);
+        this.accent(p, 0.35, '#FFD166', 'arc', t * 0.16 + Math.PI);
         for (let j = 0; j < 3; j++) {
           const ang = t * 0.18 + (j * TAU) / 3;
           const ember = this.point.set(p.x + Math.cos(ang) * 0.29, p.y + 0.24 + 0.06 * Math.sin(t * 0.25 + j), p.z + Math.sin(ang) * 0.29);
@@ -2162,16 +2185,16 @@ export class TacticalCommsFx {
         : undefined;
       if (brittlePop) {
         const f = clamp((t - brittlePop.tick) / 10, 0, 1);
-        this.circle(p, 0.24 + f * 0.58, '#FF7A2F', 'shockwave');
+        this.accent(p, 0.24 + f * 0.58, '#FF7A2F', 'shockwave');
         this.shards(p, f, '#FFD56B', 8);
       }
       if (stasis) {
         const prevFaction = this.faction;
         this.faction = undefined;
         const age = t - stasis.tick;
-        this.circle(p, 0.38, '#FFD25A');
-        this.circle(p, 0.44, '#FFE996', 'arc', age * 0.14);
-        this.circle(p, 0.44, '#FFC84A', 'arc', age * 0.14 + Math.PI);
+        this.accent(p, 0.38, '#FFD25A');
+        this.accent(p, 0.44, '#FFE996', 'arc', age * 0.14);
+        this.accent(p, 0.44, '#FFC84A', 'arc', age * 0.14 + Math.PI);
         for (let j = 0; j < 6; j++) {
           const phase = ((age * 0.055 + j / 6) % 1);
           const ang = age * 0.12 + j * TAU / 6;
@@ -2181,7 +2204,7 @@ export class TacticalCommsFx {
         }
         if (age < 10) {
           const f = age / 10;
-          this.circle(p, 0.22 + f * 0.55, '#FFF1AD', 'shockwave');
+          this.accent(p, 0.22 + f * 0.55, '#FFF1AD', 'shockwave');
           this.line(p, this.scratchA.copy(p).addScaledVector(this.up, 1.75 * (1 - f * 0.4)), 0.11 * (1 - f * 0.85), '#FFE27A');
         }
         this.faction = prevFaction;
@@ -2189,7 +2212,7 @@ export class TacticalCommsFx {
         const shatter = index.transforms[id].find(tr => tr.formId === 'zhonya_stasis' && !tr.active && t >= tr.tick && t - tr.tick < 10);
         if (shatter) {
           const f = (t - shatter.tick) / 10;
-          this.circle(p, 0.26 + f * 0.56, '#FFE078', 'shockwave');
+          this.accent(p, 0.26 + f * 0.56, '#FFE078', 'shockwave');
           this.shards(p, f, '#FFE88A', 8);
         }
       }
@@ -2204,29 +2227,10 @@ export class TacticalCommsFx {
         for (let j = 0; j < 3; j++) this.circle(p, 0.3, '#F0FEFF', 'arc', t * 0.11 + (j * TAU) / 3);
         p.y += ((t % 22) / 22) * 0.72;
         this.circle(p, 0.24, '#8DDCFF', 'arc', -t * 0.12);
-      } else if (actor.shield) {
-        this.circle(p, 0.27, '#FFE9B5');
-        this.circle(p, 0.31, '#FFF0BC', 'arc', t * 0.09);
-        this.circle(p, 0.31, '#FFD57E', 'arc', t * 0.09 + Math.PI);
       }
+      // Shield strength is already on the health bar. Team boons tint the rig.
       const maxHp = latest(index.stats[id], t)?.maxHp ?? champions[id].baseStats.health;
-      if (actor.hp < maxHp * 0.25) {
-        this.circle(vec(actor), 0.32 + 0.045 * Math.sin(t * 0.27), '#F75358', 'arc', t * 0.055);
-      }
-      for (const boon of boons) {
-        if (boon.seat !== id || t < boon.start || t >= boon.end) continue;
-        const soul = boon.kind === 'soul', elder = boon.kind === 'elder_dragon';
-        const center = vec(actor, soul ? 0 : elder ? 0.83 : 0.69);
-        const radius = soul ? 0.37 : elder ? 0.18 : 0.25;
-        this.circle(center, radius, boon.color);
-        for (let i = 0; i < (elder ? 5 : 3); i++) {
-          const angle = t * 0.048 + i * TAU / (elder ? 5 : 3);
-          const tip = center.clone().add(new T.Vector3(Math.cos(angle) * radius,
-            elder ? 0.064 : 0.026 + 0.024 * Math.sin(angle), Math.sin(angle) * radius));
-          this.put(elder ? 'spark' : 'pixel', tip, new T.Vector3(0.047, elder ? 0.115 : 0.05, 0.047),
-            elder ? '#FFDD79' : boon.color);
-        }
-      }
+      if (actor.hp < maxHp * .25) this.accent(p, .32, '#F75358', 'arc', t * .055);
     }
     for (const e of index.window(index.structures, t - 50, t))
       if (e.kind === 'structure_destroyed' && sites.get(e.structureId)?.kind === 'turret') this.scorch(e.position, t - e.tick, 50, .71);
@@ -2239,8 +2243,8 @@ export class TacticalCommsFx {
       const gold = replayCinematics(index,undefined,champions).goldKills.has(kill);
       const tint = gold ? '#FFD16D' : this.faction === 'red' ? '#FF7898' : '#77DAFF';
       const p = vec(kill.position, .055, this.start), f = age / 28;
-      this.circle(p, .22 + f * .78, tint);
-      if (gold) this.circle(p, .35 + f * 1.15, '#FFE596');
+      this.accent(p, .22 + f * .78, tint);
+      if (gold) this.accent(p, .35 + f * 1.15, '#FFE596');
       if (f < .24) {
         const flash = 1 - f / .24;
         this.put('spark', this.point.copy(p).addScaledVector(this.up, .21), this.size.setScalar(.15 + .17 * flash), '#FFF8DE');
@@ -2258,7 +2262,8 @@ export class TacticalCommsFx {
       this.line(p, this.end.copy(p).addScaledVector(this.up, height), radius, tint);
       this.line(p, this.end.copy(p).addScaledVector(this.up, height * 1.04), radius * .45, '#FFFFFF');
       const crystalDuck = 1 - 0.35 * ducking.duck;
-      for (let j = 0; j < 26; j++) {
+      const fragments = Math.round(26 - 20 * this.crowd(p));
+      for (let j = 0; j < fragments; j++) {
         const angle = j * 2.39996, spread = .18 + f * (.48 + .09 * (j % 6));
         const q = this.point.set(Math.cos(angle) * spread, .10 + .09 * (j % 4) + f * (.55 + .21 * (j % 6)),
           Math.sin(angle) * spread).add(p);
@@ -2321,6 +2326,8 @@ export class TacticalCommsFx {
       this.layer = slot === 'R' ? Layer.Ultimate : hasControlPrimitive(skill, stage) ? Layer.Control : Layer.Skill;
       const rawSig = signatureForCast(hero, slot, stage);
       const signature = rawSig === 'thresh_hook' && stage === 1 ? undefined : rawSig;
+      // Once the real terrain arrives it replaces the temporary landing animation.
+      if (signature === 'jarvan_cataclysm' && fields.has(e.seatId + 'P13')) continue;
       const theme = skill.vfxTheme ?? hero.vfxTheme;
       if (theme) palette = { ...palette, core: elementThemes[theme].core, accent: elementThemes[theme].accent };
       const contacts = bindings.casts.get(e);
@@ -2508,6 +2515,7 @@ export class TacticalCommsFx {
               this.castFade = 1;
               continue;
             }
+            this.circle(fromPos, p.radius / 1000, p.mode === 'shield' ? palette.accent : '#6BFFAB');
           }
           const primRadius =
             p.id === 'P06' ? p.range / 1000 :
@@ -2555,22 +2563,23 @@ export class TacticalCommsFx {
           b = vec(g.to),
           edge = b.clone().sub(a);
         const mid = a.clone().lerp(b, 0.5);
-        const turn = new T.Quaternion().setFromAxisAngle(this.up, -Math.atan2(edge.z, edge.x));
         if (e.primitiveId === 'P09') {
+          const turn = new T.Quaternion().setFromAxisAngle(this.up, -Math.atan2(edge.z, edge.x));
           mid.y += 0.12;
           this.put('wall', mid, new T.Vector3(edge.length(), 0.24, Math.min(0.08, g.width / 1000)), tint, turn);
           a.y += 0.24;
           b.y += 0.24;
           this.line(a, b, .014, palette.accent);
         } else {
-          this.circle(mid.copy(a).lerp(b, .5), edge.length() / 2, palette.edge, 'factionRing');
-          const steps = Math.max(1, Math.ceil(edge.length() / 0.16));
-          for (let j = 0; j < steps; j++) {
-            const p = a.clone().lerp(b, (j + 0.5) / steps),
-              height = 0.17 + 0.06 * Math.sin(j * 1.7);
-            p.y += height / 2;
-            this.put('pixel', p, new T.Vector3(edge.length() / steps, height, Math.min(0.11, g.width / 1000)), tint, turn);
-          }
+          // One P13 record is one edge. Follow both ground heights with upright sides
+          // so adjacent segments meet even where the river bank changes elevation.
+          mid.y += .055;
+          this.right.crossVectors(edge, this.up).setLength(g.width / 1000);
+          this.transform.makeBasis(edge, this.size.set(0, .11, 0), this.right).setPosition(mid);
+          this.write('terrain', this.transform, this.faction === 'blue' ? 0x66758a : 0x896352);
+          a.y += .112;
+          b.y += .112;
+          this.line(a, b, .009, palette.edge, 'rimBeam');
         }
       } else if (g.shape === 'line') {
         const head = vec(s);
