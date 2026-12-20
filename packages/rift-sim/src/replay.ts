@@ -32,6 +32,7 @@ function statusBits(h: Hero, t: number) {
   if (h.keystone === 'conqueror' && h.rune && h.rune.stacks >= 12 && h.rune.stacksUntil > t) bits |= B.CONQUEROR_MAX;
   if (h.runeFx && h.runeFx.boneUntil > t && h.runeFx.boneHits > 0) bits |= B.BONE_PLATING;
   if (h.teleportAt > t) bits |= B.TELEPORTING;
+  if (h.spec.slug === 'nunu' && h.skills.W.stage && (h.skills.W.activeUntil ?? 0) > t) bits |= B.ROLLING_SNOWBALL;
   if (h.taunted > t) bits |= h.tauntMode === 'charm' ? B.CHARMED : h.tauntMode === 'fear' ? B.FEARED : h.tauntMode === 'berserk' ? B.BERSERK : B.TAUNTED;
   for (const key in h.marks) if (/sleep/i.test(key) && h.marks[key]!.expiresTick > t) bits |= B.SLEEPING;
   return bits;

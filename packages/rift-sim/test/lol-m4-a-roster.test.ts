@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { CastSlot, Vec2 } from '@arena/protocol';
+import { HERO_STATUS_BITS } from '@arena/protocol';
 import { advance, controller, statParityArena } from './fixtures.js';
 import type { Hero, Unit } from '../src/entities.js';
 import type { RiftWorld } from '../src/world.js';
@@ -301,6 +302,27 @@ describe('returning and independently travelling abilities', () => {
     const empty = e.healthDamageTaken;
     advance(w, 25);
     expect(e.healthDamageTaken).toBe(empty);
+  });
+  it('keeps signed steering and acceleration while rolling a snowball in every quadrant', () => {
+    for (const x of [-1, 1]) for (const y of [-1, 1]) {
+      const { w, h, e } = statParityArena('nunu', 'garen');
+      w.place(e, { x: 9500, y: 8000 });
+      const start = { ...h.position };
+      const steer = controller(id => id === h.seatId ? { move: { mode: 'step_dir', dir: { x, y } } } : {});
+      cast(w, h, 'W', undefined, { x: start.x + 700 * x, y: start.y + 700 * y });
+      advance(w, 10, steer);
+      const dx = (h.position.x - start.x) * x, dy = (h.position.y - start.y) * y;
+      expect(dx).toBeGreaterThan(0);
+      expect(dy).toBe(dx);
+      advance(w, 10, steer);
+      expect((h.position.x - start.x) * x).toBeGreaterThan(2 * dx);
+      expect((h.position.y - start.y) * y).toBeGreaterThan(2 * dy);
+      cast(w, h, 'W');
+      advance(w, 1);
+      const status = w.events.flatMap(e => e.kind === 'hero_status' && e.seatId === h.seatId
+        ? [!!(e.bits & HERO_STATUS_BITS.ROLLING_SNOWBALL)] : []);
+      expect(status).toEqual([true, false]);
+    }
   });
   it('releasing the snowball leaves Nunu behind and hits an enemy only as the ball reaches it', () => {
     const { w, h, e, other } = statParityArena('nunu', 'garen');

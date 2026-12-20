@@ -146,6 +146,11 @@ export function WorldOverlay({ ref, index, seats, tick }: {
           el.style.setProperty('--resource',v.resource.fraction*100+'%');
           el.style.setProperty('--resource-color',v.resource.color);
         }
+        if (v.mount) {
+          const tag = el.querySelector<HTMLElement>('.mount-tag');
+          if (tag && tag.textContent !== v.mount.label) tag.textContent = v.mount.label;
+          el.dataset.mounted = String(v.mount.mounted);
+        }
         const m=v.marks;
         const blood = String(m?.blood ?? 0);
         if (el.dataset.blood !== blood) el.dataset.blood = blood;
@@ -281,6 +286,7 @@ export function WorldOverlay({ ref, index, seats, tick }: {
         <div className="head-marks"><span className="bleed-drops" aria-label="出血">{[1,2,3,4,5].map(n=><i key={n}/>)}</span>
           <span className="blood-axe" title="五层血怒"><Icon name="item_axe" size={13}/></span>
           <span className="death-count" title="死亡印记"/><span className="world-charges" title="技能充能"/></div>
+        {seat.mount && <span className="mount-tag">{seat.mount.label}</span>}
         <small>{seat.streak >= 3 && <i className="spree-flame" aria-label={seat.streak + ' 连杀'}/>}
           <WeaponCrest id={seat.champ.weaponId}/>
           <span className="world-name"><span className="world-family">{familyName(seat.family)}</span><i className="world-sep">{' · '}</i><span className="world-champ">{seat.champ.name}</span></span><span className="cc-pill"/></small>

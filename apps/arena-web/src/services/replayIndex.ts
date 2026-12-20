@@ -205,6 +205,7 @@ export function expressionFor(
 export class ReplayIndex {
   readonly stats = bySeat(() => [] as (Stats & HeroStatus)[]);
   readonly statuses = bySeat(() => [] as Ev<'hero_status'>[]);
+  readonly snowballs = bySeat(() => [] as { tick: number; end: number }[]);
   readonly combatProcs: Ev<'combat_proc'>[] = [];
   private hasStatuses = false;
   private readonly deaths = bySeat(() => [] as Ev<'kill'>[]);
@@ -219,6 +220,11 @@ export class ReplayIndex {
   activeForm(seat: SeatId, form: string, tick: number) {
     const row = latest(this.formsById[seat].get(form) ?? [], tick);
     return row?.active ? row : undefined;
+  }
+  skaarl(seat: SeatId, tick: number) {
+    const change = latest(this.formsById[seat].get('skaarl') ?? [], tick);
+    // Kled starts mounted and a death resets the mount without a transform event.
+    return change && change.tick > (latest(this.deaths[seat], tick)?.tick ?? -1) ? change : undefined;
   }
   readonly emotes = bySeat(() => [] as Ev<'emote'>[]);
   readonly procs: Ev<'mark_proc'>[] = [];
@@ -355,7 +361,15 @@ export class ReplayIndex {
           break;
       }
     this.combatProcs.sort((a, b) => a.tick - b.tick);
-    for (const seat of SEAT_IDS) this.statuses[seat].sort((a, b) => a.tick - b.tick);
+    for (const seat of SEAT_IDS) {
+      const rolls = this.snowballs[seat];
+      for (const status of this.statuses[seat].sort((a, b) => a.tick - b.tick)) {
+        const last = rolls.at(-1);
+        if (status.bits & B.ROLLING_SNOWBALL) {
+          if (last?.end !== Infinity) rolls.push({ tick: status.tick, end: Infinity });
+        } else if (last?.end === Infinity) last.end = status.tick;
+      }
+    }
     if (!this.hasStatuses) this.indexLegacyEffects();
   }
   private indexLegacyEffects() {

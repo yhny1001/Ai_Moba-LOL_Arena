@@ -4,13 +4,13 @@ import { createPortal } from 'react-dom';
 import {
   INVENTORY_SLOTS, ITEM_CATALOG, seatsForSide, sideOf, SIDES, SKILL_SLOTS, TICK_RATE_HZ, type ItemStats, type ReplayFrameState, type SeatId, type Side, type SummonerSpell,
 } from '@arena/protocol';
-import { clamp, familyName } from '../data/catalog.js';
+import { championKey, clamp, familyName } from '../data/catalog.js';
 import type { Stats } from '../data/demo-replay.js';
 import { latest, type ReplayIndex } from '../services/replayIndex.js';
 import { abilityArt, currentKeystone, Icon, itemArt, KeystoneBadge, keystoneSpec, Portrait, WeaponCrest, spellNames, WeaponArt, weaponName } from './art.js';
 import type { BoardMode, BoardSelection } from './autoBoard.js';
 
-import { resourceBar } from '../stage/worldLabels.js';
+import { kledMount, resourceBar } from '../stage/worldLabels.js';
 
 export { resolveAutoBoard, type BoardMode } from './autoBoard.js';
 const spellCooldown: Record<SummonerSpell, number> = {
@@ -54,6 +54,7 @@ export function readHudSeat(index: ReplayIndex, id: SeatId, champ: ChampionProfi
     label: combatLabels[key], value: loadoutStat(champ, stats, key, index),
   }));
   return {
+    mount: championKey(champ) === 'kled' && state?.hp ? kledMount(index, id, t, state) : undefined,
     resource:resourceBar(champ,state,stats),
     id, champ, index, t, keystone, secondaryTree, family: index.replay.header.roster[id].family, state, stats, level, kda, spells, abilities, combat,
     face: index.face(id, t, state?.hp ?? maxHp, maxHp),
@@ -162,7 +163,7 @@ function HeroDetail({ seat }: { seat: HudSeat }) {
   return <article className={'hero-detail ' + sideOf(seat.id)} aria-label="英雄详情" data-seat={seat.id}>
     <div className="featured-face" title={weaponName(champ.weaponId) + ' · ' + seat.index.replay.header.roster[seat.id].modelId}><Portrait family={seat.family} expression={seat.face}/><WeaponCrest id={champ.weaponId}/><b>{seat.id} · LV {seat.level}</b></div>
     <div className="hero-loadout">
-      <div className="hero-identity"><strong>{familyName(seat.family)} · {champ.name}</strong><span>{champ.title}</span>
+      <div className="hero-identity"><strong>{familyName(seat.family)} · {champ.name}</strong><span>{seat.mount?.label ?? champ.title}</span>
         {seat.keystone && <KeystoneBadge id={seat.keystone} secondaryTree={seat.secondaryTree}/>}</div>
       <ResourceStrip value={seat.resource}/>
       <div className="hero-scoreline">

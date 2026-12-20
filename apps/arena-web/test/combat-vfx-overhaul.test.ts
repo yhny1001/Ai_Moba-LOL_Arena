@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { InstancedMesh, Matrix4, Vector3 } from 'three';
 import {
   encodeReplayChunk,
+  HERO_STATUS_BITS,
   RIFT_MAP_SPEC as map,
   SKILL_SLOTS,
   SkillPrimitiveSpecSchema,
@@ -18,6 +19,8 @@ import { createDemoReplay, type Entity } from '../src/data/demo-replay.js';
 import { ReplayIndex } from '../src/services/replayIndex.js';
 import { CombatCues } from '../src/stage/combatCues.js';
 import { TacticalCommsFx } from '../src/stage/effects.js';
+import { snowballAt } from '../src/stage/snowball.js';
+import { kledMount } from '../src/stage/worldLabels.js';
 import { walkingSurfaceAt, world } from '../src/stage/island.js';
 import { StagePresentation } from '../src/stage/stagePresentation.js';
 import { frameEngagement, PoseTimeline } from '../src/stage/timeline.js';
@@ -200,6 +203,54 @@ const getMesh = (fx: TacticalCommsFx, name: string) =>
   fx.root.getObjectByName(name) as InstancedMesh;
 const totalInstances = (fx: TacticalCommsFx) =>
   fx.root.children.reduce((sum, child) => sum + (child instanceof InstancedMesh ? child.count : 0), 0);
+
+it('rolls through a long W, follows the released ball, and restores the same spin when seeking', () => {
+  const fx = createFx(), lineup = bySeat(() => resolveChampion('nunu', [])!);
+  const rows: ReplayFrameChange[][] = Array.from({ length: 48 }, () => []);
+  rows[0] = spawnAll([stateAt()]);
+  for (let t = 1; t <= 22; t++) rows[t]!.push({ kind: 'update', entity: 0, state: { x: center.x - 20 * t } });
+  const at = { x: center.x - 440, y: center.y };
+  rows[22]!.push({ kind: 'spawn', entity: 1, state: stateAt(at) });
+  rows[23]!.push({ kind: 'update', entity: 1, state: { x: at.x - 21 } });
+  rows[24]!.push({ kind: 'remove', entity: 1 });
+  const idx = new ReplayIndex({ ...demo,
+    entities: [heroEntity('B1'), { kind: 'skillshot', owner: 'B1', primitiveId: 'P20', id: 'roll',
+      geometry: { shape: 'circle', center: at, radius: 100 } }],
+    events: [
+      { kind: 'cast', seatId: 'B1', tick: 1, position: center, slot: 'W', targetPos: at },
+      { kind: 'hero_status', seatId: 'B1', tick: 1, position: center, bits: HERO_STATUS_BITS.ROLLING_SNOWBALL },
+      { kind: 'hero_status', seatId: 'B1', tick: 8, position: center, bits: HERO_STATUS_BITS.ROLLING_SNOWBALL | HERO_STATUS_BITS.BLUE_BUFF },
+      { kind: 'cast', seatId: 'B1', tick: 22, position: at, slot: 'W' },
+      { kind: 'hero_status', seatId: 'B1', tick: 22, position: at, bits: 0 },
+    ], frames: { ...demo.frames, chunks: [encodeReplayChunk(0, rows)] } });
+  expect(idx.snowballs.B1).toEqual([{ tick: 1, end: 22 }]);
+  const late = snowballAt(idx, 'B1', 19)!;
+  expect(late.held).toBe(true);
+  expect(late.radius).toBeGreaterThan(snowballAt(idx, 'B1', 3)!.radius);
+  expect(late.spin).toBeGreaterThan(0);
+  expect(snowballAt(idx, 'B1', 23)).toMatchObject({ x: at.x - 21, held: false });
+  expect(snowballAt(idx, 'B1', 24)?.burst).toBe(0);
+  for (const tick of [19, 22, 23, 36, 0, 19]) {
+    fx.update(idx, tick, idx.frame(tick), lineup, [], []);
+    expect(getMesh(fx, 'snowball').count).toBe(tick >= 1 && tick < 24 ? 1 : 0);
+  }
+  expect(snowballAt(idx, 'B1', 19)).toEqual(late);
+});
+
+it('shows courage on foot and resets Kled to mounted after a death or a remount', () => {
+  const swap = (tick: number, active: boolean): ReplayEvent =>
+    ({ kind: 'transform', seatId: 'B1', tick, active, formId: 'skaarl', position: center });
+  const idx = new ReplayIndex({ ...demo, events: [swap(5, false), swap(25, true), swap(60, false),
+    { kind: 'kill', tick: 70, killer: 'R1', victim: 'B1', position: center, assists: [], streak: 1 }] });
+  const at = (t: number) => kledMount(idx, 'B1', t, stateAt(center, { mana: 63 }));
+  expect(at(1).mounted).toBe(true);
+  expect(at(15).label).toContain('勇气 63/100');
+  expect(at(15).scale).toBeLessThan(at(1).scale);
+  expect(at(25).label).toBe('上马');
+  expect(at(64).mounted).toBe(false);
+  expect(at(80)).toEqual(at(1));
+  expect(at(15).mounted).toBe(false);
+});
 
 it('draws finite, bounded strokes for every catalog slot and clears them on a seek', () => {
   const fx = createFx(), projection = new Matrix4().makeScale(.23, .23, .23);

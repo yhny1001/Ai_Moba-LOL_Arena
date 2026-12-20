@@ -2351,6 +2351,14 @@ main.broadcast[data-export='true'] :is(.equipment-board, .hero-detail, .victory-
 .world-resource { margin: 0 auto; width: 63px; left: 6px; height: 2px; }
 .world-label.compact .world-resource { width: 53px; left: 5.5px; height: 1px; min-height: 1px; }
 .world-resource i { width: var(--resource); background-color: var(--resource-color); }
+.mount-tag { display: table; margin: 0 auto 1px; padding: 0 4px; border-radius: 3px; white-space: nowrap;
+  color: #ffe5a5; background: #35220dec; font: 800 10px/13px var(--mono); box-shadow: inset 0 -1px #e6a541; }
+.world-label[data-mounted='true'] .mount-tag { color: #c7ffef; background: #092d30ec; box-shadow: inset 0 -1px #54e5bb; }
+.world-label[data-mounted='true'] .world-resource { display: none; }
+.world-label[data-mounted='false'] .world-resource { height: 4px; background: #342519; }
+.world-label[data-mounted='false'] .world-resource::after { content: ''; position: absolute; inset: 0;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(25% - 1px), #130e09ab calc(25% - 1px) 25%); }
+.world-label.compact .mount-tag { font: 800 9px/11px var(--mono); padding: 0 2px; }
 .world-label:not([data-resource]) .world-resource,.world-label[data-resource='none'] .world-resource { display: none; }
 .resource-strip[data-resource='ammo'],[data-resource='ammo'] .world-resource { background: #863e4f; }
 .resource-strip[data-resource='ammo']::after,[data-resource='ammo'] .world-resource::after {

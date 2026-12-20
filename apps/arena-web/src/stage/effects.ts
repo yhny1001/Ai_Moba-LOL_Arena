@@ -15,6 +15,7 @@ import { blastAreas, castAnchor, castMaterial, castOrigin, condemnAt, hasControl
 import { projectileImpact } from './starUltimates.js';
 import { markKind, type WorldMarks } from './worldLabels.js';
 import { disposeTree, walkingSurfaceAt, world } from './island.js';
+import { snowballAt, snowballGeometry } from './snowball.js';
 
 const TAU = Math.PI * 2;
 const projectileSignatures = new Set<SignatureId>(['ezreal_barrage', 'ashe_arrow', 'jinx_rocket',
@@ -291,6 +292,7 @@ export class TacticalCommsFx {
     const shapes: Record<string, T.BufferGeometry> = {
       heart: new T.ExtrudeGeometry(heart, { depth: .19, bevelEnabled: false, curveSegments: 8 }),
       pixel: new T.BoxGeometry(),
+      snowball: snowballGeometry(),
       dome: new T.SphereGeometry(1, 18, 8, 0, TAU, 0, Math.PI / 2),
       ring: new T.TorusGeometry(1, .013, 5, 80),
       shaft: new T.CylinderGeometry(1, 1, 1, 6),
@@ -352,10 +354,10 @@ export class TacticalCommsFx {
       const scorch = id === 'scorch', ribbon = g.name === 'tapered-ribbon';
       const decal = Object.hasOwn(decals, id);
       const translucent = decal || ambient || scorch || id === 'breathPlume' || ['dome', 'hexDome', 'afterimage', 'disc', 'wall', 'cone'].includes(id);
-      const core = !rim && !aa && !translucent && id !== 'terrain';
+      const core = !rim && !aa && !translucent && id !== 'terrain' && id !== 'snowball';
       const luminous = core;
       const additive = luminous || id === 'minionBolt';
-      const initialOpacity = decal ? decals[id as Decal] : rim ? .76 : scorch ? .62 : ambient ? .55 : aa ? .6 : id === 'breathPlume' ? .66 :
+      const initialOpacity = id === 'snowball' ? 1 : decal ? decals[id as Decal] : rim ? .76 : scorch ? .62 : ambient ? .55 : aa ? .6 : id === 'breathPlume' ? .66 :
         translucent ? (id === 'disc' || id === 'cone' ? .16 : id === 'dome' || id === 'hexDome' || id === 'wall' ? .14 : .23) :
         id === 'ring' || id === 'arc' ? .44 : coreOpacity;
       const m = new T.InstancedMesh(
@@ -433,7 +435,7 @@ export class TacticalCommsFx {
     const x = matrix.elements[12], z = matrix.elements[14];
     const pressure = this.pressureAt?.(x, z) ?? 0;
     // A filled cell may drop particles, never part of a spell boundary or a wall.
-    const boundary = this.layer >= Layer.Skill && (type === 'ring' || type === 'rimRing' || type === 'factionRing'
+    const boundary = this.layer >= Layer.Skill && (type === 'snowball' || type === 'ring' || type === 'rimRing' || type === 'factionRing'
       || type === 'cone' || type === 'wall' || type === 'terrain' || (type === 'rimBeam' && !paired));
     if (this.projection && !paired && !boundary) {
       const p = this.screen.setFromMatrixPosition(matrix).applyMatrix4(this.projection);
@@ -741,6 +743,27 @@ export class TacticalCommsFx {
     this.put(shape, p, this.size.set(x, y, z), color, this.rotation.setFromEuler(this.euler.set(-.58, 0, tilt)));
   }
 
+  private rollingSnowball(ball: NonNullable<ReturnType<typeof snowballAt>>) {
+    const p = vec(ball.center, -.035, this.caster);
+    const { radius, yaw, spin, burst } = ball;
+    if (burst >= 0) {
+      this.accent(p, radius + burst * .038, '#BDEFFF', 'shockwave');
+      this.shards(p, burst / 8, '#DCF9FF', 9, yaw, .8);
+      return;
+    }
+    const dx = Math.sin(yaw), dz = Math.cos(yaw);
+    this.circle(p, radius, 0x79ceef);
+    this.rotation.setFromEuler(this.euler.set(spin, yaw, 0, 'YXZ'));
+    this.euler.order = 'XYZ';
+    this.put('snowball', this.point.copy(p).addScaledVector(this.up, radius), this.size.setScalar(radius), 0xffffff, this.rotation);
+    for (let i = 0; i < 6; i++) {
+      const f = (ball.age / 11 + i / 6) % 1;
+      const lateral = (i % 2 ? 1 : -1) * radius * (.56 + f);
+      const trail = radius * (.45 + 1.8 * f);
+      this.point.set(p.x - dx * trail + dz * lateral, p.y + .12 * Math.sin(f * Math.PI), p.z - dz * trail - dx * lateral);
+      this.put('spark', this.point, this.size.setScalar((1 - f) * .027), 0xa4e8ff);
+    }
+  }
   private heroStatus(index: ReplayIndex, states: States, seat: SeatId, actor: ReplayFrameState,
     bits: number, p: T.Vector3, t: number, stasis: boolean) {
     const turn = t * .12, beat = (t % 20) / 20;
@@ -2289,8 +2312,17 @@ export class TacticalCommsFx {
       if (states[i] && e.kind === 'skillshot' && (e.geometry.shape === 'circle' || e.geometry.shape === 'wall'))
         fields.add(e.owner + e.primitiveId);
     }
+    for (const id of SEAT_IDS) {
+      if (!index.snowballs[id].length) continue;
+      const ball = snowballAt(index, id, t);
+      if (!ball) continue;
+      this.layer = Layer.Control;
+      this.faction = sideOf(id);
+      this.rollingSnowball(ball);
+    }
     for (const e of index.window(index.actions, t - 120, t)) {
       if (e.kind !== 'cast') continue;
+      if (e.slot === 'W' && index.snowballs[e.seatId].length) continue;
       const age = t - e.tick;
       const actor = states[index.heroes[e.seatId]];
       const targetIdx = e.targetId !== undefined ? index.ids.get(e.targetId) : undefined;
@@ -2572,6 +2604,7 @@ export class TacticalCommsFx {
     for (const i of index.entitiesInFrame(view?.frame ?? states)) {
       const s = states[i], e = index.replay.entities[i]!;
       if (!s || e.kind !== 'skillshot') continue;
+      if (e.primitiveId === 'P20' && index.snowballs[e.owner].length) continue;
       this.faction = sideOf(e.owner);
       const shot=bindings.missiles.get(e.id), last=shot?.contacts.at(-1);
       this.layer = shot?.basic ? Layer.Attack : shot?.cast?.slot === 'R' ? Layer.Ultimate :

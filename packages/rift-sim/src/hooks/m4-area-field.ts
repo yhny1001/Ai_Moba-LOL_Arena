@@ -389,7 +389,8 @@ function roll(w: RiftWorld, h: Hero, release: boolean) {
     const band = Math.min(3, Math.floor(age / 20));
     const limit = Math.PI / 40 * (band ? frozenValue(h, 'W', 'TurnRateMultiplier' + band) : 1);
     const heading = from + Math.max(-limit, Math.min(limit, turn));
-    ball.direction = point(1000 * Math.cos(heading), 1000 * Math.sin(heading));
+    // Direction is a signed vector. Only the resulting map position is clamped.
+    ball.direction = { x: Math.round(1000 * Math.cos(heading)), y: Math.round(1000 * Math.sin(heading)) };
   }
   const length = Math.hypot(ball.direction.x, ball.direction.y) || 1,
     dx = ball.direction.x / length,

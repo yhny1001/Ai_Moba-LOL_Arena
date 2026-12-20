@@ -779,7 +779,7 @@ export class Battlefield {
       this.w, this.h, clock, !!this.gesture, !clock?.offline && this.reducedMotion?.matches, (id,h,jumped) => {
         const rig=this.hero[id], perf=this.performance[id], pos=world(h.position);
         const rigVisible=h.visible && !h.egg && !h.split;
-        const baseScale = mode === 'aerial' ? 0.28 : heroStageScale(this.framing.lastCameraDist) * (1 - .11 * (h.crowd ?? 0));
+        const baseScale = (mode === 'aerial' ? 0.28 : heroStageScale(this.framing.lastCameraDist) * (1 - .11 * (h.crowd ?? 0))) * (h.mount?.scale ?? 1);
         const m = this.framing.matrix.elements;
         const depth = m[3] * pos.x + m[7] * walkingSurfaceAt(h.position) + m[11] * pos.z + m[15];
         const heightPx = this.h * this.camera.projectionMatrix.elements[5] * baseScale /
@@ -875,6 +875,12 @@ export class Battlefield {
         const recoil = !gold && hits.some(hit => hit.seat === id && t-hit.tick<1.6 && isBurst(hit.damage,hit.maxHp)) ? a.flash : 0;
         r.update((h.stasis ?? t)/20+(victory ? this.framing.finaleSeconds : 0),victory ? 'victory' : gold ? 'idle' : s.pose,
           { windup:gold ? 0 : a.windup, strike:gold ? 0 : a.strike, stride:walk, hit:recoil, collapse });
+      }
+      if (h.snowball?.held) {
+        r.body.rotation.x = .29;
+        r.armR.rotation.x = r.armL.rotation.x = -1.47;
+        r.armR.rotation.z = -.22;
+        r.armL.rotation.z = .22;
       }
       if (!dead && !h.spirit) {
         const { x, y, z } = r.root.position;

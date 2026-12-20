@@ -87,10 +87,10 @@ export function worldLabelAnchors(
     const skillPill = !!frame.skillCallouts?.[id];
     const callout = !skillPill && frame.ultCallouts.some(cast => cast.seat === id && cast.age < 24);
     const v = frame.vitals?.[id], m = v?.marks;
-    const compactExtra = (v?.resource && v.resource.type !== 'none' ? 1 : 0)
+    const compactExtra = (v?.mount ? 15 : v?.resource && v.resource.type !== 'none' ? 1 : 0)
       + (m && (m.blood || m.deathSeconds) ? 13 : 0) + (skillPill ? 18 : 0);
     const extraHeight =
-      (v?.resource && v.resource.type !== 'none' ? 3 : 0) +
+      (v?.mount ? 18 : v?.resource && v.resource.type !== 'none' ? 3 : 0) +
       (m && (m.blood || m.deathSeconds || m.charges) ? 13 : 0) +
       (skillPill ? 18 : 0) + (v?.statusBadges?.length ? 14 : 0);
     const nameWidth = (head.nameWidth ?? 0) + (v?.cc ? 30 : 0);
@@ -124,6 +124,16 @@ export const resourceColors = {
   none: 'transparent',
   ammo: '#f5eee1',
 } as const;
+export function kledMount(index: ReplayIndex, seat: SeatId, tick: number, state?: ReplayFrameState) {
+  const swap = index.skaarl(seat, tick);
+  const mounted = swap?.active ?? true;
+  const age = swap ? tick - swap.tick : Infinity;
+  const u = clamp(age / 7, 0, 1), ease = u * u * (3 - 2 * u);
+  const scale = .8 + .35 * (mounted ? ease : 1 - ease);
+  const courage = Math.round(clamp(state?.mana ?? 0, 0, 100));
+  return { mounted, scale, label: mounted ? age < 24 ? '上马' : '骑乘' : '下马 · 勇气 ' + courage + '/100' };
+}
+
 export function resourceBar(
   hero: ChampionProfile,
   state?: ReplayFrameState,

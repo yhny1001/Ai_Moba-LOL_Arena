@@ -9,8 +9,9 @@ import { BroadcastFraming, type PresentationClock } from './broadcastFraming.js'
 import { epicAttackTarget } from './effects.js';
 import { BrushFades, brushAt, world } from './island.js';
 import { PoseTimeline, type CameraMode } from './timeline.js';
+import { snowballAt } from './snowball.js';
 import { hasControlPrimitive, layeredChampion, stageOfCast } from './skillPresentation.js';
-import { resourceBar, ScreenLabelSolver, WorldMarkTimeline, worldLabelAnchors, type WorldMarks } from './worldLabels.js';
+import { kledMount, resourceBar, ScreenLabelSolver, WorldMarkTimeline, worldLabelAnchors, type WorldMarks } from './worldLabels.js';
 
 // The export worker also builds these callouts, without mounting the HUD.
 const spellNames = {
@@ -30,11 +31,16 @@ export function recentTradeCast(
   t: number,
 ): SkillCastCallout | undefined {
   const casts = index.casts[seat];
+  if (championKey(champ) === 'nunu') {
+    const ball = snowballAt(index, seat, t);
+    if (ball && ball.burst < 0) return { seat, slot: 'W', skillName: ball.held ? '推雪球' : '放开雪球', age: ball.age };
+  }
   let picked: SkillCastCallout | undefined;
   let priority = 0;
   for (let i = upper(casts, t, e => e.tick) - 1; i >= 0; i--) {
     const cast = casts[i]!, age = t - cast.tick;
     if (age >= 20) break;
+    if (cast.slot === 'W' && index.snowballs[seat].length) continue;
     // Give R its first 400 ms. A follow-up control cast can then take the same line.
     if (cast.slot === 'R') return age < 8 ? undefined : picked;
     if (cast.slot === 'SUMMONER_1' || cast.slot === 'SUMMONER_2' || cast.slot === 'ITEM_ACTIVE') {
@@ -52,7 +58,8 @@ export function recentTradeCast(
       const weight = skill.primitives.some(p => p.id === 'P04' && p.knockupTicks > 0) ? 3
         : hasControlPrimitive(skill, stageOfCast(index, cast, skill)) ? 2 : 1;
       if (weight <= priority) continue;
-      const name = championKey(champ) === 'gnar'
+      const name = cast.slot === 'Q' && championKey(champ) === 'kled' && index.skaarl(seat, cast.tick)?.active === false
+        ? '随身手枪' : championKey(champ) === 'gnar'
         ? skill.name.split(/\s*\/\s*/)[index.activeForm(seat, 'mega_gnar', cast.tick) ? 1 : 0] : undefined;
       picked = { seat, slot: cast.slot, skillName: name ?? skill.name, age };
       priority = weight;
@@ -122,7 +129,7 @@ export interface StageFrame {
   labels?: ReturnType<ScreenLabelSolver['layout']>;
   reportReady: boolean;
   heads: Record<SeatId, Projection & { nameWidth?: number; bodyHeight?: number }>;
-  vitals: Record<SeatId, ReturnType<typeof heroVitals> & { stunned: boolean; cc?: ReturnType<typeof resolveCcBadge>; statusBadges?: readonly StatusBadge[]; level: number; resource?: ReturnType<typeof resourceBar>; marks?: WorldMarks }>;
+  vitals: Record<SeatId, ReturnType<typeof heroVitals> & { stunned: boolean; cc?: ReturnType<typeof resolveCcBadge>; statusBadges?: readonly StatusBadge[]; level: number; resource?: ReturnType<typeof resourceBar>; marks?: WorldMarks; mount?: ReturnType<typeof kledMount> }>;
   worldBars: WorldBar[];
   numbers: (CombatNumber & Projection & { progress: number })[];
   frustum: Vec2[];
@@ -164,7 +171,7 @@ export function selectCombatNumbers(candidates: StageFrame['numbers'], combatHea
   return selected;
 }
 
-export type HeroPose = { layered?: ReturnType<PoseTimeline['layered']>; lift: number; position: Vec2; state: ReplayFrameState; yaw: number; opacity: number; spirit: boolean; egg?: boolean; split?: boolean; frenzy?: boolean; stasis?: number; collapse: number; visible: boolean; dead: boolean; crowd?: number };
+export type HeroPose = { layered?: ReturnType<PoseTimeline['layered']>; lift: number; position: Vec2; state: ReplayFrameState; yaw: number; opacity: number; spirit: boolean; egg?: boolean; split?: boolean; frenzy?: boolean; stasis?: number; collapse: number; visible: boolean; dead: boolean; crowd?: number; snowball?: ReturnType<typeof snowballAt>; mount?: ReturnType<typeof kledMount> };
 /** Temporal state shared by live drawing and the CPU export planner. No meshes or DOM nodes are needed to advance it. */
 export class StagePresentation {
   readonly cues: CombatCues;
@@ -247,6 +254,7 @@ export class StagePresentation {
       const eased = this.faded[id] + (dest - this.faded[id]) * (jumped ? 1 : Math.min(1, dt * 9));
       this.faded[id] = Math.abs(dest - eased) < .008 ? dest : eased;
       const hero = this.champions[id], layered = layeredChampion(hero);
+      const ball = this.index.snowballs[id].length ? snowballAt(this.index, id, t) : undefined;
       const movement = layered && frozen === undefined ? this.index.movement(this.index.heroes[id], t) : undefined;
       if ((visible || layered) && (frozen === undefined || jumped)) {
         const recentCast = this.index.window(this.index.casts[id], (frozen ?? t) - 12, (frozen ?? t) + 6).at(-1);
@@ -258,9 +266,17 @@ export class StagePresentation {
         this.yaw[id] += delta * (jumped ? 1 : 1 - Math.exp(-(facingTarget ? 16 : 9.5) * Math.max(0, dt)));
       }
       const poseTick = frozen ?? t;
+      if (ball?.held) this.yaw[id] = ball.yaw;
       const action = dead ? undefined : this.poses.layered(id,hero,poseTick,frozen !== undefined ? 0 : dt,s,states,this.yaw[id],movement,hits);
+      if (ball?.held && action) {
+        action.input.binding = undefined;
+        action.input.gait = ball.age < 45 ? 'run_normal' : 'sprint_lean';
+        action.input.upperAimYawOffset = 0;
+        action.lift = 0;
+      }
       const pose: HeroPose = { state: s, position, visible, yaw: this.yaw[id], opacity: this.faded[id] * (spirit ? .52 : 1 - collapse * collapse), spirit: !!spirit,
         egg: !!eggForm, split: !!splitForm, frenzy: !!frenzyForm, stasis, dead, collapse, layered: action, lift: action?.lift ?? 0,
+        snowball: ball, mount: championKey(hero) === 'kled' ? kledMount(this.index, id, t, s) : undefined,
         crowd: view.pressureAt(p.x, p.z) };
       if (poseHeight) pose.lift = poseHeight(id,pose,jumped);
       return pose;
@@ -269,7 +285,11 @@ export class StagePresentation {
     const heads = bySeat(id => {
       const h = heroes[id];
       if (!h) return { x: 0, y: 0, visible: false };
-      const p = screen(h.position, .33 + h.lift);
+      const p = screen(h.position, .33 * (h.mount?.scale ?? 1) + h.lift);
+      if (h.snowball && h.snowball.burst < 0) {
+        const top = screen(h.snowball.center, 2 * h.snowball.radius + .07);
+        if (Math.abs(top.x - p.x) < 58) p.y = Math.min(p.y, top.y - 5);
+      }
       return { ...p, bodyHeight: clamp(screen(h.position, h.lift).y - p.y, 12, 44),
         nameWidth: this.champions[id].name.length * 12, visible: !h.dead && h.visible && p.visible };
     });
@@ -281,7 +301,8 @@ export class StagePresentation {
       return { ...heroVitals(s?.hp ?? 0, s?.shield ?? 0, stats?.maxHp ?? this.champions[id].baseStats.health,
         hits.filter(hit => hit.seat === id), t, lagTicks), cc, statusBadges: statusBadges(bits),
         stunned: !!(bits & (B.STUNNED | B.AIRBORNE)) && heroes[id]?.stasis === undefined, level: stats?.level ?? 1,
-        resource: resourceBar(this.champions[id],s,stats), marks:this.marks.sample(id,t,(s?.hp ?? 0)/(stats?.maxHp ?? this.champions[id].baseStats.health)) };
+        mount: heroes[id]?.mount, resource: resourceBar(this.champions[id],s,stats),
+        marks:this.marks.sample(id,t,(s?.hp ?? 0)/(stats?.maxHp ?? this.champions[id].baseStats.health)) };
     });
     const worldBars: WorldBar[] = [];
     const targeted = new Set(this.index.window(this.index.actions, t - 12, t).flatMap(e => e.kind === 'cast' && e.targetId ? [e.targetId] : []));

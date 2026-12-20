@@ -84,6 +84,7 @@ export const HERO_STATUS_BITS = {
   CONQUEROR_MAX: 1 << 19,
   BONE_PLATING: 1 << 20,
   TELEPORTING: 1 << 21,
+  ROLLING_SNOWBALL: 1 << 22,
 } as const;
 export const HeroStatusEventSchema = z.strictObject({
   ...event, kind: z.literal('hero_status'), seatId: SeatIdSchema, bits: CountSchema, sourceSeat: SeatIdSchema.optional(),

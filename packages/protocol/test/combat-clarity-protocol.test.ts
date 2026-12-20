@@ -18,8 +18,8 @@ const proc: CombatProcEvent = {
 
 describe('combat presentation in the manifest event stream', () => {
   it('uses one distinct bit per status and transports changes including a clear', () => {
-    expect(Object.values(HERO_STATUS_BITS)).toEqual(Array.from({ length: 22 }, (_, i) => 2 ** i));
-    for (const bits of [0, status.bits, (1 << 22) - 1]) {
+    expect(Object.values(HERO_STATUS_BITS)).toEqual(Array.from({ length: 23 }, (_, i) => 2 ** i));
+    for (const bits of [0, status.bits, HERO_STATUS_BITS.ROLLING_SNOWBALL, (1 << 23) - 1]) {
       const event = { ...status, bits };
       expect(HeroStatusEventSchema.parse(event)).toEqual(event);
       expect(ReplayEventSchema.parse(event)).toEqual(event);
