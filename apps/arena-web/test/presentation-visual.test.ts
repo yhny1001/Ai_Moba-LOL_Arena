@@ -20,11 +20,11 @@ const heroes: Entity[] = [{ id: 'B1', kind: 'hero', seatId: 'B1' }, { id: 'R1', 
 const minion: Entity = { id: 'wave', kind: 'minion', side: 'red', lane: 'mid', minionKind: 'melee' };
 
 describe('battlefield composition', () => {
-  it('gives minions 85% of a contact, balances enemy heroes and resets damped offsets on seek', () => {
+  it('shows 30% of hero separation, keeps minion spacing and resets damped offsets on seek', () => {
     const solver = new StageSpacingSolver(), pair = [heroes[0]!, minion];
     const raw = [state(), state({ x: center.x + 90 })];
     const split = solver.stagePositions(raw, pair, 0, .016);
-    expect(split[0]!.x).toBeCloseTo(center.x - 8.7);
+    expect(split[0]!.x).toBeCloseTo(center.x - 2.61);
     expect(split[1]!.x).toBeCloseTo(center.x + 90 + 49.3);
     const apart = [raw[0]!, state({ x: center.x + 850 })];
     const damped = solver.stagePositions(apart, pair, 1, 1 / 60);
@@ -32,19 +32,36 @@ describe('battlefield composition', () => {
     expect(damped[0]!.x).toBeLessThan(center.x);
     expect(solver.stagePositions(apart, pair, 12, .016)).toEqual(apart);
     const equal = solver.stagePositions(raw, heroes, 0, 0);
-    expect(equal[1]!.x - equal[0]!.x).toBeCloseTo(196);
+    expect(equal[1]!.x - equal[0]!.x).toBeCloseTo(121.8);
     expect(center.x - equal[0]!.x).toBeCloseTo(equal[1]!.x - raw[1]!.x);
     expect(raw[0]).toEqual(state());
   });
-  it('separates a five-hero pile without moving replay positions or pulling a hero away from its hit', () => {
+  it('keeps the duel radius when a third hero joins, including along the camera depth axis', () => {
+    const actors: Entity[] = [...heroes, { kind: 'hero', seatId: 'B2', id: 'B2' }];
+    const input = [state(), state({ x: center.x + 210 }), state({ y: center.y + 210 })];
+    expect(new StageSpacingSolver().stagePositions(input, actors, 0, 0)).toEqual(input);
+  });
+  it('limits visible crowd offsets to 63.6 without moving replay positions', () => {
     const actors = SEAT_IDS.slice(0, 5).map(seatId => ({ kind: 'hero' as const, seatId, id: seatId }));
     const input = actors.map(() => state());
     const output = new StageSpacingSolver().stagePositions(input, actors, 0, 0);
     for (const [i, a] of output.entries()) {
-      expect(Math.hypot(a!.x - center.x, a!.y - center.y)).toBeLessThanOrEqual(212.01);
-      for (const b of output.slice(i + 1)) expect(Math.hypot(a!.x - b!.x, a!.y - b!.y)).toBeGreaterThan(196);
+      expect(Math.hypot(a!.x - center.x, a!.y - center.y)).toBeLessThanOrEqual(63.601);
+      for (const b of output.slice(i + 1)) expect(Math.hypot(a!.x - b!.x, a!.y - b!.y)).toBeGreaterThan(0);
     }
     expect(input).toEqual(actors.map(() => state()));
+  });
+  it('restores the same weak hero spacing on the checkpoint frame and the next frame', () => {
+    const entities = [heroes[0]!, minion];
+    const chunks = [encodeReplayChunk(0, [[{ kind: 'spawn', entity: 0, state: state() },
+      { kind: 'spawn', entity: 1, state: state({ x: center.x + 90 }) }], []])];
+    const index = new ReplayIndex({ ...replay, entities, events: [], frames: { ...replay.frames, chunks } });
+    const live = new StageSpacingSolver(), restored = new StageSpacingSolver();
+    const initial = live.stagePositions(index.frame(0), entities, 0, 0);
+    restored.restore(live.checkpoint(), index);
+    expect(restored.stagePositions(index.frame(0), entities, 0, 0)).toEqual(initial);
+    expect(restored.stagePositions(index.frame(1), entities, 1, 1 / 60))
+      .toEqual(live.stagePositions(index.frame(1), entities, 1, 1 / 60));
   });
   it('also balances coincident minions and gives supers their wider footprint', () => {
     const pair: Entity[] = [minion, { ...minion, id: 'super', minionKind: 'super' }];
