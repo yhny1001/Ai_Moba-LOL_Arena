@@ -341,6 +341,8 @@ it('Tahm requires three enemy marks, whereas an ally can be swallowed immediatel
     expect(passenger.stasis).toBeGreaterThan(w.tick);
     expect(w.observation(observer.seatId).sense.visibleEnemies.some((u) => u.id === passenger.id)).toBe(false);
     expect(w.skills.cast(observer, { slot: 'AA', targetUnitId: passenger.id })).toBe(false);
+    expect(w.skills.cast(h, { slot: 'R' })).toBe(false);
+    step(w, 17);
     const hp = passenger.hp;
     cast(w, h, 'R', undefined, { x: 8010, y: 8000 });
     step(w, 8);

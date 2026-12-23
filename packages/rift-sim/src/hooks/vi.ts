@@ -20,7 +20,7 @@ function blastShield(w: RiftWorld,h: Hero) {
 
 export const vi: ChampionHooks = {
   canCast(_w,h,slot,target) {
-    if (h.dash?.token.slot==='R') return false;
+    if (h.dash?.token.slot==='R' || h.charge) return false;
     return slot!=='R' || (!h.charge && target?.type==='hero' && target.side!==h.side);
   },
   cast(w,h,slot,target) {
@@ -106,7 +106,7 @@ export const vi: ChampionHooks = {
         }
       },
       landing:()=>{
-        if (target.hp && distance2(h.position,target.position)<=(p.radius+target.radius)**2 && w.skills.hit(h,target,p.damage,rank,token))
+        if (target.hp && !w.untargetableFrom(target,h) && distance2(h.position,target.position)<=(p.radius+target.radius)**2 && w.skills.hit(h,target,p.damage,rank,token))
           airborne(w,target,p.knockupTicks,h);
       }};
     onRuneMobility(h,w.tick);

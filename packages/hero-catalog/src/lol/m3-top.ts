@@ -69,9 +69,9 @@ export const m3Top = {
       Q: (s) => s.self('punch_flurry', s.empower(s.formula('physical', 'BaseDamage+MaxHealthDamageCalc'), 80, 2)),
       W: (s) => s.direction('punch_flurry', s.cone(s.formula('true', 'DamageCalc+DamageConversion'), 790, 45)),
       E: (s) => s.direction('hook_throw_pull', s.pull('physical', 490, 0)),
-      R: (s) => s.unit('suplex_slam', s.charge('physical', 400, 600, 15)),
+      R: (s) => s.unit('suplex_slam', { ...s.charge('physical', 400, 600, 15), dashTicks: s.ticks('GrabDuration') - 10 }),
     },
-    { resourceType: 'none' }
+    { resourceType: 'none', instantHookSlots: ['Q'] }
   ),
   rumble: champion('matrix_wrench_shoulder_turret', 'heavy_cannon', 'flame_burst', 'control_orb', 'mid', {
     Q: (s) => s.direction('sweep_wide', s.cone('magic', 600, 50)),

@@ -28,6 +28,7 @@ export interface ChampionHooks {
   attackImpact?(w: RiftWorld, h: Hero, u: Unit, released?: ReleasedAttack): void;
   moved?(h: Hero, distance: number): void;
   attackReach?(w: RiftWorld, h: Hero, target: Unit): number | undefined;
+  attackLocked?(w: RiftWorld, h: Hero): boolean;
   friendlyAttack?(w: RiftWorld, h: Hero, target: Unit): boolean;
   attackRelease?(w: RiftWorld, h: Hero, target: Unit): 'on_landing' | void;
   forcedTarget?(w: RiftWorld, h: Hero): Unit | null | undefined;
@@ -54,6 +55,7 @@ export interface ChampionHooks {
   stats?(h: Hero, tick: number): void;
   bonusAttackSpeedBps?(h: Hero): number;
   armorPenetrationBps?(h: Hero, tick: number): number;
+  magicPenetrationBps?(h: Hero, tick: number): number;
   lifeStealBps?(h: Hero): number;
   moveSpeed?(w: RiftWorld, h: Hero, dx: number, dy: number): number;
   trapHit?(w: RiftWorld, h: Hero, target: Hero): void;

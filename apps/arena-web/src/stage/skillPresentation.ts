@@ -118,6 +118,20 @@ export function blastAreas(index: ReplayIndex, cast: Cast, skill: ActiveSkill, s
   return skill.primitives.flatMap(p => {
     windup += p.castDelayTicks;
     if (p.id !== 'P04') return [];
+    if (spell === 'tahmkenchW' && index.window(index.replay.events, cast.tick, cast.tick + p.detonationTicks)
+        .some(e => e.kind === 'channel_interrupted' && e.seatId === cast.seatId && e.startedTick === cast.tick)) return [];
+    if (spell === 'gravesQ' || spell === 'tahmkenchW') {
+      // The fused powder is left at the actual wall or range endpoint, not the cursor.
+      for (const field of index.replay.entities) {
+        if (field.kind === 'skillshot' && field.owner === cast.seatId && field.primitiveId === 'P04' &&
+            field.sourceCast?.tick === cast.tick && field.sourceCast.slot === cast.slot &&
+            field.sourceCast.impactTick !== undefined && field.geometry.shape === 'circle') {
+          return [{ position: field.geometry.center, tick: field.sourceCast.impactTick, radius: field.geometry.radius, knockup: p.knockupTicks }];
+        }
+      }
+      if (index.replay.entities.some(f => f.kind === 'skillshot' && f.owner === cast.seatId &&
+        f.sourceCast?.tick === cast.tick && f.sourceCast.slot === cast.slot)) return [];
+    }
     const origin = castOrigin(index, cast, windup);
     const position = placement(origin, aim, p.range);
     const release = cast.tick + windup;
@@ -219,6 +233,11 @@ export function missileBindings(index: ReplayIndex, champions: Lineup) {
     // RiftSkills.launch records a homing auto as a width-18 P01. Never let a
     // previous Q with the same primitive steal its impact or projectile trail.
     const source = entity.sourceCast;
+    // Clean Cuts travels separately from the basic attack. It is not a Q or an E projectile.
+    if (!source && key === 'xayah' && entity.primitiveId === 'P02') {
+      missiles.set(entity.id, { seat, contacts, basic: false });
+      return;
+    }
     const basic = !source && entity.primitiveId === 'P01' && entity.geometry.shape === 'line' && entity.geometry.width === 18;
     const cast = index.window(index.casts[seat], tick - 120, tick).reverse().find(e => {
       if (source) return e.slot === source.slot && e.tick === source.tick;

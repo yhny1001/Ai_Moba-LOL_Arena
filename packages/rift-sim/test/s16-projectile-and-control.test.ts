@@ -1,3 +1,5 @@
+import { forceMove, airborne } from '../src/displacement.js';
+import { hardControl } from '../src/s16-mechanics.js';
 import { expect, it, vi } from 'vitest';
 import { spawnMinion } from '../src/battlefield.js';
 import { basicAttack } from '../src/combat.js';
@@ -333,6 +335,7 @@ it('Cease and Desist tracks a moving champion through a bystander and an anti-da
   expect(w.skills.cast(h, { slot: 'Q', targetUnitId: e.id, targetPos: e.position })).toBe(false); place(w, e, 8300, 8400); advance(w, 7);
   expect(other.hp).toBeLessThan(other.maxHp); expect(e.airborneUntil).toBeGreaterThan(w.tick);
   expect(w.skills.grounded(h, true)).toBe(false); expect(h.hp).toBe(h.maxHp);
+  expect(w.recorder!.combat!.entries.some(x => x.kind === 'intercept')).toBe(false);
 });
 
 it('Cho Gath Q slows on landing and W applies its ranked silence', () => {
@@ -364,7 +367,8 @@ it('Facebreaker stuns only with enemies on both sides, and the Show Stopper supp
   cast(w, h, 'R', e); advance(w, 7);
   expect(e.suppressed).toBeGreaterThan(w.tick); expect(w.skills.cast(e, { slot: 'AA', targetUnitId: h.id, targetPos: h.position })).toBe(false);
   expect(e.position.x).toBe(h.position.x);
-  advance(w, 8); expect(e.suppressed).toBeLessThanOrEqual(w.tick); expect(e.position.x).toBeGreaterThan(7900);
+  advance(w, 8); expect(e.suppressed).toBeGreaterThan(w.tick); expect(e.position.x).toBe(h.position.x);
+  advance(w, 11); expect(e.suppressed).toBeLessThanOrEqual(w.tick); expect(e.position.x).toBeGreaterThan(8300);
 });
 
 it('Heroic Charge damages on contact and a second time only against terrain', () => {
@@ -479,6 +483,9 @@ it('Steadfast Presence does not damage or ground idle targets and interrupts a c
   cast(w, e, 'Q', h); advance(w, 10);
   expect(e.hp).toBeLessThan(e.maxHp); expect(h.hp).toBe(h.maxHp); expect(e.dash).toBeNull();
   expect(w.skills.grounded(e, true)).toBe(true); advance(w, 41); expect(w.skills.grounded(e, true)).toBe(false);
+  expect(w.recorder!.combat!.entries.filter(x => x.kind === 'intercept')).toEqual([
+    expect.objectContaining({ source: h.seatId, target: e.seatId, amount: 1 }),
+  ]);
 });
 
 it('Twitch R grants AD, fires one piercing shot and applies venom once per target', () => {
@@ -571,4 +578,165 @@ it('Veigar Q can last hit a cannon and a melee minion and cannot touch a third t
   expect([cannon.hp,melee.hp,e.healthDamageTaken]).toEqual([0,0,0]);
   expect(h.stacks.phenomenal_evil).toBe(4);
   expect(h.stats.abilityPower).toBe(4);
+});
+
+it('Varus R ignores intervening minions, roots immediately and spreads once per champion at a fixed origin', () => {
+  const { w, h, e, other } = statParityArena('varus', 'sett');
+  place(w, other, 8320);
+  const minion = spawnMinion(w, 'red', 'mid', 'melee', { x: 7750, y: 8000 });
+  cast(w, h, 'R', e);
+  advance(w, 12);
+  expect(e.rooted).toBeGreaterThan(w.tick);
+  expect(minion.hp).toBe(minion.maxHp);
+  expect(other.rooted).toBe(0);
+  const hp = e.hp;
+  advance(w, 31);
+  expect(e.marks.blight?.stacks).toBe(3);
+  advance(w, 8);
+  expect(other.rooted).toBeGreaterThan(w.tick);
+  advance(w, 43);
+  expect(e.rooted).toBeLessThanOrEqual(w.tick);
+  expect(e.hp).toBeGreaterThanOrEqual(hp);
+  expect(other.marks.blight?.stacks).toBe(3);
+});
+
+it('Justice Punch first steps away without hitting enemies behind Galio, then stops at the first champion', () => {
+  const { w, h, e, other } = statParityArena('galio', 'annie');
+  place(w, e, 8060);
+  place(w, other, 7460);
+  cast(w, h, 'E', e);
+  advance(w, 3);
+  expect(h.position.x).toBeLessThan(7600);
+  expect(other.hp).toBe(other.maxHp);
+  advance(w, 12);
+  expect(e.airborneUntil).toBeGreaterThan(w.tick);
+  expect(other.airborneUntil).toBe(0);
+  expect(h.position.x).toBeLessThanOrEqual(e.position.x);
+});
+
+it('Vi ignores hard control during lock and pursuit but loses an untargetable primary', () => {
+  const { w, h, e } = statParityArena('vi', 'xayah');
+  place(w, e, 8290);
+  cast(w, h, 'R', e);
+  hardControl(w, e, h, 'taunt', 25);
+  expect(h.taunted).toBe(0);
+  advance(w, 7);
+  airborne(w, h, 25, e);
+  forceMove(w, e, h, e.position, 4);
+  expect(h.dash?.unstoppable).toBe(true);
+  cast(w, e, 'R', h);
+  advance(w, 10);
+  expect(e.hp).toBe(e.maxHp);
+  expect(e.airborneUntil).toBe(0);
+  expect(h.dash).toBeNull();
+});
+
+it('only an actual three-stack tongue contact can deliver a queued long-range Devour', () => {
+  for (const blocked of [false, true]) {
+    const { w, h, e, other } = statParityArena('tahm_kench', 'sett');
+    place(w, e, 7750);
+    for (let i = 0; i < 3; i++) basicAttack(w, h, e);
+    place(w, e, 8300);
+    if (blocked) place(w, other, 7930);
+    cast(w, h, 'Q', e);
+    cast(w, h, 'R', e);
+    expect(h.skills.R.cooldownTicks).toBe(0);
+    advance(w, 13);
+    expect(e.carriedBy === h).toBe(!blocked);
+    expect(h.skills.R.cooldownTicks > 0).toBe(!blocked);
+    expect(other.carriedBy).toBeUndefined();
+  }
+});
+
+it('Milio kick interrupts a basic dash and stuns against terrain, but cannot divert Vi R', () => {
+  for (const locked of [true, false]) {
+    const { w, h, e } = statParityArena('milio', 'vi');
+    place(w, e, 7950);
+    if (locked) cast(w, e, 'R', h);
+    else w.nav.addWall({x:8030,y:7740},{x:8030,y:8240},50);
+    cast(w, h, 'Q', e);
+    advance(w, 13);
+    if (locked) {
+      expect(e.stunned).toBe(0);
+      expect(h.airborneUntil).toBeGreaterThan(w.tick);
+    } else {
+      expect(e.position.x).toBeLessThan(8030);
+      expect(e.stunned).toBeGreaterThan(w.tick);
+    }
+  }
+});
+
+it('Jarvan EQ sweeps once, even across a wall, and rejects an unrelated or backward standard', () => {
+  for (const forward of [true, false]) {
+    const { w, h, e, other } = statParityArena('jarvan_iv', 'sett');
+    place(w, e, 7900); place(w, other, 8270);
+    expect(w.skills.cast(h, { slot: 'E', targetPos: { x: forward ? 8270 : 7490, y: 8000 } })).toBe(true);
+    const flag = w.wards.find(d => d.owner === h && d.castSlot === 'E')!;
+    expect(w.skills.cast(other, {slot:'AA',targetUnitId:flag.id})).toBe(false);
+    cast(w, h, 'Q', other);
+    if (forward) w.nav.addWall({x:8020,y:7830},{x:8020,y:8200},50);
+    advance(w, 14);
+    expect(h.position.x > 8200).toBe(forward);
+    for (const u of [e, other]) {
+      const hits = w.events.filter(v => v.kind === 'airborne' && v.targetId === u.id);
+      expect(hits).toHaveLength(forward ? 1 : 0);
+    }
+  }
+});
+
+it('Cataclysm hits on landing only, locks terrain and removes just its own ring on recast or timeout', () => {
+  for (const recast of [true, false]) {
+    const { w, h, e, other } = statParityArena('jarvan_iv', 'sett');
+    place(w,e,8210); place(w,other,7680);
+    const far = { x: 8980, y: 8000 };
+    const wall = w.nav.addWall({x:8650,y:7650},{x:8650,y:8300},40);
+    cast(w, h, 'R', e);
+    advance(w,4); expect(e.hp).toBe(e.maxHp);
+    advance(w,5); expect(e.hp).toBeLessThan(e.maxHp);
+    expect(other.hp).toBe(other.maxHp);
+    expect(w.skills.barriers).toHaveLength(16);
+    expect(w.skills.cast(h, { slot: 'R' })).toBe(false);
+    const hp=e.hp;
+    if (recast) { advance(w,15); cast(w, h, 'R'); }
+    else advance(w,70);
+    expect(e.hp).toBeGreaterThanOrEqual(hp);
+    expect(w.skills.barriers).toHaveLength(0);
+    expect(w.nav.clear(h.position,far)).toBe(false);
+    w.nav.removeWall(wall);
+    expect(w.nav.clear(h.position,far)).toBe(true);
+  }
+});
+
+it('a single-sided Facebreaker displaces and slows without stunning, and Show Stopper cannot steal Vi from her R', () => {
+  const {w,h,e} = statParityArena('sett','vi');
+  cast(w, h, 'E', e);
+  advance(w,6);
+  expect(e.forcedMove?.source).toBe(h);
+  expect(e.slow).toBeGreaterThan(w.tick);
+  expect(e.stunned).toBe(0);
+  advance(w,11);
+  place(w,e,7900);
+  cast(w, e, 'R', h);
+  w.skills.cast(h, { slot: 'R', targetUnitId: e.id, targetPos: e.position });
+  advance(w,13);
+  expect(e.suppressed).toBe(0);
+  expect(h.airborneUntil).toBeGreaterThan(w.tick);
+});
+
+it('a Varus root cannot chain onto an enemy who escaped or hit the same champion twice through overlapping branches', () => {
+  const { w, h, e, other } = statParityArena('varus','sett');
+  const third=w.heroes.R3, escaped=w.heroes.R4;
+  place(w, other,8270,8130); place(w,third,8290,7830); place(w,escaped,8400,8250);
+  cast(w, h, 'R', e);
+  advance(w,14);
+  place(w,escaped,9780,8210);
+  advance(w,100);
+  const hits=w.events.filter(v=>v.kind==='hero_status' && v.bits && v.seatId===escaped.seatId);
+  expect(escaped.hp).toBe(escaped.maxHp);
+  expect(hits).toHaveLength(0);
+  expect(w.recorder!.combat!.entries.filter(x=>x.kind==='damage' && x.source===h.seatId && x.target===e.seatId)).toHaveLength(1);
+  for (const u of [e, other, third]) {
+    expect(u.marks.blight?.stacks).toBe(3);
+    expect(u.rooted).toBeLessThanOrEqual(w.tick);
+  }
 });

@@ -12,7 +12,8 @@ export const m2Mid = {
     'mid',
     {
       Q: (s) => s.direction('card_flick', s.line('magic', 100)),
-      W: (s) => s.self('rapid_cast', s.blast('magic', 550, 0, 5), s.steroid(40, 0, 4000)),
+      W: (s) => s.self('rapid_cast', { ...s.shot('magic', 32, s.value('BonusAcquisitionRange')),
+        projectileSpeed: 105 }, s.steroid(s.ticks('MovementSpeedDuration'), 0, s.bps('MovementSpeed'))),
       E: (s) => s.direction('card_flick', s.shot('magic', 120)),
       R: (s) => s.point('dash_lean', s.dash(500), s.blast('magic', 600, 0, 8)),
     },
@@ -92,8 +93,8 @@ export const m2Mid = {
     'hook_engage',
     'mid',
     {
-      Q: (s) => s.point('sweep_wide', s.blast(s.formula('magic', 'QMissileDamage'), 200),
-        s.zone('magic', 175, 40, 10, { formula: 'PercentSuperQDamageTT', damagePeriod: 'total' })),
+      Q: (s) => s.point('sweep_wide', { ...s.line(s.formula('magic', 'QMissileDamage'), 120), projectileSpeed: 70, castDelayTicks: 5 },
+        s.zone('magic', 175, s.ticks('SuperQDuration'), 10, { formula: 'PercentSuperQDamageTT', damagePeriod: 'total' })),
       W: (s) => s.self('shield_brace',
         { ...s.cone('magic', 400, 360), control: { kind: 'taunt', durationTicks: 30 } }, s.pull('none', 400, 0)),
       E: (s) => s.direction('punch_flurry', s.charge('magic', 650, 160, 15)),

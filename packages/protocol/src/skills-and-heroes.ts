@@ -141,6 +141,7 @@ const originalPrimitives = [
   }),
   primitive('P11', 'CHANNEL_SNIPE', {
     ...shot, minRange: positive, minChargeTicks: positive, maxChargeTicks: positive,
+    maxHoldTicks: positive.optional(),
     selfSlowBps: bps,
     // Damage scales linearly to this multiplier at full charge (default 10,000 Bps).
     maxDamageMultiplierBps: z.int().min(10_000).max(30_000).optional(),
@@ -260,7 +261,8 @@ function validateGeometry(p: z.infer<typeof allPrimitives>, ctx: z.RefinementCtx
   if (p.kind === 'GLOBAL_OR_SEMI_GLOBAL_ULT' &&
       (p.effect.kind === 'ally_arrival' ? p.radius === 0 : p.width === 0 || p.projectileSpeed === 0))
     ctx.addIssue({ code: 'custom', message: 'Specify landing radius or beam width and speed' });
-  if (p.kind === 'CHANNEL_SNIPE' && (p.minRange > p.range || p.minChargeTicks > p.maxChargeTicks))
+  if (p.kind === 'CHANNEL_SNIPE' && (p.minRange > p.range || p.minChargeTicks > p.maxChargeTicks ||
+      (p.maxHoldTicks !== undefined && p.maxHoldTicks < p.maxChargeTicks)))
     ctx.addIssue({ code: 'custom', message: 'Invalid charge or range interval' });
 }
 export const SkillPrimitiveSpecSchema = allPrimitives.superRefine(validateGeometry);

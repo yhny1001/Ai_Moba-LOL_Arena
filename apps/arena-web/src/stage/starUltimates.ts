@@ -441,15 +441,15 @@ export const starUltimates = {
       s.brush.chip('star', point(s.to, 0, .13, 0), .14, .14, .14, 0xe5ebff, age * .15);
     }
   }),
-  galio_arrival: signature('holy_bloom', [208, 82, 1.35, 0.41, 2.02], 30, (s) => {
-    const f = progress(s),
+  galio_arrival: signature('holy_bloom', [208, 82, 1.35, 0.41, 2.02], 63, (s) => {
+    const f = Math.min(1, s.age / 55),
       r = s.radius;
     s.brush.ring(s.to, r, gold);
     s.brush.ring(s.to, r * 0.77, ivory, 'arc', f * tau);
-    wingSeal(s, f < 0.52 ? 0.03 : Math.max(0, 1.9 - (f - 0.52) * 7));
-    if (f > 0.78) {
+    wingSeal(s, f < 0.52 ? 0.03 : Math.max(0, 1.9 * (1 - f) / .48));
+    if (s.age >= 55) {
       cracks(s.brush, s.to, r, 0xd89859);
-      s.brush.ring(s.to, r * (.56 + (f - .78) * 2), ivory, 'shockwave');
+      s.brush.ring(s.to, r * (.56 + (s.age - 55) * .055), ivory, 'shockwave');
     }
   }),
   ezreal_barrage: signature('arcane_beam', [351, 825, 0.94, 0.16, 2.51], 20, (s) => {

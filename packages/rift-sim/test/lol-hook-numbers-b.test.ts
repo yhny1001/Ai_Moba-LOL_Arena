@@ -35,7 +35,7 @@ it('Tahm Devour uses the rank and AP at expulsion for the allied shield', () => 
   h.skills.R.rank = 2;
   h.stats.abilityPower = 100;
   cast(w, h, 'R', ally);
-  step(w, 3);
+  step(w, 20);
   cast(w, h, 'R', undefined, h.position);
   expect(ally.shield).toBe(800 + 100);
 });

@@ -144,6 +144,7 @@ import type {
 import { bySeat, opponent, otherSide } from '../packages/scrim-runner/src/common.js';
 import { atomicFile, jsonFile, publishDirectory, readJson } from '../packages/scrim-runner/src/storage.js';
 import {
+  createRecallLoopAudit,
   formatStaticIssues,
   preflightTenSeatRoster,
   probeSeatWorkspaceLiveSim,
@@ -1437,6 +1438,7 @@ interface SeatGameHealth extends CombatMetrics {
   fountainDoorBounces: number;
   recallsBefore14m: number;
   nearHomeRecalls?: { starts: number; firstTick: number };
+  recallLoops?: ReturnType<typeof createRecallLoopAudit>['loops'];
   peakTwoTickReturns?: { count: number; endTick: number };
   stationaryHpLoss?: { startTick: number; ticks: number; hpLost: number };
   laneXpAttendPct: number | null;
@@ -1724,6 +1726,7 @@ function extractReplayHealthMetrics(
   const recallPoseStarts = bySeat(() => 0);
   const prevPose = bySeat<string>(() => 'idle');
   const nearHomeRecalls = bySeat(() => ({ starts: 0, firstTick: 0 }));
+  const recallAudit = bySeat(createRecallLoopAudit);
   // Post-match evidence only. A player may deliberately hold a wave or kite.
   const motion = bySeat(() => ({
     lastTick: -2, aliveSince: 0, x: 0, y: 0, priorX: 0, priorY: 0, stationarySince: 0, startHp: 0,
@@ -1839,6 +1842,7 @@ function extractReplayHealthMetrics(
         const curZone: 'in' | 'ring' | 'out' = d2 <= shopRadiusSq ? 'in' : d2 <= outerRingRadiusSq ? 'ring' : 'out';
         const m = motion[physSeat];
         const continuous = m.lastTick === tick - 1;
+        recallAudit[physSeat].observe(tick, st.pose === 'recall', curZone === 'in');
         if (st.pose === 'recall' && (!continuous || prevPose[physSeat] !== 'recall')) {
           if (tick <= 16_800) recallPoseStarts[physSeat]++;
           if (curZone !== 'out') {
@@ -2097,6 +2101,7 @@ function extractReplayHealthMetrics(
       fountainDoorBounces: doorBounces[physSeat],
       recallsBefore14m: Math.max(recallPoseStarts[physSeat], recallEmotesBefore14m[physSeat]),
       nearHomeRecalls: nearHomeRecalls[physSeat],
+      ...(recallAudit[physSeat].loops.length && { recallLoops: recallAudit[physSeat].loops }),
       peakTwoTickReturns: motion[physSeat].peak,
       stationaryHpLoss: motion[physSeat].loss,
       laneXpAttendPct:
@@ -3164,6 +3169,9 @@ function buildBo5SeatDebrief(params: {
     const { nearHomeRecalls: home, peakTwoTickReturns: turns, stationaryHpLoss: still } = game.health.seats[seatId];
     const observations: string[] = [];
     if (home?.starts) observations.push(`${home.starts} recall starts within ${RIFT_MAP_SPEC.bases.blue.fountain.radius} of home, first at ${replayTime(home.firstTick)}`);
+    for (const run of game.health.seats[seatId].recallLoops ?? []) {
+      observations.push(`${run.returns} consecutive completed recalls restarted within 1s of arriving, ${replayTime(run.startTick)} to ${replayTime(run.endTick)}`);
+    }
     if (turns && turns.count >= TICK_RATE_HZ) observations.push(`${turns.count} two-tick position reversals in 2s ending at ${replayTime(turns.endTick)}`);
     if (still && still.ticks >= 10 * TICK_RATE_HZ) observations.push(`stationary with no new cast for ${(still.ticks / TICK_RATE_HZ).toFixed(1)}s from ${replayTime(still.startTick)}, net HP loss ${still.hpLost}`);
     if (observations.length) replayNotes.push(`G${game.gameNumber} ${diagnostics[i]![seatId].championId} — ${observations.join(' | ')}`);
@@ -10765,6 +10773,8 @@ async function cmdGrandFinalsBo5(options: {
     for (const row of scoreboard) {
       if (row.recallsBefore14m > 8) qualityFlags.push(`recall_spam:${row.seatId}(${row.recallsBefore14m})`);
       if (row.fountainDoorBounces > 25) qualityFlags.push(`door_bounce:${row.seatId}(${row.fountainDoorBounces})`);
+      const loops = health.seats[row.seatId].recallLoops;
+      if (loops?.length) qualityFlags.push(`recall_loop:${row.seatId}(${loops.reduce((n, run) => n + run.returns, 0)})`);
     }
 
     const firstPickSquadLabel = squadNames[firstPickSide];

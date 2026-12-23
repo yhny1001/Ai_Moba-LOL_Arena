@@ -67,6 +67,7 @@ import { galio } from './galio.js';
 import { lulu } from './lulu.js';
 import { poppy } from './poppy.js';
 import { vi } from './vi.js';
+import { varus } from './varus.js';
 import { zoe } from './zoe.js';
 import { m4AreaHooks } from './m4-a-roster.js';
 import { m4FighterHooks } from './m4-b-roster.js';
@@ -84,6 +85,7 @@ export const championHooks: Readonly<Record<string, ChampionHooks | undefined>> 
   lulu,
   poppy,
   vi,
+  varus,
   ...m4AreaHooks, ...m4FighterHooks,
   ...m23TopFighterHooks, ...m23JungleHooks, ...m23MidHooks, ...m23BotSupportHooks,
 });

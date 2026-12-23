@@ -370,6 +370,36 @@ export const DEFAULT_PREFLIGHT_THRESHOLDS: PreflightThresholds = {
   maxShopRejections: 16,
 };
 
+// Post-match evidence only. A failed channel or a respawn is not a trip to the shop.
+export function createRecallLoopAudit() {
+  const loops: { startTick: number; endTick: number; returns: number; channelTicks: number }[] = [];
+  let seen = -2, started = -1, arrived = -Infinity, run: (typeof loops)[number] | undefined;
+  function observe(tick: number, recalling: boolean, inShop: boolean) {
+    if (tick !== seen + 1) {
+      started = -1;
+      arrived = -Infinity;
+      run = undefined;
+    }
+    seen = tick;
+    if (recalling) {
+      if (started < 0) started = tick;
+      return;
+    }
+    if (started < 0) return;
+    const elapsed = tick - started;
+    const completed = inShop && (elapsed === 4 * TICK_RATE_HZ || elapsed === 8 * TICK_RATE_HZ);
+    if (completed && started - arrived <= TICK_RATE_HZ) {
+      run ??= { startTick: started, endTick: tick, returns: 0, channelTicks: 0 };
+      run.endTick = tick;
+      run.channelTicks += elapsed;
+      if (++run.returns === 3) loops.push(run);
+    } else run = undefined;
+    arrived = completed ? tick : -Infinity;
+    started = -1;
+  }
+  return { observe, loops };
+}
+
 export interface SeatLiveProbeMetrics {
   seatId: SeatId;
   championId: string;

@@ -1,7 +1,9 @@
+import { hardControl } from '../src/s16-mechanics.js';
+import { RIFT_MAP_SPEC } from '@arena/protocol';
 import { expect, it, vi } from 'vitest';
 import { spawnMinion, towerTarget, updateBattlefield } from '../src/battlefield.js';
 import { basicAttack } from '../src/combat.js';
-import { activeKit, refresh } from '../src/entities.js';
+import { setStasis, activeKit, refresh } from '../src/entities.js';
 import { advance, highHealthDuel, statParityArena } from './fixtures.js';
 import { cast, place } from './lol-world-fixture.js';
 
@@ -434,6 +436,9 @@ it('Featherstorm blocks new attacks and pending impacts, then drops five recalla
   expect(w.untargetableFrom(h, e)).toBe(false);
   cast(w, h, 'E');
   advance(w, 6);
+  expect(e.rooted).toBe(0);
+  expect(w.skills.missiles.some(m => m.owner === h && m.returnToCaster)).toBe(true);
+  advance(w, 5);
   expect(e.rooted).toBeGreaterThan(w.tick);
 });
 
@@ -764,4 +769,176 @@ it('Syndra E caps a direct push and never charges twice for the cone and a pushe
   expect(e.healthDamageTaken).toBe(damage);
   expect(e.stunned).toBeGreaterThan(w.tick);
   expect(Math.hypot(other.position.x-7600,other.position.y-8000)).toBeLessThanOrEqual(801);
+});
+
+it('Abyssal Dive channels then hits the selected landing site, carries an ally and refunds only once', () => {
+  const { w, h, e, other, ally } = statParityArena('tahm_kench', 'annie');
+  place(w, e, 8290);
+  place(w, other, 8350, 8050);
+  place(w, ally, 7690);
+  cast(w, h, 'R', ally);
+  cast(w, h, 'W', e);
+  const paid = h.mana, cd = h.skills.W.cooldownTicks;
+  advance(w, 22);
+  expect(h.position.x).toBeLessThan(7700);
+  expect(e.airborneUntil).toBe(0);
+  advance(w, 10);
+  expect(h.position.x).toBeCloseTo(8290, -2);
+  expect(ally.carriedBy).toBe(h);
+  expect(ally.position.x).toBeCloseTo(h.position.x, -2);
+  expect(e.airborneUntil).toBeGreaterThan(w.tick);
+  expect(other.airborneUntil).toBeGreaterThan(w.tick);
+  expect(h.skills.W.cooldownTicks).toBe(cd - 32 - Math.round(cd * .4));
+  expect(h.mana).toBeGreaterThan(paid + 10);
+});
+
+it('records control on the final channel tick so an interrupted dive has no replay impact', () => {
+  const { w, h, e } = statParityArena('tahm_kench', 'pantheon');
+  const start = w.tick;
+  w.later(27, () => hardControl(w, e, h, 'stun', 10));
+  cast(w, h, 'W', e);
+  expect(h.skills.W.activeUntil).toBe(start + 27);
+  advance(w, 42);
+  expect(h.position.x).toBe(7600);
+  expect(e.airborneUntil).toBe(0);
+  expect(w.events.filter(v => v.kind === 'channel_interrupted')).toMatchObject([
+    { tick: start + 27, startedTick: start, reason: 'control', seatId: h.seatId, slot: 'W' },
+  ]);
+});
+
+it('Abyssal Dive is interrupted by enemy control and Thick Skin cannot spend an empty bar', () => {
+  const { w, h, e } = statParityArena('tahm_kench', 'sett');
+  expect(w.skills.cast(h, { slot: 'E' })).toBe(false);
+  cast(w, h, 'W', e);
+  advance(w, 5);
+  hardControl(w, e, h, 'stun', 5);
+  advance(w, 36);
+  expect(h.position.x).toBe(7600);
+  expect(e.airborneUntil).toBe(0);
+  w.damage(e, h, 200, 'true', 'spell');
+  cast(w, h, 'E');
+  expect(h.shield).toBe(30);
+  expect(h.stacks.grey).toBe(0);
+});
+
+it('Blighted Quiver has a one-second cancel cooldown unless a Q charge commits it', () => {
+  for (const mode of ['cancel','expire','shot','timeout']) {
+    const {w,h,e}=statParityArena('varus','sett');
+    cast(w, h, 'W');
+    expect(w.skills.cast(h, { slot: 'W' })).toBe(false);
+    if (mode==='expire') advance(w,110);
+    if (mode==='cancel') {
+      advance(w,20);
+      cast(w, h, 'W');
+    }
+    if (mode==='shot' || mode==='timeout') {
+      advance(w,100);
+      cast(w, h, 'Q', e);
+      advance(w,mode==='shot'?26:80);
+      if (mode==='shot') cast(w, h, 'Q', e);
+      expect(h.skills.W.cooldownTicks).toBe(h.spec.kit.W.cooldownTicksByRank[0]);
+    } else expect(h.skills.W.cooldownTicks).toBe(20);
+    expect(h.skills.W.activeUntil).toBeUndefined();
+    expect(h.skills.W.stage).toBe(0);
+  }
+});
+
+it('a selected landing zone still resolves when the anchor enters stasis', () => {
+  const { w, h, ally, e } = statParityArena('galio', 'vi');
+  place(w, ally, 8210);
+  cast(w, h, 'R', ally);
+  setStasis(w, ally, 80);
+  advance(w, 56);
+  expect(h.position.x).toBe(8210);
+  expect(e.airborneUntil).toBeGreaterThan(w.tick);
+});
+
+it('an allied passenger can leave after one second and a manual release respects the chosen fountain location', () => {
+  for (const voluntary of [true, false]) {
+    const { w, h, ally } = statParityArena('tahm_kench', 'annie');
+    const home = RIFT_MAP_SPEC.bases.blue.fountain.center;
+    w.place(h, home); w.place(ally, { x: home.x + 180, y: home.y }); w.fog.refresh();
+    cast(w, h, 'R', ally);
+    advance(w, 19);
+    expect(w.skills.cast(h, { slot: 'R' })).toBe(false);
+    if (voluntary) {
+      w.step({ onTick: seat => ({ action: seat === ally.seatId
+        ? { move: { mode: 'step_dir' as const, dir: { x: 1000, y: 0 } } } : {}, elapsedMs: 0 }) });
+      expect(ally.position.x).toBeGreaterThan(home.x);
+    } else {
+      advance(w, 1);
+      expect(w.skills.cast(h, { slot: 'R', targetPos: home })).toBe(true);
+      expect(w.inFountain(ally)).toBe(true);
+    }
+    expect(ally.carriedBy).toBeUndefined();
+    const first = ally.shield;
+    advance(w, 10);
+    expect(ally.shield).toBeLessThan(first);
+  }
+});
+
+it('full Durand charge can be held, blocks attacks, taunts in all directions and does not hit minions', () => {
+  const { w, h, e, other } = statParityArena('galio', 'annie');
+  place(w, e, 7980); place(w, other, 7250);
+  const m = spawnMinion(w, 'red', 'mid', 'melee', { x: 7810, y: 8000 });
+  cast(w, h, 'W');
+  advance(w, 28);
+  expect(h.charge?.slot).toBe('W');
+  expect(w.skills.cast(h, { slot: 'AA', targetUnitId: m.id })).toBe(false);
+  const before = m.hp;
+  cast(w, h, 'W');
+  expect(e.taunted).toBe(w.tick + 30);
+  expect(other.taunted).toBe(e.taunted);
+  expect(m.hp).toBe(before);
+});
+
+it('Vi scales Q range with hold time, stops at the first champion and never dashes on timeout', () => {
+  for (const [hold, reach] of [[1, 250], [13, 488], [25, 725], [35, 725], [80, 0]] as const) {
+    const { w, h, e, other } = statParityArena('vi', 'annie');
+    place(w, e, 8050); place(w, other, 8280);
+    cast(w, h, 'Q', e);
+    advance(w, hold);
+    if (hold < 80) {
+      cast(w, h, 'Q', e);
+      expect(h.dash!.end.x).toBe(7600 + reach);
+    } else expect(h.charge).toBeNull();
+    advance(w, 10);
+    if (!reach) expect(h.position.x).toBe(7600);
+    expect(e.hp < e.maxHp).toBe(reach >= 488);
+    expect(other.hp).toBe(other.maxHp);
+  }
+});
+
+it('Grand Starfall fixes its landing point at cast time, restores five stacks and empowers exactly the next W', () => {
+  const { w, h, e } = statParityArena('pantheon', 'sett');
+  h.stacks.mortal_will = 0;
+  const goal = {x: 8300, y: 8000};
+  place(w, e, goal.x);
+  expect(w.skills.cast(h, {slot: 'R', targetUnitId: e.id, targetPos: goal})).toBe(true);
+  advance(w, 15); place(w, e, 8550);
+  advance(w, 31);
+  expect(w.untargetableFrom(h,e)).toBe(true);
+  advance(w, 42);
+  expect(h.position).toEqual(goal);
+  expect(h.stacks.mortal_will).toBe(5);
+  cast(w, h, 'W', e);
+  expect(h.stacks.mortal_will).toBe(0);
+  advance(w, 10);
+  basicAttack(w,h,e);
+  expect(h.stacks.mortal_will).toBe(3);
+  basicAttack(w,h,e);
+  expect(h.stacks.mortal_will).toBe(4);
+});
+
+it('Galio can be stopped on the ground, but enemy control cannot cancel an airborne entrance', () => {
+  for (const late of [false, true]) {
+    const {w,h,e,ally}=statParityArena('galio','sett');
+    place(w,ally,8270);
+    cast(w, h, 'R', ally);
+    advance(w,late ? 30 : 10);
+    hardControl(w,e,h,'stun',10);
+    advance(w,50);
+    expect(h.position.x>8100).toBe(late);
+    expect(e.hp<e.maxHp).toBe(late);
+  }
 });

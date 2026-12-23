@@ -7,6 +7,9 @@ import type { Part } from './hooks/types.js';
 import { LOL_S16_CONSTANTS, RANGED_ATTACK_MIN_RANGE } from '@arena/protocol';
 import type { ItemId, SkillPrimitiveSpecV2, SkillSlot, SkillshotEntity, TickAction, Vec2 } from '@arena/protocol';
 import { castMayInterrupt, channelBarrage, chargeRequiresFullWindup, channelControlled, watchChannel } from './hooks/channel.js';
+import { queueDevour } from './hooks/tahm-kench.js';
+import { GALIO_ARRIVAL_TICKS } from './hooks/galio.js';
+import { commandTibbers, refundDisintegrate } from './hooks/annie.js';
 import { BASIC_MISSILE_SPEED, activeKit, blackShield, chargedSkillPower, chargeMultiplier, chargeProgress, chargeReleaseShape, cloudAdjustedSlow, face, hasMagazineMana, headingFromDelta, lolAttackWindupTicks, nextImpact, refresh, skillPower } from './entities.js';
 import type { CastToken as Token, DamageSpec, Hero, Unit } from './entities.js';
 import { activate, basicAttack, controlDuration, hastedCooldownTicks, heal, lethalSpell, mitigated, passive, revealOpening, s16CombatOps, shield, slow, unitSpellCallForHelp } from './combat.js';
@@ -45,15 +48,15 @@ type Line = Extract<Primitive, { id: 'P01' | 'P02' | 'P03' | 'P11' | 'P16' }>;
 export interface Field {
   id: string; owner: Hero; primitiveId: Primitive['id']; position: Vec2; velocity: Vec2; geometry: SkillshotEntity['geometry'];
   stopDash?: (h: Hero,start: Vec2,next: Vec2) => boolean;
-  zone?: { spec: Extract<Primitive, { id: 'P19' }>; rank: number; token: Token; factor?: (u: Unit) => number };
+  zone?: { spec: Extract<Primitive, { id: 'P19' }>; rank: number; token: Token; factor?: (u: Unit) => number; pulse?: (u: Unit) => void };
   slot?: SkillSlot | null; token?: Token; expires: number; impact: number; index: number; warned?: Set<number>;
 }
 export interface Missile extends Field {
   retired?: boolean;
   interceptUnits?: 'champion_minion_structure' | 'champion_structure_epic' | 'all'; impactPower?: (target: Unit) => number;
   onContact?: (target: Unit, position: Vec2) => 'stop' | 'pierce';
-  hitsVisibleWards?: boolean;
   onTravel?: (from: Vec2, to: Vec2) => void; onRangeEnd?: (position: Vec2) => void;
+  onTerrain?: (position: Vec2) => void; returnToCaster?: boolean; hitsVisibleWards?: boolean;
   p: Line | null; target: Unit | null; homing?: Unit; interceptHeroes?: boolean; distance: number; range: number; speed: number; dx: number; dy: number;
   seen: Set<number>; threatened: Set<number>; rank: number; token: Token; power: number;
 }
@@ -98,11 +101,13 @@ export class SkillSystem {
     return (!follows || f.owner.hp > 0) && distance2(u.position, follows ? f.owner.position : f.position) <= f.zone.spec.radius ** 2 &&
       !this.resisted(u, f.zone.token, observeOnly);
   }
-  grounded(h: Hero, observeOnly = false): boolean {
+  grounded(h: Hero, observeOnly = false, ignorePassenger = false): boolean {
+    if (!ignorePassenger && h.carrying && h.spec.slug === 'tahm_kench') return true;
     if (blackShield(h,this.w.tick)) return false;
     return (h.marks.grounded?.expiresTick ?? 0) > this.w.tick || this.zones.length > 0 && this.zones.some(f => f.zone?.spec.grounding && this.insideZone(f, h, observeOnly));
   }
   groundingTicks(h: Hero): number {
+    if (h.carrying && h.spec.slug === 'tahm_kench') return Math.max(1, (h.skills.R.recastUntil ?? 0) - this.w.tick);
     if (blackShield(h,this.w.tick)) return 0;
     let remaining = Math.max(0,(h.marks.grounded?.expiresTick ?? 0) - this.w.tick);
     for (const f of this.zones) {
@@ -255,6 +260,8 @@ export class SkillSystem {
     if (!cleanse && !rage && !freeSummoner && !quicksilver && (h.teleportAt || h.airborneUntil > t || h.forcedMove)) return false;
     if (!cleanse && !rage && !freeSummoner && !quicksilver && h.stunned > t && summoner !== 'cleanse') return false;
     let target = action.targetUnitId ? w.units.get(action.targetUnitId) ?? null : null;
+    if (slot === 'R' && h.carrying && target === h.carrying) target = null;
+    if (target?.type === 'ward' && target.owner.spec.slug === 'jarvan_iv' && target.castSlot === 'E') return false;
     if (target?.marks.force_of_will || (target?.type === 'hero' && target.carriedBy)) return false;
     if (h.lolRules && skillSlot && !action.targetUnitId && activeKit(h)[slot].targeting === 'unit') {
       if (activeKit(h)[slot].primitives.some(p => p.id === 'P17')) target = h;
@@ -274,9 +281,16 @@ export class SkillSystem {
     const aim = { ...(action.targetPos ?? target?.position ?? h.position) };
     const dx = aim.x - h.position.x, dy = aim.y - h.position.y;
     const interruptCast = h.lolRules ? castMayInterrupt(h, t) : undefined;
+    if (slot === 'R' && h.spec.slug === 'annie' && h.skills.R.stage && (h.skills.R.recastUntil ?? 0) > t) {
+      if (!commandTibbers(w, h, target, aim)) return false;
+      h.priorCast = h.lastCast?.tick === t ? h.lastCast : null;
+      h.lastCast = { tick: t, slot };
+      return true;
+    }
     if (slot === 'AA' && h.lolRules && target?.type === 'monster' && (target.homeSide || target.kind === 'scuttle') && h.hooks?.channelGrove) {
       if (!h.hooks.channelGrove(w,h,target)) return false;
     } else if (slot === 'AA') {
+      if (h.charge?.p.maxHoldTicks || h.hooks?.attackLocked?.(w,h)) return false;
       const forcedTarget = h.hooks?.forcedTarget?.(w, h);
       if (forcedTarget !== undefined && target !== forcedTarget) return false;
       if (h.lolRules && ((h.castLockUntil > t && !interruptCast) || h.reloadUntil > t || (h.spec.slug === 'garen' && (h.skills.E.activeUntil ?? 0) > t))) return false;
@@ -290,7 +304,9 @@ export class SkillSystem {
         if (distance2(h.position, target.position) > (range + target.radius + 1) ** 2) return false;
       }
       interruptCast?.('cast');
-      const as = Math.max(1, h.stats.attacksPerThousandTicks), numerator = 1000 + h.attackRemainder;
+      const smashBonus = h.lolRules && h.spec.slug === 'galio' && target.type !== 'structure' && h.passiveAt <= t
+        ? Math.round((h.spec.attackSpeedRatioPerThousandTicks ?? h.spec.baseStats.attacksPerThousandTicks) * .4) : 0;
+      const as = Math.max(1, h.stats.attacksPerThousandTicks + smashBonus), numerator = 1000 + h.attackRemainder;
       const interval = h.lolRules ? Math.max(1, Math.floor(numerator / as)) : Math.max(4, Math.round(1000 / as));
       if (h.lolRules) h.attackRemainder = numerator % as;
       const windupTicks = h.lolRules ? lolAttackWindupTicks(h, interval) :
@@ -315,6 +331,8 @@ export class SkillSystem {
       if (h.silenced > t && !rage && !cleanse) return false;
       const state = h.skills[slot], skill = activeKit(h)[slot], rank = state.rank;
       const stage = (state.recastUntil ?? 0) > t && (state.stage ?? 0) > 0;
+      if (slot === 'R' && h.spec.slug === 'tahm_kench' && (h.skills.Q.activeUntil ?? -1) >= t &&
+          !h.carrying && !h.stacks.tongueCaught) return queueDevour(w, h, target);
       if (
         h.lolRules &&
         h.castLockUntil > t && !interruptCast &&
@@ -342,6 +360,8 @@ export class SkillSystem {
         if (!target?.hp || (h.lolRules && target.type === 'structure' && !towerCharge)) return false;
         const ranges = skill.castRangeByRank;
         let range = ranges && (!first.range || first.range === ranges[0]) ? ranges[rank - 1] ?? first.range : first.range;
+        if (slot === 'R' && h.spec.slug === 'tahm_kench' && h.stacks.tongueCaught === target.index + 1)
+          range = h.spec.kit.Q.primitives[0]!.range;
         if (h.lolRules && h.spec.slug === 'cho_gath' && slot === 'R')
           range += Math.round(Math.min(frozenValue(h, 'R', 'MaxBonusCastRange'), frozenValue(h, 'R', 'CastRangePerStack') * (h.stacks.feast ?? 0)));
         if (range && distance2(h.position, target.position) > (range + target.radius) ** 2) return false;
@@ -355,7 +375,9 @@ export class SkillSystem {
       const mobility = skill.primitives.some(p => p.id === 'P07' || p.id === 'P08' || p.id === 'P20' || p.id === 'P26' ||
         (h.lolRules && (p.id === 'P16' && p.effect.kind === 'ally_arrival' || p.id === 'P27' && p.command.kind === 'swap'))) ||
         (h.lolRules && (h.spec.slug === 'zed' && slot === 'R' || h.spec.slug === 'yone' && slot === 'Q' && state.stage === 2));
-      if (mobility && (h.lolRules && h.rooted > t || this.grounded(h))) return false;
+      const recoilOnly = h.lolRules && h.spec.slug === 'graves' && slot === 'R';
+      const allyDive = slot === 'W' && h.spec.slug === 'tahm_kench' && h.carrying?.side === h.side;
+      if (mobility && !recoilOnly && (h.lolRules && h.rooted > t || this.grounded(h, false, allyDive))) return false;
       if (slot === 'R' && w.lolRules) witnesses = w.fog.castWitnesses(h);
       const manualRelease = stage && slot === 'R' && h.spec.slug === 'nunu';
       if (!manualRelease) interruptCast?.('cast');
@@ -396,21 +418,27 @@ export class SkillSystem {
       const releaseShape = h.lolRules && first.id === 'P11' ? chargeReleaseShape(skill.primitives) : undefined;
       let primitives = skill.primitives;
       const volley = channelBarrage(h, slot, rank);
-      if (volley) {
+      if (h.lolRules && h.spec.slug === 'yone' && (slot === 'Q' || slot === 'W')) {
+        const ratio = h.spec.attackSpeedRatioPerThousandTicks ?? h.spec.baseStats.attacksPerThousandTicks;
+        const bonus = Math.max(0, (h.stats.attacksPerThousandTicks - h.spec.baseStats.attacksPerThousandTicks) / Math.max(1, ratio));
+        const factor = (key: string) => 1 - Math.min(frozenValue(h, slot, slot + key + 'Max'), bonus * frozenValue(h, slot, slot + key + 'Percent'));
+        state.cooldownTicks = Math.round(skill.cooldownTicksByRank[rank - 1]! * factor('AttackSpeedCD'));
+        primitives = [{ ...first, castDelayTicks: Math.round(first.castDelayTicks * factor('AttackSpeedCastReduction')) }, ...primitives.slice(1)];
+      } else if (volley) {
         primitives = Array.from({ length: volley.waves }, (_, i) => i ? { ...first, castDelayTicks: volley.intervalTicks } : first);
       } else if (h.lolRules && slot === 'R' && (h.spec.slug === 'galio' || h.spec.slug === 'ezreal')) {
-        primitives = [{ ...first, castDelayTicks: h.spec.slug === 'galio' ? 55 : 20 }, ...primitives.slice(1)];
+        primitives = [{ ...first, castDelayTicks: h.spec.slug === 'galio' ? GALIO_ARRIVAL_TICKS : 20 }, ...primitives.slice(1)];
       }
       if (h.lolRules && slot === 'W' && h.spec.slug === 'galio' && first.id === 'P06') {
         const charge: Part<'P11'> = { ...first, id: 'P11', kind: 'CHANNEL_SNIPE', minRange: 200, minChargeTicks: 1,
-          maxChargeTicks: Math.round(20 * frozenValue(h, 'W', 'MaxChargeDuration')), selfSlowBps: 100 * frozenValue(h, 'W', 'SelfSlowPercent'),
+          maxChargeTicks: 25, maxHoldTicks: Math.round(20 * frozenValue(h, 'W', 'MaxChargeDuration')), selfSlowBps: 100 * frozenValue(h, 'W', 'SelfSlowPercent'),
           maxDamageMultiplierBps: Math.round(10000 * frozenValue(h, 'W', 'MaximumWBaseDamage') / frozenValue(h, 'W', 'MinimumWBaseDamage')) };
         primitives = [charge];
       }
       if (h.lolRules && (slot === 'R' || (slot === 'Q' && h.spec.slug === 'aurelion_sol' && rank < 5))) {
         const slug = h.spec.slug;
         const barrage = slug === 'aurelion_sol' || slug === 'miss_fortune' || slug === 'vel_koz' || slug === 'jhin' || slug === 'xerath';
-        if (barrage || slug === 'galio') {
+        if (barrage) {
           const duration = primitives.reduce((sum, primitive) => sum + primitive.castDelayTicks, 0);
           watchChannel(w, h, token, t + duration, barrage);
         }
@@ -468,7 +496,8 @@ export class SkillSystem {
       const t = this.w.tick, rage = h.lolRules && slot === 'R' && h.spec.slug === 'tryndamere';
       (token.credit ?? token).checkChannel?.();
       const trueshot = h.lolRules && slot === 'R' && h.spec.slug === 'ezreal';
-      const lockedCast = trueshot || (h.lolRules && slot === 'R' && h.spec.slug === 'lux');
+      const lockedCast = trueshot || (h.lolRules && slot === 'R' && h.spec.slug === 'lux') ||
+        (h.lolRules && h.spec.slug === 'sett' && (slot === 'W' || slot === 'R') && h.stasis <= t);
       const interrupted = lockedCast ? !h.hp : (!h.hp && (h.deathCastUntil ?? 0) <= t) || (h.lolRules && (Math.max(h.taunted, h.suppressed, h.polymorphed) > t || (h.stasis > t && (!token.stasisWindow || token.stasisWindow !== h.stasisWindow)))) || (!rage &&
         (h.stunned > t || h.airborneUntil > t || (h.lolRules && h.forcedMove)));
       if (token.pendingStage && slot) {
@@ -603,10 +632,6 @@ export class SkillSystem {
             (h.lolRules && (p.damage.targetMaxHealthBpsByRank || p.damage.targetMissingHealthBpsByRank ||
               p.damage.targetCurrentHealthBpsByRank || p.damage.targetCurrentHealthBps))) && { damage: p.damage }) };
         if (h.lolRules) onRuneMobility(h, t);
-        if (h.lolRules && h.spec.slug === 'graves' && token.slot === 'E') {
-          h.mana = Math.min(h.maxMana, h.mana + 1); h.reloadUntil = h.nextAttack = 0;
-          onRuneAttackReset(h, t);
-        }
         if (p.hitMode === 'next_attack') { if (h.lolRules) token.nextAttackControl = p.control; h.nextHit = p.damage; h.nextHitRank = rank; h.nextHitToken = token; } break;
       }
       case 'P08': {
@@ -736,6 +761,12 @@ export class SkillSystem {
     const galioShield = h.lolRules && h.spec.slug === 'galio' && c.slot === 'W' ? skill.primitives.find(p => p.id === 'P06') : undefined;
     const shape = galioShield ?? (h.lolRules ? chargeReleaseShape(skill.primitives) : undefined);
     h.charge = null;
+    if (h.lolRules && c.slot === 'Q' && h.spec.slug === 'vi' && c.p.maxHoldTicks &&
+        this.w.tick - c.start >= c.p.maxHoldTicks) {
+      h.mana = Math.min(h.maxMana, h.mana + Math.round((token.manaCost ?? 0) * frozenValue(h, 'Q', 'ManaRefundPercent')));
+      h.skills.Q.cooldownTicks = hastedCooldownTicks(this.w, h, 'Q', skill.cooldownTicksByRank[c.rank - 1]!, this.w.tick);
+      return;
+    }
     if (h.hooks?.releaseCharge) { h.hooks.releaseCharge(this.w,h,c,aim); return; }
     if (shape) {
       token.chargeDamage = { channel: c.p, fraction };
@@ -786,7 +817,7 @@ export class SkillSystem {
     if (!h.hp || (h.lolRules && Math.max(h.suppressed, h.polymorphed) > t) || (!h.dash?.unstoppable && (h.stunned > t || h.airborneUntil > t || h.forcedMove)) || h.stasis > t) { h.charge = null; h.dash = null; h.attackAt = 0; return false; }
     if (h.rooted > t && !h.dash?.unstoppable) h.dash = null;
     if (h.charge && h.silenced > t) h.charge = null;
-    if (h.charge && t - h.charge.start >= h.charge.p.maxChargeTicks) this.release(h, h.charge.aim);
+    if (h.charge && t - h.charge.start >= (h.charge.p.maxHoldTicks ?? h.charge.p.maxChargeTicks)) this.release(h, h.charge.aim);
     if (h.attackAt && h.attackTarget?.hp) { face(h, h.attackTarget.position); h.pose = 'attack'; }
     if (h.attackAt && h.attackAt <= t) {
       const target = h.attackTarget, opening = h.attackOpening; h.attackAt = 0; h.attackOpening = null;
@@ -844,12 +875,22 @@ export class SkillSystem {
         d.remaining = 0;
       }
     }
-    if (!d.remaining) { h.dash = null; d.landing?.(); }
+    if (!d.remaining && h.dash === d) { h.dash = null; d.landing?.(); }
     return true;
   }
   private fly(m: Missile): boolean {
     const w = this.w, p = m.p, start = m.position;
+    // The return leg still pierces units, but ends at the moving caster, not at the old cast location.
+    if (m.returnToCaster) {
+      const dx = m.owner.position.x - start.x, dy = m.owner.position.y - start.y, dist = Math.hypot(dx, dy);
+      if (!m.owner.hp || dist <= 1) return false;
+      m.dx = dx / dist; m.dy = dy / dist;
+      m.range = m.distance + Math.ceil(dist);
+      m.impact = m.expires = w.tick + Math.ceil(dist / m.speed);
+    }
     const locked = w.lolRules && (m.homing ?? m.target);
+    if (locked && !locked.hp && m.owner.spec.slug === 'annie' && m.token.slot === 'Q')
+      refundDisintegrate(w, m.owner, m.token);
     if (locked && (!locked.hp || (locked.type === 'hero' && locked.stasis > w.tick) || w.untargetableFrom(locked, m.owner))) return false;
     if (locked && m.expires <= w.tick) {
       const remaining = Math.max(1, Math.ceil((Math.sqrt(distance2(start, locked.position)) - locked.radius) / m.speed));
@@ -952,6 +993,7 @@ export class SkillSystem {
     m.velocity = { x: next.x - start.x, y: next.y - start.y };
     m.position = next;
     if (m.onTravel) m.onTravel(start, Number.isFinite(blocked) ? toward(start, next, delta * blocked) : next);
+    if (m.onTerrain && !blocker && Number.isFinite(blocked)) m.onTerrain(toward(start, next, delta * blocked));
     const ended = delta === edge || (!locked && m.distance >= m.range);
     if (ended && !Number.isFinite(blocked)) m.onRangeEnd?.(next);
     return !ended && !Number.isFinite(blocked) && (next.x !== start.x || next.y !== start.y);
@@ -1021,7 +1063,8 @@ export class SkillSystem {
         const { spec, rank, token } = f.zone;
         for (const u of this.w.enemiesIn(f.owner, f.position, spec.radius))
           if (this.insideZone(f, u)) {
-            this.hit(f.owner, u, spec.damage, rank, token, f.zone.factor?.(u) ?? 1, spec.secondaryDamage);
+            if (f.zone.pulse) f.zone.pulse(u);
+            else this.hit(f.owner, u, spec.damage, rank, token, f.zone.factor?.(u) ?? 1, spec.secondaryDamage);
             if (this.w.lolRules && u.type === 'hero' && (spec.slowBps > 0 || spec.grounding))
               onRuneImpair(this.w, f.owner, u, Math.min(f.expires, t + spec.pulseIntervalTicks));
           }

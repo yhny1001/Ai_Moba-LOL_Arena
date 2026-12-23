@@ -312,8 +312,22 @@ export function updateMinionsLol(w: RiftWorld) {
       m.pose = t < m.lastAttackTick + 10 ? 'attack' : 'idle';
     } else {
       if (m.forecast) forecastMinion(m, 0);
-      const goal = target?.position ?? waypoint;
-      if (!target && m.waypoint !== end && distance2(m.position, goal) <= m.speed ** 2) m.waypoint += blue ? 1 : -1;
+      let goal = target?.position ?? waypoint;
+      if (!target && m.waypoint !== end) {
+        const next = m.waypoint + (blue ? 1 : -1);
+        const d2 = distance2(m.position, goal);
+        if (d2 <= m.speed ** 2) m.waypoint = next;
+        // Separation can cancel a step or make a crowd oscillate around a bend.
+        else if (m.velocity.x ** 2 + m.velocity.y ** 2 < (speed / 2) ** 2 &&
+          w.space.nearest(m.position, 2 * m.radius + m.speed, u => u !== m && u.type === 'minion', m.side)) {
+          const ahead = front && next === end ? front.position : m.waypoints[next]!;
+          const passed = (lanePosition(m.lane, m).progress - m.waypoint) * (blue ? 1 : -1) >= 0;
+          if ((passed || d2 <= (m.speed + 2 * m.radius) ** 2) && w.nav.forSide(m.side).clear(m.position, ahead)) {
+            m.waypoint = next;
+            goal = ahead;
+          }
+        }
+      }
       m.velocity.x = m.velocity.y = 0; m.pose = 'idle';
       // Fixed lane legs integrate in 1/1024 units. Chasing uses alternating integer steps.
       const fixed = !target && m.slow <= t;

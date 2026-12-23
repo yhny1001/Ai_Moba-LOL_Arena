@@ -2,7 +2,7 @@ import { ELEMENTAL_ZONES, RIFT_MAP_SPEC, SKILL_SLOTS, freezeData } from '@arena/
 import type { CampIntel, CastSlot, EnemyScoreboardEntry, EntityId, HeroBuffState, ItemId, MonsterCampState, ObservedCastIntel, PlayerObservation, PublicEpicState, PublicTeamBuffSchema, RuneStates, SeatId, SelfHeroState, SenseIntel, SensePublic, Side, StructureState, SummonerSpell, TickContext, Vec2 } from '@arena/protocol';
 import { bountyGold, smiteDamage } from './combat.js';
 import { airborneTicks } from './displacement.js';
-import { activeKit, hasMagazineMana, opposite } from './entities.js';
+import { activeKit, hasMagazineMana, isEpicMonster, opposite } from './entities.js';
 import type { Hero, Monster, Unit } from './entities.js';
 import { cellOf, distance2, point, segmentDistance2 } from './navigation.js';
 import { estimate, intercept } from './combat.js';
@@ -65,9 +65,6 @@ function cloneStacks(stacks: Hero['stacks']) {
   const out: Record<string, number> = {};
   for (const key in stacks) out[key] = stacks[key]!;
   return out;
-}
-function isEpicMonster(kind: Monster['kind']): boolean {
-  return kind === 'herald' || kind === 'baron' || kind === 'elemental_dragon' || kind === 'elder_dragon' || kind === 'voidgrubs';
 }
 const NO_BUFFS = Object.freeze([] as HeroBuffState[]) as unknown as HeroBuffState[];
 const NO_TEAM_BUFFS = Object.freeze([] as ReturnType<typeof PublicTeamBuffSchema.parse>[]) as unknown as ReturnType<typeof PublicTeamBuffSchema.parse>[];

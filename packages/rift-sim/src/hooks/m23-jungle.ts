@@ -1,5 +1,6 @@
 import { commandCompanion, companions } from '../companions.js';
 import { open, close, ticksAt } from './m4-b-roster-common.js';
+import { onRuneAttackReset } from '../keystones.js';
 import { onRuneMobility } from '../rune-effects.js';
 import { RANGED_ATTACK_MIN_RANGE } from '@arena/protocol';
 import type { Vec2 } from '@arena/protocol';
@@ -27,7 +28,7 @@ import { distance2, point, segmentDistance2, toward } from '../navigation.js';
 import { hardControl } from '../s16-mechanics.js';
 import type { RiftWorld } from '../world.js';
 import type { Field } from '../skills.js';
-import type { ChampionHooks, Part } from './types.js';
+import type { CastEffect, ChampionHooks, Part } from './types.js';
 
 const NO_DAMAGE: DamageSpec = Object.freeze({
   type: 'physical',
@@ -62,23 +63,24 @@ const GRAVES_PELLET_SPEC: Part<'P01'> = Object.freeze({
   damage: NO_DAMAGE,
 });
 
-const gravesSmokes = new WeakMap<Hero, { center: Vec2; expires: number }[]>();
-
-function applyGravesSmokeNearsight(w: RiftWorld, h: Hero) {
-  const list = gravesSmokes.get(h);
-  if (!list?.length) return;
-  for (let i = list.length - 1; i >= 0; i--) {
-    const cloud = list[i]!;
-    if (w.tick >= cloud.expires) {
-      list.splice(i, 1);
-      continue;
-    }
+function smokeScreen({ w, h, origin, aim, token }: CastEffect, p: Part<'P19'>) {
+  const center = distance2(origin, aim) > p.range ** 2 ? toward(origin, aim, p.range) : { ...aim };
+  const expires = w.tick + p.durationTicks;
+  const field = w.skills.field(h, 'P19', center, { shape: 'circle', center, radius: p.radius }, expires);
+  field.token = token;
+  w.skills.fields.push(field);
+  // Only the canister impact slows. Lingering smoke must not consume spell shields each pulse.
+  function obscure() {
+    if (w.tick >= expires) return;
     for (const foe of w.teams[opposite(h.side)]) {
-      if (!foe.hp || foe.stasis > w.tick || distance2(foe.position, cloud.center) > 250 ** 2) continue;
+      if (!foe.hp || foe.stasis > w.tick || w.untargetableFrom(foe, h) ||
+        distance2(foe.position, center) > (p.radius + foe.radius) ** 2) continue;
       foe.nearsightRadius = 250;
-      foe.nearsightUntil = Math.max(foe.nearsightUntil ?? 0, Math.min(cloud.expires, w.tick + 6));
+      foe.nearsightUntil = Math.max(foe.nearsightUntil ?? 0, Math.min(expires, w.tick + 2));
     }
+    w.later(1, obscure);
   }
+  w.later(1, obscure);
 }
 
 function isKnockbackableMonster(u: Unit): boolean {
@@ -90,15 +92,81 @@ function isKnockbackableMonster(u: Unit): boolean {
   );
 }
 
+function refreshGrit(w: RiftWorld, h: Hero, extra: number) {
+  const old = (h.stacks.true_grit_until ?? 0) > w.tick ? h.stacks.true_grit ?? 0 : 0;
+  if (!old && !extra) return;
+  const max = frozenValue(h, 'E', 'MaxStacks'), duration = ticksAt(h, 'E', 'BuffDuration');
+  const count = Math.min(max, old + extra);
+  if (!extra && h.stacks.true_grit_until === w.tick + duration) return;
+  h.stacks.true_grit = count;
+  h.stacks.true_grit_until = w.tick + duration;
+  setMark(w, h, h, 'true_grit', count, max, duration);
+  if (extra) refresh(h, w.tick);
+}
+
+function powderTrail({ w, h, origin, aim, rank, token }: CastEffect, p: Part<'P02'>) {
+  const blast = h.spec.kit.Q.primitives.find(v => v.id === 'P04');
+  if (!blast) return;
+  const shot = w.skills.launch(h, p, aim, rank, token, undefined, undefined, origin);
+  const ignite = (end: Vec2, delay: number) => {
+    const length = Math.ceil(Math.sqrt(distance2(origin, end)));
+    const field = w.skills.field(h, 'P04', end, { shape: 'circle', center: end, radius: blast.radius }, w.tick + delay);
+    field.slot = 'Q';
+    field.token = token;
+    w.skills.fields.push(field);
+    w.later(delay, () => {
+      const second = nextImpact(token);
+      // The end blast and the powder trail form one damage packet per unit.
+      // Ignition starts inside the collision cell and retraces only the unobstructed segment.
+      const wave = length ? w.skills.launch(h, { ...p, canPierceTerrain: true, damage: blast.damage }, origin, rank, second, length, undefined, end) : null;
+      for (const u of w.enemiesIn(h, end, blast.radius)) {
+        wave?.seen.add(u.index);
+        w.skills.hit(h, u, blast.damage, rank, second);
+      }
+    });
+  };
+  shot.onTerrain = pos => ignite(pos, ticksAt(h, 'Q', 'TerrainCollisionDelay'));
+  shot.onRangeEnd = pos => ignite(pos, blast.detonationTicks);
+}
+
+function collateralDamage({ w, h, origin, aim, rank, token }: CastEffect, p: Part<'P02'>) {
+  const burst = h.spec.kit.R.primitives.find(v => v.id === 'P08');
+  if (!burst) return;
+  const shot = w.skills.launch(h, p, aim, rank, token, undefined, undefined, origin);
+  if (h.rooted <= w.tick && !w.skills.grounded(h)) {
+    const end = toward(origin, aim, -frozenValue(h, 'R', 'RKnockbackDistance', rank));
+    h.dash = { end: w.nav.landing(origin, end), remaining: burst.vaultTicks, through: false, hit: new Set(), rank, token };
+    onRuneMobility(h, w.tick);
+  }
+  const explode = (at: Vec2) => {
+    // The shell bursts in a 60-degree cone. Targets struck by the shell cannot be hit again.
+    const apex = point(at.x - 150 * shot.dx, at.y - 150 * shot.dy);
+    for (const u of w.enemiesIn(h, apex, 740)) {
+      if (u.type === 'ward' || shot.seen.has(u.index)) continue;
+      const dx = u.position.x - apex.x, dy = u.position.y - apex.y;
+      if (dx * shot.dx + dy * shot.dy < Math.hypot(dx, dy) * Math.cos(Math.PI / 6)) continue;
+      w.skills.hit(h, u, burst.damage, rank, token);
+    }
+  };
+  shot.onContact = (u, pos) => {
+    if (u.type === 'ward') return 'pierce';
+    w.skills.hit(h, u, p.damage, rank, token);
+    if (u.type !== 'hero') return 'pierce';
+    explode(pos);
+    return 'stop';
+  };
+  shot.onRangeEnd = explode;
+}
+
 export const graves: ChampionHooks = {
   replaceAttack(w, h, target) {
     if (!h.lolRules || target.type === 'ward') return false;
     const origin = { ...h.position };
     const theta = Math.atan2(target.position.y - origin.y, target.position.x - origin.x);
-    const levelRatio = 0.7 + (0.3 * (h.level - 1)) / 17;
     const crit = rollCrit(w, h);
-    const critFactor = crit ? 1 + ((lolCritMultiplierBps(h) - 10000) / 10000) * 0.5 : 1;
-    const primaryRaw = h.stats.attackDamage * levelRatio * critFactor;
+    const critFactor = crit ? 1 + ((lolCritMultiplierBps(h) - 10000) / 10000) * frozenValue(h, 'P', 'CritDamageRatio') : 1;
+    const primaryRaw = frozenCalculation(h, 'P', 'SingleBulletDamage') * critFactor;
+    const extraRaw = frozenCalculation(h, 'P', 'MultiBulletDamage') * critFactor;
 
     const hitsPerUnit = new Map<number, number>();
     let firstNonStructHit = false;
@@ -108,15 +176,10 @@ export const graves: ChampionHooks = {
       const prev = hitsPerUnit.get(u.index) ?? 0;
       hitsPerUnit.set(u.index, prev + 1);
 
-      if (u.type === 'hero' || u.type === 'monster') {
-        h.skills.E.cooldownTicks = Math.max(0, h.skills.E.cooldownTicks - 10);
-        if ((h.stacks.true_grit_until ?? 0) > w.tick && (h.stacks.true_grit ?? 0) > 0) {
-          h.stacks.true_grit_until = w.tick + 80;
-          setMark(w, h, h, 'true_grit', h.stacks.true_grit!, 8, 80);
-        }
-      }
-
-      const raw = prev === 0 ? primaryRaw : primaryRaw / 3;
+      if (u.type !== 'structure' && h.skills.E.cooldownTicks)
+        h.skills.E.cooldownTicks = Math.max(0, h.skills.E.cooldownTicks - ticksAt(h, 'E', 'CooldownPerHit'));
+      const raw = (prev === 0 ? primaryRaw : extraRaw) *
+        (u.type === 'structure' ? 1 - frozenValue(h, 'P', 'StructureDamageReduction') : 1);
       const hitKind: Hit = prev === 0 ? 'attack' : 'effect';
       const applyPrimaryOnHit = !firstNonStructHit && u.type !== 'structure';
       if (applyPrimaryOnHit) {
@@ -134,13 +197,14 @@ export const graves: ChampionHooks = {
         applySpellOnHit(w, h, u, dealt, 10000);
       }
 
-      if (prev === 0 && u.hp > 0 && isKnockbackableMonster(u)) {
+      if (prev === 1 && u.hp > 0 && (u.type === 'minion' || isKnockbackableMonster(u))) {
         const away =
           distance2(u.position, origin) > 0
             ? toward(u.position, origin, -90)
             : point(u.position.x + Math.round(dx * 90), u.position.y + Math.round(dy * 90));
         const landed = w.nav.landing(u.position, away);
-        w.place(u, w.nav.isWalkable(landed) ? landed : w.nav.outsideWall(landed));
+        if (u.type === 'minion') forceMove(w, h, u, landed, 3);
+        else w.place(u, w.nav.isWalkable(landed) ? landed : w.nav.outsideWall(landed));
       }
     };
 
@@ -207,42 +271,56 @@ export const graves: ChampionHooks = {
     return true;
   },
 
-  cast(w, h, slot, _target, _token, aim) {
-    if (!h.lolRules) return;
-    if (slot === 'W') {
-      const dist = Math.sqrt(distance2(h.position, aim));
-      const center = dist > 950 ? toward(h.position, aim, 950) : { ...aim };
-      let list = gravesSmokes.get(h);
-      if (!list) {
-        list = [];
-        gravesSmokes.set(h, list);
-      }
-      list.push({ center, expires: w.tick + 80 });
-      applyGravesSmokeNearsight(w, h);
-      return;
-    }
-    if (slot !== 'E') return;
-    const prev = (h.stacks.true_grit_until ?? 0) > w.tick ? (h.stacks.true_grit ?? 0) : 0;
-    const next = Math.min(8, prev + 1);
-    h.stacks.true_grit = next;
-    h.stacks.true_grit_until = w.tick + 80;
-    setMark(w, h, h, 'true_grit', next, 8, 80);
-    refresh(h, w.tick);
+  hit(w, h, u, token) {
+    if (token.slot === 'W' && u.hp)
+      slow(w, u, Math.round(100 * frozenValue(h, 'W', 'SlowAmount')), ticksAt(h, 'W', 'SlowDuration'), h);
   },
 
-  primitive({ w, h, p, aim, origin, rank, token }) {
+  outgoingDamage(w, h, u, amount) {
+    if (amount > 0 && u.type !== 'minion' && h.hp && h.stacks.true_grit) refreshGrit(w, h, 0);
+  },
+
+  primitive(c) {
+    const { w, h, p, aim, origin, rank, token } = c;
     if (!h.lolRules) return;
+    if (token.slot === 'Q') {
+      if (p.id === 'P02') powderTrail(c, p);
+      return true;
+    }
+    if (token.slot === 'W' && p.id === 'P19') {
+      smokeScreen(c, p);
+      return true;
+    }
+    if (token.slot === 'R') {
+      if (p.id === 'P02') collateralDamage(c, p);
+      return true;
+    }
     if (token.slot === 'E' && p.id === 'P07') {
       const dist = Math.sqrt(distance2(origin, aim));
-      const end = dist > 0 ? toward(origin, aim, Math.min(p.dashDistance, dist)) : origin;
+      const length = Math.min(frozenValue(h, 'E', 'DashMaxDistance'), Math.max(dist, frozenValue(h, 'E', 'DashMinDistance')));
+      const end = dist > 0 ? toward(origin, aim, length) : origin;
+      const cos = Math.cos(frozenValue(h, 'E', 'DashAngle') * Math.PI / 180);
+      const towardChampion = () => dist > 0 && w.teams[opposite(h.side)].some(u => {
+        if (!u.hp || distance2(u.position, h.position) > 1300 ** 2 || !w.fog.visibleTo(h, u)) return false;
+        const dx = u.position.x - h.position.x, dy = u.position.y - h.position.y;
+        return dx * (aim.x - origin.x) + dy * (aim.y - origin.y) >= dist * Math.hypot(dx, dy) * cos;
+      });
+      let bonus = towardChampion();
+      refreshGrit(w, h, bonus ? 2 : 1);
+      const landing = w.nav.landing(origin, end, p.canPierceTerrain);
       h.dash = {
-        end: w.nav.landing(origin, end, p.canPierceTerrain),
-        remaining: p.dashTicks,
+        end: landing,
+        remaining: Math.max(1, Math.ceil(20 * Math.sqrt(distance2(origin, landing)) / frozenValue(h, 'E', 'DashSpeed'))),
         through: p.canPierceTerrain,
         hit: new Set(),
         rank,
         token,
+        onStep: () => {
+          if (!bonus && towardChampion()) { bonus = true; refreshGrit(w, h, 1); }
+        },
       };
+      onRuneMobility(h,w.tick);
+      onRuneAttackReset(h, w.tick);
       h.mana = Math.min(h.maxMana, h.mana + 1);
       h.reloadUntil = 0;
       h.nextAttack = 0;
@@ -253,19 +331,24 @@ export const graves: ChampionHooks = {
   stats(h, tick) {
     if (!h.lolRules) return;
     if ((h.stacks.true_grit_until ?? 0) > tick && (h.stacks.true_grit ?? 0) > 0) {
-      const rank = Math.max(1, h.skills.E.rank);
-      const armorPerStack = 4 + 3 * (rank - 1);
-      h.stats.armor += armorPerStack * (h.stacks.true_grit ?? 0);
+      const count = h.stacks.true_grit!;
+      h.stats.armor += Math.round(frozenValue(h, 'E', 'ArmorPerStack') * count);
+      h.stats.magicResist += Math.round(frozenCalculation(h, 'E', 'MRGrant') * count);
     }
   },
 
   tick(w, h) {
     if (!h.lolRules) return;
-    applyGravesSmokeNearsight(w, h);
     if ((h.stacks.true_grit ?? 0) > 0 && (h.stacks.true_grit_until ?? 0) <= w.tick) {
       h.stacks.true_grit = 0;
       refresh(h, w.tick);
     }
+  },
+  death(w, h) {
+    if (!h.stacks.true_grit) return;
+    delete h.stacks.true_grit;
+    delete h.stacks.true_grit_until;
+    refresh(h, w.tick);
   },
 };
 
@@ -284,7 +367,7 @@ function jarvanFlags(w: RiftWorld, h: Hero): Deployable[] {
 }
 
 function updateJarvanAura(w: RiftWorld, h: Hero) {
-  const flags = h.hp > 0 && h.skills.E.rank > 0 ? jarvanFlags(w, h) : [];
+  const flags = h.skills.E.rank > 0 ? jarvanFlags(w, h) : [];
   const bonusBps = h.skills.E.rank ? Math.round(10000 * frozenValue(h, 'E', 'BaseAuraAS')) : 0;
   const stackKey = 'j4_standard_as_' + h.seatId;
   for (const ally of w.teams[h.side]) {
@@ -397,7 +480,8 @@ export const jarvanIv: ChampionHooks = {
 
       const lineEnd = toward(origin, aimTarget, 785);
       const flag = jarvanFlags(w, h)
-        .filter((f) => segmentDistance2(f.position, origin, lineEnd) <= 160 ** 2)
+        .filter((f) => (f.position.x-origin.x)*(lineEnd.x-origin.x) + (f.position.y-origin.y)*(lineEnd.y-origin.y) > 0 &&
+          segmentDistance2(f.position, origin, lineEnd) <= 160 ** 2)
         .sort((a, b) => distance2(a.position, origin) - distance2(b.position, origin) || a.index - b.index)[0];
 
       // A flag can intersect the spear in mid-leap. Keep Cataclysm's landing callback.
@@ -407,6 +491,7 @@ export const jarvanIv: ChampionHooks = {
         const sweepPath = (from: Vec2, to: Vec2, radius: number) => {
           const span = Math.sqrt(distance2(from, to)) + radius + 100;
           for (const u of w.enemiesIn(h, from, span)) {
+            if (u.type !== 'hero' && u.type !== 'minion') continue;
             if (knocked.has(u.index) || segmentDistance2(u.position, from, to) > (radius + u.radius) ** 2) continue;
             if (w.skills.resisted(u, token)) continue;
             knocked.add(u.index);

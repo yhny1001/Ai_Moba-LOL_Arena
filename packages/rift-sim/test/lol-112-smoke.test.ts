@@ -100,6 +100,11 @@ describe('all 166 entries in seventeen real 5v5 worlds', () => {
             if (slot === 'E' && h.spec.slug === 'sejuani') {
               basicAttack(w, h, target);
             }
+            if (slot === 'E' && h.spec.slug === 'tahm_kench') {
+              step(w, 40);
+              w.damage(target, h, 80, 'true', 'attack');
+              expect(h.stacks.grey).toBeGreaterThan(0);
+            }
             if (slot === 'Q' && h.spec.slug === 'ashe') {
               const limit = w.tick + 180;
               while (!w.observation(h.seatId).self.skills.Q.charges && w.tick < limit)

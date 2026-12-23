@@ -38,15 +38,7 @@ function blade(w: RiftWorld, h: Hero, p: Part<'P02'>, origin: Hero['position'], 
     m.onRangeEnd = pos => {
       if (h.hp && distance2(pos, h.position)) blade(w, h, p, pos, h.position, rank, nextImpact(token), true);
     };
-  } else {
-    m.onTravel = (_from, to) => {
-      const dx = h.position.x - to.x, dy = h.position.y - to.y, dist = Math.hypot(dx, dy);
-      if (!h.hp || dist <= 1) { m.range = m.distance; return; }
-      m.dx = dx / dist; m.dy = dy / dist;
-      m.range = m.distance + Math.ceil(dist);
-      m.expires = w.tick + Math.ceil(dist / m.speed);
-    };
-  }
+  } else m.returnToCaster = true;
 }
 
 function ricochet(w: RiftWorld, h: Hero, first: Unit, token: CastToken, critical: boolean) {

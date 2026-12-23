@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { spawnMinion } from '../src/battlefield.js';
-import { basicAttack, estimate, heal, mitigated, shield, slow } from '../src/combat.js';
+import { magicShield, basicAttack, estimate, heal, mitigated, shield, slow } from '../src/combat.js';
 import { airborne, forceMove } from '../src/displacement.js';
 import { refresh } from '../src/entities.js';
 import { hardControl } from '../src/s16-mechanics.js';
@@ -665,4 +665,253 @@ it('Maokai holds Sap Magic at full health and cannot consume it twice before the
   const cd=h.hookReady;
   w.damage(w.monsters[0]!,h,10,'physical','attack');
   expect(h.hookReady).toBe(cd-30);
+});
+
+it('Devour rejects self, distant allies and enemies with too few marks without charging mana or cooldown', () => {
+  const { w, h, ally, e } = statParityArena('tahm_kench', 'annie');
+  const mana = h.mana;
+  place(w, ally, 9300);
+  expect(w.skills.cast(h, { slot: 'R', targetUnitId: h.id, targetPos: h.position })).toBe(false);
+  expect(w.skills.cast(h, { slot: 'R', targetUnitId: ally.id, targetPos: ally.position })).toBe(false);
+  place(w, e, 7790);
+  basicAttack(w, h, e);
+  basicAttack(w, h, e);
+  expect(w.skills.cast(h, { slot: 'R', targetUnitId: e.id, targetPos: e.position })).toBe(false);
+  expect(h.mana).toBe(mana);
+  expect(h.skills.R.cooldownTicks).toBe(0);
+  basicAttack(w, h, e);
+  place(w, e, 8180);
+  expect(w.skills.cast(h, { slot: 'R', targetUnitId: e.id, targetPos: e.position })).toBe(false);
+  place(w, e, 7850);
+  cast(w, h, 'R', e);
+  expect(e.carriedBy).toBe(h);
+  expect(e.marks.taste_B1).toBeUndefined();
+  expect(w.skills.grounded(h)).toBe(true);
+  expect(w.skills.cast(h, { slot: 'W', targetUnitId: e.id, targetPos: e.position })).toBe(false);
+  const hp = e.hp;
+  advance(w, 61);
+  expect(e.hp).toBeLessThan(hp);
+  expect(e.stasis).toBeLessThanOrEqual(w.tick);
+  expect(w.skills.grounded(h)).toBe(false);
+});
+
+it('Tongue Lash slows, heals, adds a mark and consumes a prior three for a stun', () => {
+  const { w, h, e } = statParityArena('tahm_kench', 'sett');
+  h.hp -= 250;
+  const hp = h.hp;
+  cast(w, h, 'Q', e);
+  advance(w, 9);
+  expect(e.slow).toBeGreaterThan(w.tick);
+  expect(e.marks.taste_B1?.stacks).toBe(1);
+  expect(h.hp).toBeGreaterThan(hp + 12);
+  basicAttack(w, h, e);
+  basicAttack(w, h, e);
+  h.skills.Q.cooldownTicks = 0;
+  cast(w, h, 'Q', e);
+  advance(w, 9);
+  expect(e.stunned).toBeGreaterThan(w.tick);
+  expect(e.marks.taste_B1).toBeUndefined();
+});
+
+it('Varus attacks build Blight, W does not reset autos or get consumed by them, and Q pops each stack once', () => {
+  const { w, h, e } = statParityArena('varus', 'sett');
+  e.maxHp = e.hp = 3000;
+  e.stats.magicResist = e.stats.armor = 0;
+  h.nextAttack = 9;
+  cast(w, h, 'W');
+  expect(h.nextAttack).toBe(9);
+  const hp = e.hp;
+  for (let i = 0; i < 4; i++) basicAttack(w, h, e);
+  expect(hp - e.hp).toBe((h.stats.attackDamage + 4) * 4);
+  expect(e.marks.blight?.stacks).toBe(3);
+  expect(h.skills.W.activeUntil).toBeGreaterThan(w.tick);
+  cast(w, h, 'Q', e);
+  advance(w, 1);
+  cast(w, h, 'Q', e);
+  const before = e.hp;
+  advance(w, 5);
+  expect(e.marks.blight).toBeUndefined();
+  expect(h.skills.W.activeUntil ?? 0).toBeLessThanOrEqual(w.tick);
+  expect(before - e.hp).toBeGreaterThan(50 + 3 * 75);
+  expect(h.skills.Q.cooldownTicks).toBeLessThan(220);
+});
+
+it('Varus E detonates on impact, and later pulses apply wounds without eating fresh Blight', () => {
+  const { w, h, e } = statParityArena('varus', 'galio');
+  basicAttack(w, h, e);
+  cast(w, h, 'E', e);
+  advance(w, 7);
+  expect(e.marks.blight).toBeUndefined();
+  expect(e.grievous).toBeGreaterThan(w.tick);
+  basicAttack(w, h, e);
+  advance(w, 16);
+  expect(e.marks.blight?.stacks).toBe(1);
+  expect(e.grievous).toBeGreaterThan(w.tick);
+  place(w, e, 8700);
+  advance(w, 12);
+  expect(e.grievous).toBeLessThanOrEqual(w.tick);
+});
+
+it('Living Vengeance scales attack speed and both offensive stats, and expires without stacking on refresh', () => {
+  const { w, h, e } = statParityArena('varus', 'annie');
+  const base = { ...h.stats };
+  w.damage(h, e, 10000, 'true', 'attack');
+  expect(h.stats.attacksPerThousandTicks).toBeGreaterThan(base.attacksPerThousandTicks);
+  expect(h.stats.attackDamage).toBeGreaterThan(base.attackDamage);
+  expect(h.stats.abilityPower).toBeGreaterThan(0);
+  const before = { ...h.stats };
+  refresh(h, w.tick);
+  expect(h.stats.attackDamage).toBe(before.attackDamage);
+  advance(w, 101);
+  expect(h.stats.abilityPower).toBe(0);
+});
+
+it('a blocked hit does not feed grit, and a second charge starts while the first Haymaker winds up', () => {
+  const { w, h, e } = statParityArena('sett', 'annie');
+  shield(w, h, h, 150, 40);
+  w.damage(e, h, 150, 'true', 'spell');
+  expect(h.stacks.grit ?? 0).toBe(0);
+  w.damage(e, h, 180, 'true', 'spell');
+  cast(w, h, 'W', e);
+  w.damage(e, h, 230, 'true', 'spell');
+  expect(h.stacks.grit).toBe(50);
+  const damage = vi.spyOn(w, 'damage');
+  advance(w, 16);
+  expect(damage.mock.calls.find(a => a[6]?.slot === 'W' && a[3] === 'true')?.[2]).toBe(125);
+  expect(h.stacks.grit).toBe(50);
+});
+
+it('Annie refunds the Q cost and half the cooldown only on a lethal impact and gains innate R penetration', () => {
+  const { w, h, e } = statParityArena('annie', 'sett');
+  e.stats.magicResist = 100;
+  expect(mitigated(h, e, 190, 'magic', 0)).toBe(100);
+  e.hp = 10;
+  h.mana -= 100;
+  const mana = h.mana;
+  cast(w, h, 'Q', e);
+  const cd = h.skills.Q.cooldownTicks;
+  advance(w, 10);
+  expect(h.mana).toBeGreaterThanOrEqual(mana);
+  expect(h.skills.Q.cooldownTicks).toBeLessThanOrEqual(cd / 2);
+});
+
+it('a Q in flight can use the last Pyromania stack from E, and a dead target refunds without consuming the stun', () => {
+  for (const died of [false, true]) {
+    const { w, h, e, ally } = statParityArena('annie', 'sett');
+    h.stacks.pyromania = 3;
+    place(w, e, 8180);
+    cast(w, h, 'Q', e);
+    expect(h.stacks.pyromania).toBe(3);
+    cast(w, h, 'E', h);
+    expect(h.stacks.pyromania).toBe(4);
+    if (died) w.damage(ally, e, 9000, 'true', 'attack');
+    advance(w, 12);
+    expect(h.stacks.pyromania).toBe(died ? 4 : 0);
+    expect(h.skills.Q.cooldownTicks < 40).toBe(died);
+    if (!died) expect(e.stunned).toBeGreaterThan(w.tick);
+  }
+});
+
+it('commanding Tibbers does not summon another bear, reset R, or spend Pyromania and mana', () => {
+  const { w, h, e, other } = statParityArena('annie', 'sett');
+  place(w, other, 8300);
+  cast(w, h, 'R', e);
+  advance(w, 8);
+  const pet = w.summons.find(d => d.owner === h)!;
+  expect(pet.period).toBeLessThan(20);
+  const cd = h.skills.R.cooldownTicks, mana = h.mana;
+  cast(w, h, 'R', other);
+  expect(pet.target).toBe(other);
+  expect([h.mana, h.skills.R.cooldownTicks, h.stacks.pyromania]).toEqual([mana, cd, 0]);
+  expect(w.summons.filter(d => d.owner === h)).toEqual([pet]);
+  cast(w, h, 'E', h);
+  const hp = pet.hp;
+  w.damage(other, pet, 20, 'true', 'spell');
+  expect(pet.hp).toBe(hp);
+  expect(other.hp).toBeLessThan(other.maxHp);
+  advance(w, 61);
+  expect(pet.period).toBe(20);
+});
+
+it('Galio deals the full magic splash and can only reduce its cooldown once per cast across both winds and tornado', () => {
+  const { w, h, e, other } = statParityArena('galio', 'sett');
+  place(w, other, 7990, 8040);
+  e.stats.armor = other.stats.armor = 200;
+  e.stats.magicResist = other.stats.magicResist = 0;
+  basicAttack(w, h, e);
+  expect(e.maxHp - e.hp).toBe(h.stats.attackDamage + 15);
+  expect(e.maxHp - e.hp).toBe(other.maxHp - other.hp);
+  const ready = h.passiveAt;
+  cast(w, h, 'Q', e);
+  advance(w, 54);
+  expect(h.passiveAt).toBe(ready - 60);
+});
+
+it('Haymaker finishes through a stun, reaches half-health grit, then decays only outside the storage window', () => {
+  const {w,h,e} = statParityArena('sett','annie');
+  w.damage(e,h,Math.floor(h.maxHp*.75),'true','attack');
+  expect(h.stacks.grit).toBe(Math.round(h.maxHp/2));
+  const stored=h.stacks.grit!;
+  advance(w,79); expect(h.stacks.grit).toBe(stored);
+  advance(w,4); expect(h.stacks.grit).toBeLessThan(stored);
+  cast(w, h, 'W', e);
+  hardControl(w,e,h,'stun',30);
+  advance(w,16);
+  expect(e.hp).toBeLessThan(e.maxHp);
+  expect(h.stacks.expendedGrit).toBe(0);
+});
+
+it('Clean Cuts consumes a single charge at AA release and its returned feathers can be sidestepped', () => {
+  for (const dodge of [true,false]) {
+    const {w,h,e} = statParityArena('xayah','sett');
+    e.maxHp=e.hp=5000;
+    cast(w, h, 'Q', e);
+    advance(w,18);
+    expect(w.skills.cast(h,{slot:'AA',targetUnitId:e.id})).toBe(true);
+    advance(w,h.attackAt-w.tick);
+    expect(h.stacks.clean_cuts).toBe(2);
+    advance(w,14);
+    expect(h.stacks.clean_cuts).toBe(2);
+    expect(w.summons.filter(d=>d.owner===h && d.variant==='spell_shard' && d.hp)).toHaveLength(3);
+    cast(w, h, 'E');
+    advance(w,5);
+    expect(e.rooted).toBe(0);
+    if (dodge) place(w,e,7900,8400);
+    advance(w,7);
+    expect(e.rooted>w.tick).toBe(!dodge);
+    expect(w.skills.cast(h, { slot: 'E' })).toBe(false);
+  }
+});
+
+it('records only effective teammate HP, damage absorbed and one control denial per shield', () => {
+  const { w, h, ally, e } = statParityArena('morgana', 'ashe', 'draven');
+  const entries = w.recorder!.combat!.entries;
+  ally.hp -= 35;
+  heal(w, h, ally, 100);
+  heal(w, h, ally, 100);
+  h.hp -= 45;
+  heal(w, h, h, 100);
+  ally.stats.magicResist = 0;
+  magicShield(w, h, ally, 100, 40, 'E', true);
+  hardControl(w, e, ally, 'root', 15);
+  airborne(w, ally, 10, e);
+  forceMove(w, e, ally, ally.position, 4);
+  w.damage(e, ally, 30, 'magic', 'spell');
+  advance(w, 42);
+  expect(entries.filter(x => x.source === h.seatId).map(x => [x.kind, x.amount, x.target])).toEqual([
+    ['heal', 35, ally.seatId], ['block', 1, ally.seatId], ['shield', 30, ally.seatId],
+  ]);
+  expect(entries.some(x => x.kind === 'control')).toBe(false);
+});
+
+it('attributes overlapping CC once per frame and stops credit at a cleanse', () => {
+  const { w, h, ally, e } = statParityArena('morgana', 'ashe', 'mel');
+  hardControl(w, h, e, 'root', 6);
+  advance(w, 2);
+  hardControl(w, ally, e, 'stun', 15);
+  advance(w, 6);
+  e.stunned = 0;
+  advance(w, 12);
+  expect(w.recorder!.combat!.entries.filter(x => x.kind === 'control').map(x => [x.source, x.tick, x.amount]))
+    .toEqual([[h.seatId, 1, 5], [ally.seatId, 6, 3]]);
 });

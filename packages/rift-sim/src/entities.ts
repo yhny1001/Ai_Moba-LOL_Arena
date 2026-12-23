@@ -187,6 +187,7 @@ export interface Monster extends Body {
   zoneSide: Side | null; zoneUntil: number; zone: readonly Vec2[];
 }
 export interface Deployable extends Body {
+  rageUntil?: number; petShield?: Hero['temporaryShields'][number];
   visionLastSeen?: number; visionRemainder?: number; visionAccrued?: number; visionSettledAt?: number; baseWallDist?: number;
   trackedBy?: Side[]; revealedSide?: Side; revealedUntil?: number;
   type: 'ward' | 'summon'; side: Side; owner: Hero; kind: 'stealth' | 'control' | 'beacon' | 'herald' | CompanionKind;
@@ -206,6 +207,9 @@ export function blackShield(h: Hero, tick: number, controlAttempt?: RiftWorld) {
 }
 export function isGroveCamp(u: Unit | null): u is Monster {
   return u?.type === 'monster' && (u.homeSide !== null || u.kind === 'scuttle');
+}
+export function isEpicMonster(kind: Monster['kind']): boolean {
+  return kind === 'herald' || kind === 'baron' || kind === 'elemental_dragon' || kind === 'elder_dragon' || kind === 'voidgrubs';
 }
 
 export function lineupUsesLolRules(req: RiftRequest): boolean {

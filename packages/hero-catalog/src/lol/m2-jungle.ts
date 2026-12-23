@@ -25,7 +25,7 @@ export const m2Jungle = {
     'mid',
     {
       Q: (s) => s.direction('punch_flurry', {...s.snipe('physical', s.value('MinDashRange'), 725, 25, Math.round(s.value('MaxDamageMult') * 10000)),
-          selfSlowBps: s.value('SelfSlow')*100},
+          selfSlowBps: s.value('SelfSlow')*100, maxHoldTicks: 80 },
         s.charge(s.formula('physical', 'MaxDamageTooltip'), 725, 95, 15)),
       W: (s) => s.unit('punch_flurry', { ...s.mark('denting_blows', 3, 80,
         { kind: 'damage', damage: {...s.formula('physical', 'TotalDamageTooltip'),monsterCapByRank:s.values('MonsterDamageCap')} }), attackTrigger:'always', spellStacks:['Q'], range: 125 }),
@@ -118,9 +118,11 @@ export const m2Jungle = {
   }),
   graves: champion('graves_shotgun', 'heavy_cannon', 'gunpowder_shot', 'poke_adc', 'mid', {
     Q: (s) =>
-      s.direction('shoulder_cannon', s.line('physical', 140), s.blast(s.formula('physical', 'TotalDetonationDamage'), 200, 925, 20)),
-    W: (s) => s.point('place_ground', s.blast('magic', 200), s.zone('none', 200, 80, 10, { slowBps: 5000 })),
-    E: (s) => s.point('dash_lean', s.dash(425)),
-    R: (s) => s.direction('shoulder_cannon', s.line('physical', 160), s.vault(s.formula('physical', 'FalloffDamage'), 300)),
+      s.direction('shoulder_cannon', { ...s.line('physical', 140), canPierceTerrain: false },
+        s.blast(s.formula('physical', 'TotalDetonationDamage'), 200, s.range, 20)),
+    W: (s) => s.point('place_ground', s.blast('magic', s.value('SmokeRadius')),
+      s.zone('none', s.value('SmokeRadius'), s.ticks('SmokeDuration'), 10)),
+    E: (s) => s.point('dash_lean', s.dash(s.value('DashMaxDistance'))),
+    R: (s) => s.direction('shoulder_cannon', s.line('physical', 160), s.vault(s.formula('physical', 'FalloffDamage'), s.value('RKnockbackDistance'))),
   }),
 } satisfies LaneDesigns;

@@ -892,6 +892,10 @@ export class RiftWorld {
         mix(u.index); mix(u.airborneUntil); mix(u.forcedMove?.start ?? -1);
         if (this.modern) {
           if (u.type === 'summon' && u.resists) { label('resists'); mix(u.resists.armor); mix(u.resists.magicResist); }
+          if (u.type === 'summon' && u.rageUntil) { label('rage'); mix(u.rageUntil); }
+          if (u.type === 'summon' && u.petShield && u.petShield.expires > this.tick) {
+            label('petShield'); mix(u.petShield.amount); mix(u.petShield.expires);
+          }
           if (u.approachOnAttack) { label(u.approachOnAttack.side); mix(u.approachOnAttack.until); mix(u.approachOnAttack.range); }
         }
         if (this.lolRules && u.forcedMove) { mix(Number(u.forcedMove.hostile)); mix(Number(!!u.forcedMove.unitTargeted)); }

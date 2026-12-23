@@ -310,6 +310,10 @@ describe('replay pose, gear and HUD sampling', () => {
       if (type === 'ammo') expect(bar.rounds).toBe(3);
     }
     expect(new Set(colors).size).toBe(5);
+    const sett = { ...lineup.B1, slug: 'sett', resourceType: 'none' as const };
+    expect(resourceBar(sett, state).type).toBe('none');
+    expect(resourceBar(sett, state, undefined, 60).fraction).toBe(.6);
+    expect(resourceBar(sett, state, undefined, 100).color).not.toBe(resourceBar(sett, state, undefined, 60).color);
     expect(resourceBar(CATALOG[0]!, state).type).toBe('mana');
     expect(t.sample('R4', 12, 0.2)).toMatchObject({ blood: 4, silver: 2, charges: 'W·2', execute: 0.25 });
     expect(t.sample('R4', 27, 0.8)).toMatchObject({ blood: 5, silver: 2, execute: undefined });

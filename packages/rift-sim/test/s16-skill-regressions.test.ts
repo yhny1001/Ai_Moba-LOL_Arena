@@ -120,7 +120,7 @@ it('adds Camille R current-health damage only to attacks against her chosen targ
   expect(e.hp).toBe(other.hp - Math.floor(other.hp * 0.08));
 });
 
-it.each([[1, 50], [40, 67], [80, 85]])('releases Varus Q at tick %i for %i damage', (ticks, damage) => {
+it.each([[1, 50], [13, 67], [25, 85], [40, 85], [80, 0]])('releases or times out Varus Q at tick %i for %i damage', (ticks, damage) => {
   const { w, h, e } = statParityArena('varus', 'lux');
   e.stats.armor = 0;
   expect(w.skills.cast(h, { slot: 'Q', targetPos: e.position })).toBe(true);
@@ -147,6 +147,11 @@ it.each([['vi', 100], ['sion', 350], ['janna', 285]] as const)(
     expect(estimate(w, h, 'Q', e)).toBe(tap);
     advance(w, end - 1);
     expect([h.damageDealt, h.position]).toEqual([0, start]);
+    if (slug === 'vi') {
+      advance(w, 2);
+      expect(h.charge?.slot).toBe('Q');
+      expect(w.skills.cast(h, { slot: 'Q', targetPos: e.position })).toBe(true);
+    }
     advance(w, 10);
     expect(h.damageDealt).toBe(fullBase + (slug === 'sion' ? Math.floor(h.stats.attackDamage * 2.4) : 0));
     if (slug === 'vi') {

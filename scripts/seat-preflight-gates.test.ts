@@ -7,10 +7,41 @@ import {
   withClosingModule,
 } from '../packages/sandbox/src/index.js';
 import {
+  createRecallLoopAudit,
   formatStaticIssues,
   probeSeatWorkspaceLiveSim,
   staticCheckWorkspace,
 } from './seat-preflight-gates.js';
+
+it('reports only repeated completed returns after leaving shop, including after minute 35', () => {
+  const audit = createRecallLoopAudit();
+  let tick = 42000;
+  const frames = (n: number, channel: boolean, shop = false) => {
+    for (let i = 0; i < n; i++) audit.observe(tick++, channel, shop);
+  };
+  const visit = (duration: number, gap = 12) => {
+    frames(duration, true);
+    frames(1, false, true);
+    frames(gap - 1, false);
+  };
+  visit(160);
+  visit(80);
+  visit(80);
+  expect(audit.loops).toEqual([]);
+  visit(160);
+  visit(160, 21);
+  expect(audit.loops).toEqual([{ startTick: 42172, endTick: 42688, returns: 4, channelTicks: 480 }]);
+  visit(80);
+  visit(80);
+  frames(10, true);
+  frames(1, false);
+  visit(80);
+  visit(80);
+  tick += 100; // dead frames omitted by the replay reader
+  visit(80);
+  visit(80);
+  expect(audit.loops).toHaveLength(1);
+});
 
 describe('Pre-match 3-gate seat preflight checks', () => {
   it('Gate 1 passes LOL baseline with zero false positives', () => {

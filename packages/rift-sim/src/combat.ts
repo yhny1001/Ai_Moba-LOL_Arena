@@ -1,4 +1,4 @@
-import { frozenValue } from './frozen-numbers.js';
+import { frozenCalculation, frozenValue } from './frozen-numbers.js';
 import { cancelHomeguard, updateHomeguard } from './homeguard.js';
 import { clearWardVision } from './vision-score.js';
 import { channelControlled } from './hooks/channel.js';
@@ -80,7 +80,8 @@ export function mitigated(source: Hero | null, target: Unit, raw: number, type: 
     if ((target.type === 'hero' && target.corrosionUntil > tick) || target.type === 'minion') negativeResistance = Math.min(0, resist);
     if (!ignoresPenetration) {
       const pctPen = Math.max(source?.items.magicPenBps ?? 0, extraPen?.magicPenBps ?? 0);
-      resist = resist * (1 - pctPen / 10000) - (source?.items.magicPen ?? 0);
+      const innatePen = source?.hooks?.magicPenetrationBps?.(source, tick) ?? 0;
+      resist = resist * (1 - pctPen / 10000) * (1 - innatePen / 10000) - (source?.items.magicPen ?? 0);
     }
   }
   if (source?.spec.damageDealtBps) raw *= source.spec.damageDealtBps / 10000;
@@ -348,7 +349,9 @@ export function basicAttack(w: RiftWorld, h: Hero, target: Unit, opening: Damage
   const landedImpact = impactHook && canReceiveOnHit(target, w.tick) && (target.type !== 'structure' || vulnerable(target));
   const damageBefore = target.type === 'hero' ? target.healthDamageTaken : 0;
   const structure = target.type === 'structure' ? structureAttack(h) : undefined;
-  const power = structure?.power ?? h.stats.attackDamage, lolStruct = h.lolRules && target.type === 'structure';
+  const smash = h.lolRules && !structure && h.spec.slug === 'galio' && h.passiveAt <= w.tick;
+  const power = structure?.power ?? (smash ? Math.round(frozenCalculation(h, 'P', 'TotalDamage')) : h.stats.attackDamage);
+  const lolStruct = h.lolRules && target.type === 'structure';
   let raw = power;
   if (target.type === 'hero' && h.spec.slug === 'kled' && h.stacks.dismounted)
     raw *= 1 - (h.stacks.attackPenalty ?? 0) / 10000;
@@ -409,7 +412,14 @@ export function basicAttack(w: RiftWorld, h: Hero, target: Unit, opening: Damage
   const empoweredPower = attack?.empower && h.hooks?.empoweredAttackDamage?.(w, h, target, attack.empower);
   const empoweredType = typeof empoweredPower === 'number' ? 'magic' : empoweredPower?.type;
   if (empoweredPower != null) raw += (typeof empoweredPower === 'number' ? empoweredPower : empoweredPower.amount) - power;
-  const dealt = w.damage(h, target, raw * (attack?.damageRatio ?? 1), empoweredType ?? (structure?.magic ? 'magic' : 'physical'), 'attack');
+  let spiritBlade = 0;
+  if (h.lolRules && h.spec.slug === 'yone' && !lolStruct) {
+    if (h.stacks.spiritBlade) spiritBlade = Math.min(raw, basicAttackDamage * frozenValue(h, 'P', 'MagicDamageSplit'));
+    h.stacks.spiritBlade = h.stacks.spiritBlade ? 0 : 1;
+  }
+  const ratio = attack?.damageRatio ?? 1;
+  let dealt = w.damage(h, target, (raw - spiritBlade) * ratio, empoweredType ?? (structure?.magic || smash ? 'magic' : 'physical'), 'attack');
+  if (spiritBlade && target.hp) dealt += w.damage(h, target, spiritBlade * ratio, 'magic', 'effect');
   if (lolStruct && dealt && target.hp && target.overgrowthActive && target.overgrowthReadyAt !== undefined &&
       w.space.nearest(target.position, 900, siegeSupport, h.side)) {
     const sumMinus5 = w.teams[h.side].reduce((total, hero) => total + hero.level, 0) - 5;
@@ -761,13 +771,23 @@ export function dealDamage(w: RiftWorld, source: Unit | null, target: Unit, raw:
     if (target.stasis <= t) target.spellShieldReady = t + 800;
     return 0;
   }
-  if (w.lolRules && ((target.type === 'ward' && hit !== 'attack') ||
+  if (w.lolRules && ((target.type === 'ward' && (hit !== 'attack' || (target.owner.spec.slug === 'jarvan_iv' && target.castSlot === 'E'))) ||
       (target.type === 'minion' && isTeleportAnchoredMinion(w, target)) ||
       (target.type === 'monster' && pitMonsterRetired(w, target)))) return 0;
   if (source && hit === 'attack') source.exposed = t;
   const fixedSmite = hit === 'smite';
   if (fixedSmite) hit = 'effect';
   let amount = hit === 'deferred' || fixedSmite ? raw : incomingDamage(w, source, h, target, raw, type, hit, cast);
+  if (target.type === 'summon' && target.petShield && amount > 0) {
+    const layer = target.petShield;
+    if (layer.expires > t && layer.amount > 0) {
+      const absorbed = Math.min(layer.amount, amount);
+      amount -= absorbed;
+      layer.amount -= absorbed;
+      if (source) layer.onDamage?.(source, hit);
+    }
+    if (!layer.amount || layer.expires <= t) delete target.petShield;
+  }
   // One companion strike per second, shared across the owner's targets and multi-hit spells.
   let petHeal = 0;
   if (w.lolRules && target.type === 'monster' && source?.type === 'hero' && amount > 0 && (hit === 'attack' || hit === 'spell' || allowJunglePet)) {
@@ -1596,7 +1616,8 @@ function projectileContactTick(firstStep: number, from: Vec2, to: Vec2, speed: n
 export function estimate(w: RiftWorld, h: Hero, slot: SkillSlot | 'AA', u: Unit, executionTick = w.tick): number {
   if (u.marks.force_of_will || w.untargetableFrom(u, h) || (w.lolRules && h.hooks?.channelGrove && isGroveCamp(u))) return 0;
   if (slot === 'R' && (h.spec.slug === 'veigar' || h.spec.slug === 'syndra') && u.type !== 'hero') return 0;
-  if (h.lolRules && u.type === 'ward') return slot === 'AA' && h.blinded <= executionTick ? (h.passives.has('blackout') ? 3 : 1) : 0;
+  if (h.lolRules && u.type === 'ward') return slot === 'AA' && h.blinded <= executionTick &&
+    !(u.owner.spec.slug === 'jarvan_iv' && u.castSlot === 'E') ? (h.passives.has('blackout') ? 3 : 1) : 0;
   if (slot === 'AA') {
     if (h.lolRules && (h.blinded > executionTick || h.polymorphed > executionTick || h.suppressed > executionTick)) return 0;
     if (h.lolRules && h.spec.slug === 'zeri' && u.type !== 'structure') {
@@ -1604,7 +1625,11 @@ export function estimate(w: RiftWorld, h: Hero, slot: SkillSlot | 'AA', u: Unit,
       return projectedDamage(w, h, u, zap.amount, zap.type, false);
     }
     const structure = u.type === 'structure' ? structureAttack(h) : undefined;
-    const attack = projectedDamage(w, h, u, structure?.power ?? h.stats.attackDamage, structure?.magic ? 'magic' : 'physical', true) +
+    const smash = h.lolRules && !structure && h.spec.slug === 'galio' && h.passiveAt <= executionTick;
+    const power = structure?.power ?? (smash ? Math.round(frozenCalculation(h, 'P', 'TotalDamage')) : h.stats.attackDamage);
+    const attack = projectedDamage(w, h, u, power, structure?.magic || smash ? 'magic' : 'physical', true) +
+      (h.lolRules && !structure && h.spec.slug === 'varus' && h.skills.W.rank
+        ? projectedDamage(w, h, u, Math.round(frozenCalculation(h, 'W', 'OnHitDamage', u)), 'magic', false) : 0) +
       (h.lolRules ? s16EstimateAutoBonus(h, u, executionTick, (raw, type, atk) => projectedDamage(w, h, u, raw, type, atk)) : 0);
     if (!h.lolRules || !attack) return attack;
     const pet = u.type === 'monster' && h.summoners.some(s => s.spell === 'smite');

@@ -609,7 +609,23 @@ export const sett: ChampionHooks = {
   canCast(_w,h,slot,target) {
     return slot !== 'R' || (target?.type === 'hero' && target.side !== h.side);
   },
-  cast(w,h,slot) {
+  cast(w,h,slot,target,token) {
+    if (slot === 'R' && target?.type === 'hero') {
+      const p = h.spec.kit.R.primitives[0]!;
+      if (p.id !== 'P20' || target.dash?.unstoppable || w.skills.resisted(target,token) ||
+          blackShield(target,w.tick,w) || target.hooks?.controlImmune?.(w,target)) {
+        token.cancelled = true;
+        return;
+      }
+      const duration = p.castDelayTicks + p.dashTicks + 1;
+      hardControl(w,h,target,'suppress',duration);
+      target.revealedUntil = Math.max(target.revealedUntil,w.tick+duration);
+      target.forcedMove = null;
+      w.displaced.delete(target);
+      // First close the gap. The leap starts from the victim, not Sett's original position.
+      h.dash = {end:{...target.position}, track:target, remaining:p.castDelayTicks, through:true, unstoppable:true,
+        hit:new Set(), rank:h.skills.R.rank, token};
+    }
     if (slot === 'Q') h.stacks.knuckleDown = w.tick + Math.round(20*frozenValue(h,'Q','MSDuration'));
     if (slot !== 'W') return;
     const grit = h.stacks.grit ?? 0;
@@ -655,19 +671,19 @@ export const sett: ChampionHooks = {
       for (const u of foes) {
         if (!w.skills.hit(h,u,p.damage,rank,token) || !u.hp) continue;
         forceMove(w,h,u,toward(origin,u.position,Math.min(h.radius+u.radius,Math.sqrt(distance2(origin,u.position)))),p.pullTicks);
+        slow(w,u,Math.round(10000*frozenValue(h,'E','SlowAmount')),Math.round(20*frozenValue(h,'E','SlowDuration')),h);
         if (both) hardControl(w,h,u,'stun',Math.round(20*frozenValue(h,'E','StunDuration')));
-        else slow(w,u,Math.round(10000*frozenValue(h,'E','SlowAmount')),Math.round(20*frozenValue(h,'E','SlowDuration')),h);
       }
       return true;
     }
     if (token.slot !== 'R' || p.id !== 'P20') return;
-    if (target?.type !== 'hero' || !target.hp || target.dash?.unstoppable || blackShield(target,w.tick,w) ||
-      w.skills.resisted(target,token)) return true;
+    if (target?.type !== 'hero' || !token.origin) return true;
     const until = w.tick+p.dashTicks+1;
-    hardControl(w,h,target,'suppress',p.dashTicks+1);
-    if (target.suppressed < until) return true;
-    target.forcedMove = null; w.displaced.delete(target);
-    const end = w.nav.landing(origin,toward(origin,aimOrHeading(h,origin,target.position),frozenValue(h,'R','DistancePastFirstHit')),true);
+    if (target.hp && target.suppressed < until) return true;
+    const direction = aimOrHeading(h,token.origin,target.position);
+    const forward = { x: origin.x + direction.x - token.origin.x, y: origin.y + direction.y - token.origin.y };
+    const end = w.nav.landing(origin,toward(origin,forward,frozenValue(h,'R','DistancePastFirstHit')),true);
+    if (target.hp) w.place(target, h.position);
     const base = skillPower(h,p.damage,rank,target);
     const damage = {...ZERO_PHYSICAL_DAMAGE,base};
     const center = frozenValue(h,'R','CraterSweetSpotRadius');
@@ -675,7 +691,7 @@ export const sett: ChampionHooks = {
     h.dash = {end,remaining:p.dashTicks,through:true,unstoppable:true,rank,token,hit:new Set(),captive:target,
       landing:()=>{
         if (target.suppressed===until) target.suppressed=w.tick;
-        h.castLockUntil = w.tick;
+        h.castLockUntil = w.tick + 5;
         for (const u of w.enemiesIn(h,h.position,p.radius)) {
           const d = Math.sqrt(distance2(h.position,u.position));
           const scale = 1 - Math.min(1,Math.max(0,(d-center)/(p.radius-center)))*frozenValue(h,'R','CraterEdgeDamageReduction');
@@ -685,6 +701,7 @@ export const sett: ChampionHooks = {
       }};
     return true;
   },
+  controlImmune(_w,h) { return h.dash?.token.slot === 'R'; },
   attackReach(w, h) {
     if (!h.lolRules) return undefined;
     if ((h.stacks.right_punch ?? 0) > 0 && (h.stacks.right_punch_until ?? 0) > w.tick) {
@@ -1254,7 +1271,7 @@ function starfall(w: RiftWorld, h: Hero, p: Part<'P20'>, aim: Vec2, rank: number
   setStasis(w, h, until);
   const start = toward(center, origin, 3 * radius), end = toward(center, origin, -radius);
   const field = w.skills.field(h, p.id, center, { shape: 'circle', center, radius }, until);
-  field.slot = 'R'; w.skills.fields.push(field);
+  field.slot = 'R'; field.token = token; w.skills.fields.push(field);
   w.later(20, () => {
     if (!h.hp) return;
     const spear = { ...ZERO_PHYSICAL_DAMAGE, base: Math.round(frozenCalculation(h, 'Q', 'HoldDamageCalc', undefined, Math.max(1, h.skills.Q.rank))) };
@@ -1287,7 +1304,7 @@ export const pantheon: ChampionHooks = {
   armorPenetrationBps(h) {
     return h.skills.R.rank ? Math.round(10000 * frozenValue(h, 'R', 'ArmorPenetration')) : 0;
   },
-  forcedTarget(_w, h) { if (aegis.has(h) || h.charge || h.dash?.token.slot === 'W') return null; },
+  attackLocked(_w, h) { return aegis.has(h) || !!h.charge || h.dash?.token.slot === 'W'; },
   tick(w, h) {
     const token = chargingSpear.get(h);
     if (token && !h.charge) cancelSpear(w, h, token);

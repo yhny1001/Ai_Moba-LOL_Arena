@@ -2115,6 +2115,22 @@ export class TacticalCommsFx {
           this.accent(p, .22, marks.icebreaker ? 0xf2ffff : 0x78d3ff, 'hexDome');
         if (marks.explosive_charge !== undefined)
           this.circle(p,.18,0xff7935,'arc',t * .09);
+        const own = marks.mortal_will ?? marks.pyromania ?? marks.clean_cuts;
+        if (own) {
+          const tint = marks.mortal_will ? (own === 5 ? 0xff4b29 : 0xffc154)
+            : marks.pyromania ? (own === 4 ? 0xff6233 : 0xffb269) : 0xdba4ff;
+          for (let i = 0; i < own; i++)
+            this.put('crystal',this.offset(p,(i-(own-1)/2)*.066,.09,-.19),this.size.set(.027,.038,.027),tint);
+        }
+        let row = 0;
+        for (const key of ['blight','taste','denting_blows'] as const) {
+          const count = marks[key];
+          if (!count) continue;
+          const color = key === 'blight' ? 0xcf63ff : key === 'taste' ? 0x67fbb8 : 0xff739c;
+          for (let i = 0; i < count; i++)
+            this.put('crystal',this.offset(p,(i-(count-1)/2)*.077,.10,.18+row*.072),this.size.set(.03,.045,.03),color);
+          row++;
+        }
         for (const key of ['explosive_charge','concussive_blows','sejuani_frost'] as const) {
           const count = Math.min(4, marks[key] ?? 0);
           const color = key === 'explosive_charge' ? 0xff883e : key === 'concussive_blows' ? 0x57defe : 0xc9b8ff;
@@ -2130,7 +2146,7 @@ export class TacticalCommsFx {
       let genericSeat: SeatId | undefined;
       if (statMarks) {
         for (const [name, m] of Object.entries(statMarks)) {
-          if (t >= m.expiresTick || m.stacks <= 0) continue;
+          if (t >= m.expiresTick || m.stacks <= 0 || name === 'blight' || name === 'denting_blows' || name.startsWith('taste_')) continue;
           const k = markKind(champions[m.sourceSeat], name);
           if (k === 'silver') silver = Math.max(silver, Math.min(3, m.stacks));
           else if (k === 'blood') blood = Math.max(blood, Math.min(5, m.stacks));
@@ -2142,7 +2158,7 @@ export class TacticalCommsFx {
       }
       if (!silver && !blood && !genericStacks && entityId) {
         const recentProc = index.window(index.procs, t - 18, t).reverse().find(pr => pr.targetId === entityId);
-        if (recentProc && !['essence_flux','explosive_charge','sejuani_frost','concussive_blows','icebreaker'].includes(recentProc.markId)) {
+        if (recentProc && !['essence_flux','explosive_charge','sejuani_frost','concussive_blows','icebreaker','blight','denting_blows'].includes(recentProc.markId)) {
           genericStacks = Math.min(3, Math.max(1, recentProc.stacks));
           genericSeat = recentProc.sourceSeat;
         }
@@ -2393,6 +2409,8 @@ export class TacticalCommsFx {
       if (theme) palette = { ...palette, core: elementThemes[theme].core, accent: elementThemes[theme].accent };
       const contacts = bindings.casts.get(e);
       if (signature) {
+        if (signature === 'galio_arrival' && index.window(index.replay.events, e.tick, t).some(event =>
+          event.kind === 'channel_interrupted' && event.seatId === e.seatId && event.startedTick === e.tick)) continue;
         if (signature === 'ezreal_barrage') {
           // Cast records only wind up the bow. Only a recorded missile can draw a travelling wave.
           if (age >= signatureLife(signature, skill) || actor?.hp === 0) continue;
@@ -2547,6 +2565,10 @@ export class TacticalCommsFx {
         windup += p.castDelayTicks;
         if (hasMissile && (p.id === 'P01' || p.id === 'P02' || p.id === 'P03' || p.id === 'P11' ||
           p.id === 'P16' && p.effect.kind === 'beam')) continue;
+        if (spellId === 'galioQ' && p.id === 'P19') continue;
+        if ((spellId === 'xayahE' || spellId === 'varusR') && p.id === 'P12') continue;
+        if (spellId === 'tahmkenchW' && p.id === 'P07') continue;
+        if (spellId === 'pantheonR' && p.id === 'P20') continue;
         if ((p.id === 'P18' || p.id === 'P19' || p.id === 'P09' || p.id === 'P13') && fields.has(e.seatId + p.id)) continue;
         if (p.id === 'P04') {
           if (earlyDetonateTick !== undefined && t >= earlyDetonateTick) continue;
@@ -2638,10 +2660,14 @@ export class TacticalCommsFx {
       const palette=theme ? {...base,core:elementThemes[theme].core,accent:elementThemes[theme].accent} : base;
       const g=e.geometry, tint=palette.core;
       const cue = fieldCue(e.primitiveId);
-      if (cue && g.shape === 'circle') {
+      if (g.shape === 'circle' && e.sourceCast?.slot === 'R' && (e.primitiveId === 'P12' || e.primitiveId === 'P20')) {
+        this.controlField(vec(g.center),g.radius / 1000,palette);
+      } else if (cue && g.shape === 'circle') {
         if (cue === 'empower') this.empower(vec(states[index.heroes[e.owner]] ?? s), t, g.radius / 1000, palette);
         else {
-          const moving = SKILL_SLOTS.some(k => champions[e.owner].kit[k].primitives.some(p => p.id === 'P19' && p.followCaster));
+          const kit = champions[e.owner].kit;
+          const moving = (e.sourceCast?.slot === 'Q' && championKey(champions[e.owner]) === 'galio') ||
+            SKILL_SLOTS.some(k => kit[k].primitives.some(p => p.id === 'P19' && p.followCaster));
           this.controlField(vec(moving ? s : g.center), g.radius / 1000, palette);
         }
       } else if (g.shape === 'wall') {

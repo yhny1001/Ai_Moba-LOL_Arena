@@ -5,7 +5,7 @@ import type { LaneDesigns } from './spell-design.js';
 
 export const m4Top = {
   ambessa: champion('ambessa_drakehound_chainblades', 'dual_agile', 'wind_steel', 'skirmisher_wind', 'mid', {
-    Q: (s) => s.direction('sweep_wide', s.cone('physical', 375, 90)),
+    Q: (s) => s.direction('sweep_wide', s.cone('physical', 375, 180)),
     W: (s) => s.self('place_ground', s.blast('physical', 325, 0)),
     E: (s) => s.self('spin_360', s.ring('physical', 325, 125, 7500)),
     R: (s) => s.point('unstoppable_ram', s.charge('physical', 1250, 160, 12)),

@@ -255,17 +255,25 @@ describe('generated S16 ability decisions in a live match', () => {
     } finally { await close(); }
   });
 
-  it.each([80, 530])('releases a rescued ally at the fountain after a pickup %i units from home', async (offset) => {
+  it.each([80, 200, 530])('respects local Devour range and releases allies next to the moving carrier (%i offset)', async (offset) => {
     const { w, h, e, ally, turn, close } = encounter('tahm_kench', { R: 1 }, { injuredAlly: true });
     try {
       const home = RIFT_MAP_SPEC.bases.blue.fountain.center;
       w.place(h, home); w.place(ally, { x: home.x + offset, y: home.y + 85 });
       w.place(e, { x: home.x + 220, y: home.y + 230 }); w.fog.refresh();
+      if (offset === 530) {
+        expect(turn().accepted).not.toContain('R');
+        expect(h.carrying).toBeUndefined();
+        return;
+      }
       expect(turn().accepted).toContain('R');
       expect(h.carrying).toBe(ally);
-      for (let i = 0; i < 65 && h.carrying; i++) turn();
+      for (let i = 0; i < 19; i++) turn();
+      expect(h.carrying).toBe(ally);
+      for (let i = 0; i < 46 && h.carrying; i++) turn();
       expect(h.carrying).toBeUndefined();
-      expect(w.inFountain(ally)).toBe(true);
+      expect(Math.hypot(h.position.x - ally.position.x, h.position.y - ally.position.y)).toBeLessThanOrEqual(300 + ally.radius);
+      expect(ally.shield).toBeGreaterThan(0);
     } finally { await close(); }
   });
 

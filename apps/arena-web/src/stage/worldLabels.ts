@@ -138,7 +138,12 @@ export function resourceBar(
   hero: ChampionProfile,
   state?: ReplayFrameState,
   stats?: HeroStatus & { maxMana?: number },
+  gritPercent?: number,
 ) {
+  if (gritPercent !== undefined && championKey(hero) === 'sett') {
+    const fraction = clamp(gritPercent / 100, 0, 1);
+    return { type: 'fury' as const, color: fraction === 1 ? '#ff6344' : '#ffc754', fraction, rounds: undefined };
+  }
   const type = stats?.resourceType ?? hero.resourceType ?? 'mana';
   const cap = { ammo: hero.lolChampionKey === '104' ? 2 : 4, energy: 200, fury: 100,
     courage: 100, ferocity: 4, crimson_rush: 2, none: 0, mana: stats?.maxMana ?? hero.baseStats.mana };

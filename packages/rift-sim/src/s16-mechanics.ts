@@ -86,7 +86,8 @@ export function hardControl(w: RiftWorld, source: Hero, u: Unit, kind: HardContr
       case 'polymorph': u.polymorphed = Math.max(u.polymorphed, until); refresh(u, t); break;
     }
     u.attackAt = u.recallAt = u.teleportStart = u.teleportAt = 0;
-    u.teleportTarget = u.attackTarget = u.charge = u.dash = null;
+    u.teleportTarget = u.attackTarget = u.charge = null;
+    if (!u.dash?.unstoppable) u.dash = null;
     u.direction = u.destination = null; u.path = [];
   } else return;
   w.recorder?.combat?.control(source, u, kind === 'stun' ? 'stunned' : kind === 'root' ? 'rooted' :

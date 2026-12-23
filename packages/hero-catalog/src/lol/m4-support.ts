@@ -17,9 +17,11 @@ export const m4Support = {
   }, { passive: () => on('on_attack', { kind: 'heal_or_shield', mode: 'heal', amount: 37, durationTicks: 0 }, 600) }),
   tahm_kench: champion('tahm_kench_signature', 'tower_shield', 'stone_quake', 'hook_engage', 'balanced', {
     Q: (s) => s.direction('aa_shoot_recoil', s.shot('magic', 110), s.aid('heal', 'BaseHeal', 1, 0)),
-    W: (s) => s.point('dash_lean', s.dash(1000), s.blast('magic', 275, 0, 8, 18)),
+    W: (s) => s.point('dash_lean', s.dash(s.range), s.blast('magic', 275, s.range, s.ticks('AoEDelayFromChannelStart'), s.ticks('KnockUpDuration'))),
     E: (s) => s.self('summon_raise', s.form('thick_skin', { durationTicks: s.ticks('ShieldDuration') })),
-    R: (s) => ({ ...s.unit('channel_aoe_burst', { ...s.tether(s.ticks('EnemyDuration')), controlKind: 'suppress' }, s.pop('devour', s.ticks('EnemyDuration'), 0, 'magic')), cooldownTicksByRank: s.ticksByRank('DataCooldown') }),
+    // Keep the raw range in the snapshot. Direct casts use the tether's local reach, Q handles remote contact.
+    R: (s) => ({ ...s.unit('channel_aoe_burst', { ...s.tether(s.ticks('EnemyDuration'), 1, 250), controlKind: 'suppress' },
+      s.pop('devour', s.ticks('EnemyDuration'), 0, 'magic')), cooldownTicksByRank: s.ticksByRank('DataCooldown') }),
   }),
   taric: champion('taric_signature', 'staff_orb', 'holy_bloom', 'enchanter', 'balanced', {
     Q: (s) => s.self('support_bless', s.aid('heal', 'HealingPerStackBase', 325, 0, 'HealingPerStack')),

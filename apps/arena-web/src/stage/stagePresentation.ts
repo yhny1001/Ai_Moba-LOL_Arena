@@ -268,6 +268,8 @@ export class StagePresentation {
       const poseTick = frozen ?? t;
       if (ball?.held) this.yaw[id] = ball.yaw;
       const action = dead ? undefined : this.poses.layered(id,hero,poseTick,frozen !== undefined ? 0 : dt,s,states,this.yaw[id],movement,hits);
+      const grabbed = latest(this.index.statuses[id], t)?.markStacks?.carried_by_sett;
+      if (grabbed && action && !dead) action.lift = Math.max(action.lift, .4);
       if (ball?.held && action) {
         action.input.binding = undefined;
         action.input.gait = ball.age < 45 ? 'run_normal' : 'sprint_lean';
@@ -275,7 +277,7 @@ export class StagePresentation {
         action.lift = 0;
       }
       const pose: HeroPose = { state: s, position, visible, yaw: this.yaw[id], opacity: this.faded[id] * (spirit ? .52 : 1 - collapse * collapse), spirit: !!spirit,
-        egg: !!eggForm, split: !!splitForm, frenzy: !!frenzyForm, stasis, dead, collapse, layered: action, lift: action?.lift ?? 0,
+        egg: !!eggForm, split: !!splitForm, frenzy: !!frenzyForm, stasis, dead, collapse, layered: action, lift: action?.lift ?? (grabbed && !dead ? .4 : 0),
         snowball: ball, mount: championKey(hero) === 'kled' ? kledMount(this.index, id, t, s) : undefined,
         crowd: view.pressureAt(p.x, p.z) };
       if (poseHeight) pose.lift = poseHeight(id,pose,jumped);
@@ -301,7 +303,7 @@ export class StagePresentation {
       return { ...heroVitals(s?.hp ?? 0, s?.shield ?? 0, stats?.maxHp ?? this.champions[id].baseStats.health,
         hits.filter(hit => hit.seat === id), t, lagTicks), cc, statusBadges: statusBadges(bits),
         stunned: !!(bits & (B.STUNNED | B.AIRBORNE)) && heroes[id]?.stasis === undefined, level: stats?.level ?? 1,
-        mount: heroes[id]?.mount, resource: resourceBar(this.champions[id],s,stats),
+        mount: heroes[id]?.mount, resource: resourceBar(this.champions[id],s,stats,latest(this.index.statuses[id], t)?.markStacks?.grit_percent),
         marks:this.marks.sample(id,t,(s?.hp ?? 0)/(stats?.maxHp ?? this.champions[id].baseStats.health)) };
     });
     const worldBars: WorldBar[] = [];

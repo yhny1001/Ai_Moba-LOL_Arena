@@ -98,6 +98,12 @@ export function advanceCompanion(w: RiftWorld, d: Deployable) {
   if (kind === 'pet') {
     const owner = d.owner;
     const laneConvert = owner.spec.slug === 'belveth';
+    const tibbers = owner.spec.slug === 'annie';
+    if (tibbers && d.rageUntil) {
+      const left = Math.max(0, d.rageUntil - w.tick);
+      d.speed = 23 + Math.round(23 * left / 60);
+      if (!left) { d.period = 20; delete d.rageUntil; }
+    }
     if (w.lolRules && !laneConvert && !owner.hp) {
       // Un-varianted Tibbers gets a brief localized post-mortem rage burnout (~4s max) so he never outlives Annie's respawn.
       if (!d.variant) {
@@ -109,13 +115,14 @@ export function advanceCompanion(w: RiftWorld, d: Deployable) {
           u => u.side !== d.side && u.type !== 'structure' && canTargetCamp(w, d, u) && w.fog.visible(d.side, u),
         );
         if (revenge) {
-          if (distance2(d.position, revenge.position) > (d.range + revenge.radius) ** 2) w.walkUnit(d, revenge.position, 26);
+          if (distance2(d.position, revenge.position) > (d.range + revenge.radius) ** 2) w.walkUnit(d, revenge.position, d.speed ?? 26);
           else if (w.tick >= d.nextAttack) {
             face(d, revenge.position);
             w.damage(d, revenge, d.damage, d.damageType, 'attack');
             d.nextAttack = w.tick + d.period;
           }
         }
+        if (tibbers) owner.hooks?.companion?.(w, d);
         return;
       }
       d.hp = 0;
@@ -123,9 +130,16 @@ export function advanceCompanion(w: RiftWorld, d: Deployable) {
     }
     if (w.lolRules && !laneConvert && distance2(d.position, owner.position) > 1350 ** 2) {
       d.target = null;
+      if (tibbers) d.destination = undefined;
       w.place(d, w.nav.landing(owner.position, toward(owner.position, d.position, 140), true));
     }
-    const target = w.space.nearest(
+    if (tibbers && d.destination) {
+      owner.hooks?.companion?.(w, d);
+      return;
+    }
+    if (tibbers && d.target && (!d.target.hp || w.untargetableFrom(d.target, owner) ||
+        distance2(d.target.position, owner.position) > 1150 ** 2 || !w.fog.visible(d.side, d.target))) d.target = null;
+    const target = (tibbers && d.target) || w.space.nearest(
       d.position,
       1000,
       u =>
@@ -136,7 +150,7 @@ export function advanceCompanion(w: RiftWorld, d: Deployable) {
         w.fog.visible(d.side, u),
     );
     if (target) {
-      if (distance2(d.position, target.position) > (d.range + target.radius) ** 2) w.walkUnit(d, target.position, 23);
+      if (distance2(d.position, target.position) > (d.range + target.radius) ** 2) w.walkUnit(d, target.position, tibbers ? d.speed ?? 23 : 23);
       else if (w.tick >= d.nextAttack) { face(d, target.position); w.damage(d, target, d.damage, d.damageType, 'attack'); d.nextAttack = w.tick + d.period; }
     } else if (owner.hp > 0 && distance2(d.position, owner.position) > 220 ** 2 && (!laneConvert || distance2(d.position, owner.position) <= 1350 ** 2)) {
       w.walkUnit(d, owner.position, 24);

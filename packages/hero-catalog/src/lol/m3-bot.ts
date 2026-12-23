@@ -21,7 +21,7 @@ export const m3Bot = {
     E: (s) =>
       s.direction(
         'card_flick',
-        s.line(s.formula('physical', 'FeatherDamage'), 100),
+        { ...s.line(s.formula('physical', 'FeatherDamage'), 100), projectileSpeed: 200 },
         s.tether(25)
       ),
     R: (s) => s.direction('high_arc_pounce', s.cone('physical', 1100, 65)),

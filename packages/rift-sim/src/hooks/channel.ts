@@ -45,12 +45,14 @@ export function watchChannel(w: RiftWorld, h: Hero, token: CastToken, end: numbe
     token.cancelled = true;
     if (state && state.activeUntil === end) delete state.activeUntil;
     if (h.castLockUntil === end) h.castLockUntil = w.tick;
-    if (slot && w.request.recordReplay && w.tick < end)
+    // Control resolved earlier on the release tick can still cancel the landing.
+    if (slot && w.request.recordReplay && w.tick <= end)
       w.emit({ kind: 'channel_interrupted', tick: w.tick, position: h.position, startedTick: start, seatId: h.seatId, slot, reason });
     onCancel?.();
   };
+  let completed = false;
   const check = () => {
-    if (token.cancelled || w.tick === start) return;
+    if (completed || token.cancelled || w.tick === start) return;
     if (!h.hp) { cancel('death'); return; }
     if (state && state.activeUntil !== end) {
       token.cancelled = true;
@@ -61,6 +63,8 @@ export function watchChannel(w: RiftWorld, h: Hero, token: CastToken, end: numbe
     const voluntary = !passiveWindow || (w.tick >= passiveWindow.voluntaryFrom && w.tick < passiveWindow.voluntaryUntil);
     const move = movementCancels && voluntary && w.moveIntent(h);
     if (move && (move.x || move.y)) cancel('move');
+    // The release can start a new stage before the scheduled monitor runs on the same tick.
+    if (w.tick >= end) completed = true;
   };
   if (movementCancels) cancellable.set(h, { end, voluntaryFrom:start+1, voluntaryUntil:end, ...passiveWindow, cancel });
   token.checkChannel = check;

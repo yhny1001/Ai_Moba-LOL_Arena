@@ -207,7 +207,10 @@ describe('Patch 16.23.1 classic roster', () => {
       expect(Boolean(zone.followCaster), slug).toBe(slug !== 'corki');
     }
     const galio = requireLolChampion('galio').kit.Q.primitives;
-    expect(galio.find(p => p.id === 'P04')?.damage).toMatchObject({ base: 70, abilityPowerBps: 7000 });
+    expect(galio.find(p => p.id === 'P02')).toMatchObject({
+      castDelayTicks: 5, projectileSpeed: 70, width: 120, damage: { base: 70, abilityPowerBps: 7000 },
+    });
+    expect(galio.some(p => p.id === 'P04')).toBe(false);
     expect(galio.find(p => p.id === 'P19')?.damage).toMatchObject({ base: 0, abilityPowerBps: 0, targetMaxHealthBpsByRank: Array(5).fill(200) });
     expect(requireLolChampion('kennen').kit.R.primitives[0]).toMatchObject({ followCaster: true, damage: { base: 40, abilityPowerBps: 2500 } });
   });

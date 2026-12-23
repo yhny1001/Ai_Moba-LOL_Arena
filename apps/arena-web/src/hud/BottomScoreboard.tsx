@@ -55,7 +55,7 @@ export function readHudSeat(index: ReplayIndex, id: SeatId, champ: ChampionProfi
   }));
   return {
     mount: championKey(champ) === 'kled' && state?.hp ? kledMount(index, id, t, state) : undefined,
-    resource:resourceBar(champ,state,stats),
+    resource:resourceBar(champ,state,stats,latest(index.statuses[id], t)?.markStacks?.grit_percent),
     id, champ, index, t, keystone, secondaryTree, family: index.replay.header.roster[id].family, state, stats, level, kda, spells, abilities, combat,
     face: index.face(id, t, state?.hp ?? maxHp, maxHp),
     ultimateReady: ultimate.rank > 0 && !ultimate.remaining && state?.pose !== 'dead',

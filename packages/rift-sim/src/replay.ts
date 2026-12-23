@@ -9,7 +9,7 @@ import { coordinate, distance2 } from './navigation.js';
 import { CombatLog } from './contributions.js';
 
 type EntitySpec = MatchReplayPackage['entities'][number];
-const visibleMarks = ['essence_flux', 'explosive_charge', 'concussive_blows', 'sejuani_frost', 'icebreaker', 'frost_armor'] as const;
+const visibleMarks = ['essence_flux', 'explosive_charge', 'concussive_blows', 'sejuani_frost', 'icebreaker', 'frost_armor', 'blight', 'denting_blows'] as const;
 function fieldHeading(field: Field): number {
   const dir = field.velocity.x || field.velocity.y ? field.velocity : field.geometry.shape === 'line' ? field.geometry.direction : null;
   return dir && (dir.x || dir.y) ? headingFromDelta(dir.x, dir.y) : 0;
@@ -49,10 +49,12 @@ export class Recorder {
   private frames: ReplayFrameChange[][] = [];
   private readonly lastStatusBits = new Int32Array(10);
   private readonly lastMarks: (Record<string, number> | undefined)[] = [];
+  private readonly tasteKeys: string[];
   private start = 0;
   readonly combat?: CombatLog;
   constructor(private readonly w: RiftWorld) {
     if (w.lolRules) this.combat = new CombatLog();
+    this.tasteKeys = w.heroList.filter(h => h.spec.slug === 'tahm_kench').map(h => 'taste_' + h.seatId);
   }
   recordDragonElement(m: Monster) {
     if (!m.element) return;
@@ -99,7 +101,8 @@ export class Recorder {
       const index = this.remember(u);
       const h = 'type' in u && u.type === 'hero' ? u : null;
       const state: ReplayFrameState = { x: coordinate(u.position.x), y: coordinate(u.position.y), hp: 'hp' in u ? u.hp : 1, mana: h?.mana ?? 0,
-        shield: h?.shield ?? 0, headingDeg: 'heading' in u ? u.heading : fieldHeading(u),
+        shield: h?.shield ?? ('petShield' in u && u.petShield && u.petShield.expires > t ? u.petShield.amount : 0),
+        headingDeg: 'heading' in u ? u.heading : fieldHeading(u),
         pose: h ? !h.hp ? 'dead' : h.airborneUntil > t || h.stunned > t || h.stasis > t ? 'stunned' : h.recallAt ? 'recall' : h.teleportAt || h.charge ? 'channel' : h.pose : 'pose' in u ? u.pose : 'move' };
       const prev = this.last.get(index); next.set(index, state);
       if (!prev) changes.push({ kind: 'spawn', entity: index, state });
@@ -111,6 +114,7 @@ export class Recorder {
         if (changed) changes.push({ kind: 'update', entity: index, state: diff });
       }
     };
+    const captive = w.heroList.find(h => h.dash?.captive && h.dash.captive.suppressed > t)?.dash?.captive;
     for (const h of w.heroList) {
       capture(h);
       const bits = statusBits(h, t);
@@ -121,7 +125,22 @@ export class Recorder {
       for (const name of visibleMarks) {
         const mark = h.marks[name];
         if (h.hp && mark && mark.expiresTick > t) (markStacks ??= {})[name] = mark.stacks;
-        if (prior?.[name] !== markStacks?.[name]) changed = true;
+      }
+      if (h.hp) {
+        for (const key of this.tasteKeys) {
+          const taste = h.marks[key];
+          if (taste && taste.expiresTick > t) (markStacks ??= {}).taste = taste.stacks;
+        }
+        if (h === captive) (markStacks ??= {}).carried_by_sett = 1;
+        if (h.stacks.mortal_will) (markStacks ??= {}).mortal_will = h.stacks.mortal_will;
+        if (h.stacks.pyromania) (markStacks ??= {}).pyromania = h.stacks.pyromania;
+        if (h.stacks.clean_cuts) (markStacks ??= {}).clean_cuts = h.stacks.clean_cuts;
+        if (h.spec.slug === 'sett' && h.skills.W.rank)
+          (markStacks ??= {}).grit_percent = Math.min(100, Math.round(200 * (h.stacks.grit ?? 0) / h.maxHp));
+      }
+      if (prior || markStacks) {
+        for (const key in prior) if (prior[key] !== markStacks?.[key]) changed = true;
+        for (const key in markStacks) if (markStacks[key] !== prior?.[key]) changed = true;
       }
       if (w.recorder && changed) {
         this.lastStatusBits[h.index] = bits;

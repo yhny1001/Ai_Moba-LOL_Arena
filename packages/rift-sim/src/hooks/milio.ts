@@ -7,7 +7,7 @@ import type { Hero, Unit } from '../entities.js';
 import { frozenCalculation, frozenDamage, frozenValue } from '../frozen-numbers.js';
 import { onRuneAid } from '../keystones.js';
 import { distance2, segmentDistance2 } from '../navigation.js';
-import { clearControl } from '../s16-mechanics.js';
+import { clearControl, hardControl } from '../s16-mechanics.js';
 import type { RiftWorld } from '../world.js';
 import { placement } from './m4-a-effects.js';
 import type { CastEffect, ChampionHooks, Part } from './types.js';
@@ -94,6 +94,7 @@ function kick(c: CastEffect, p: Part<'P01'>) {
     const landing = { x: Math.round(u.position.x + ball.dx * distance), y: Math.round(u.position.y + ball.dy * distance) };
     if (!w.skills.resisted(u, token)) {
       if (isChampion) refund();
+      hardControl(w, h, u, 'stun', TICK_RATE_HZ);
       displaceFromSpell(w, h, u, landing, TICK_RATE_HZ);
     }
     w.later(delay, () => {
@@ -102,7 +103,7 @@ function kick(c: CastEffect, p: Part<'P01'>) {
         if (!w.skills.hit(h, enemy, frozenDamage(h, 'Q', 'Damage', 1, 'magic'), rank, token)) continue;
         if (enemy.type === 'hero') {
           refund();
-          slow(w, enemy, Math.round(frozenCalculation(h, 'Q', 'SlowAmountPercent', enemy, rank) * 10000), ticks(h, 'Q', 'SlowDuration'));
+          slow(w, enemy, Math.round(frozenCalculation(h, 'Q', 'SlowAmountPercent', enemy, rank) * 10000), ticks(h, 'Q', 'SlowDuration'), h);
         }
       }
     });
@@ -228,7 +229,7 @@ export const milio: ChampionHooks = {
         payload: Math.round(10000 * frozenValue(h, 'R', 'TenacityAmount', rank)) };
       h.stacks.milioBreathLock = w.tick + Math.round(0.75 * TICK_RATE_HZ);
       for (const ally of w.teams[h.side]) {
-        if (!ally.hp || distance2(ally.position, h.position) > (p.radius + ally.radius) ** 2) continue;
+        if (!ally.hp || ally.carriedBy || ally.stasis > w.tick || distance2(ally.position, h.position) > (p.radius + ally.radius) ** 2) continue;
         ally.stunned = ally.rooted = ally.silenced = ally.slow = 0;
         delete ally.marks.frost_shot;
         w.overlappingSlows.delete(ally);

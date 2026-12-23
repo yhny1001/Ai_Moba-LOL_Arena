@@ -116,20 +116,11 @@ export const m2Bot = {
     'poke_adc',
     'mid',
     {
-      Q: (s) => s.direction('beam_brace', s.snipe(s.formula('physical', 'totaldamagemin'), 925, 1625, 80,
-        Math.round((1 + s.value('MaxChannelAmp')) * 10000))),
-      W: (s) => s.self('aa_shoot_recoil', s.empower(s.formula('magic', 'OnHitDamage'), 120)),
-      E: (s) => s.point('place_ground', s.blast('physical', 300), s.zone('none', 300, 80, 10, { slowBps: 3000 })),
-      R: (s) => s.direction('aa_shoot_recoil', s.shot('magic', 200), s.tether(40)),
-    },
-    {
-      passive: (row) =>
-        on('on_takedown', {
-          kind: 'stat_bonus',
-          stat: 'attack_speed',
-          bonusBps: Math.round(10000 * innateValue(row, 'PassiveAS')),
-          durationTicks: 100,
-        }),
+      Q: (s) => s.direction('beam_brace', { ...s.snipe(s.formula('physical', 'totaldamagemin'), 925, 1625, 25,
+        Math.round((1 + s.value('MaxChannelAmp')) * 10000)), maxHoldTicks: s.ticks('MaxChannelDuration') }),
+      W: (s) => s.self('aa_shoot_recoil', s.steroid(110, 0, 0, { onHitDamage: s.formula('magic', 'OnHitDamage') })),
+      E: (s) => s.point('place_ground', s.blast('physical', 300), s.zone('none', 300, s.ticks('GroundDuration'), 5, { slowBps: 3000 })),
+      R: (s) => s.direction('aa_shoot_recoil', s.shot('magic', 200), s.tether(s.ticks('RootDuration'))),
     }
   ),
   sivir: champion(

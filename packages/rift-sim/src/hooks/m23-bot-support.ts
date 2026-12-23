@@ -9,6 +9,7 @@ import type { Hit } from '../combat.js';
 import { canTargetCamp } from '../companions.js';
 import { airborne, forceMove } from '../displacement.js';
 import {
+  BASIC_MISSILE_SPEED,
   baseAttackDamage,
   critChanceBps,
   face,
@@ -37,15 +38,6 @@ function headingAim(origin: Vec2, headingDeg: number, dist: number): Vec2 {
 function isImmobilized(w: RiftWorld, u: Unit): boolean {
   if (u.stunned > w.tick || u.airborneUntil > w.tick || Boolean(u.forcedMove?.hostile)) return true;
   return u.type === 'hero' && (u.rooted > w.tick || u.suppressed > w.tick || u.taunted > w.tick);
-}
-
-function enemiesAlongSegment(w: RiftWorld, h: Hero, from: Vec2, to: Vec2, halfWidth: number): Unit[] {
-  const mid = point((from.x + to.x) / 2, (from.y + to.y) / 2);
-  const halfSpan = Math.ceil(Math.sqrt(distance2(from, to)) / 2) + halfWidth + 60;
-  return w
-    .enemiesIn(h, mid, halfSpan)
-    .filter((u) => u.hp > 0 && segmentDistance2(u.position, from, to) <= (halfWidth + u.radius) ** 2)
-    .sort((a, b) => distance2(a.position, from) - distance2(b.position, from) || a.index - b.index);
 }
 
 // ---------------------------------------------------------------------------
@@ -311,9 +303,31 @@ const xayahFeathers = new WeakSet<Deployable>();
 
 function plantFeather(w: RiftWorld, h: Hero, pos: Vec2): Deployable {
   const landed = w.nav.isWalkable(pos) ? pos : point(pos.x, pos.y);
-  const orb = w.deploy(h, 'orb', landed, 1, 120, 'spell_shard');
+  const orb = w.deploy(h, 'orb', landed, 1, ticksAt(h, 'P', 'PFeatherDuration'), 'spell_shard');
   xayahFeathers.add(orb);
   return orb;
+}
+
+function cleanCut(w: RiftWorld, h: Hero, target: Unit) {
+  if (!h.stacks.clean_cuts || (h.stacks.clean_cuts_until ?? 0) <= w.tick || target.type === 'ward') return;
+  if (target.type === 'structure') {
+    h.stacks.clean_cuts_until = w.tick + ticksAt(h, 'P', 'PEmpoweredDuration');
+    return;
+  }
+  const p = h.spec.kit.Q.primitives[0];
+  if (p?.id !== 'P02') return;
+  if (!--h.stacks.clean_cuts) delete h.stacks.clean_cuts_until;
+  // Consume at attack release. Neither a sidestep nor a later spell can rotate an airborne feather.
+  const aim = distance2(h.position, target.position) ? target.position : headingAim(h.position, h.heading, 1000);
+  const ratio = frozenValue(h, 'P', h.level >= 13 ? 'PDamageFalloffMax' : h.level >= 7 ? 'PDamageFalloffMid' : 'PDamageFalloffMin');
+  const damage = Math.round(h.stats.attackDamage * ratio);
+  const shot = w.skills.launch(h, { ...p, width: 100, projectileSpeed: BASIC_MISSILE_SPEED }, aim, 1, { slot: null, hit: false, opening: null, caster: h }, 1000);
+  shot.seen.add(target.index);
+  shot.onContact = u => {
+    w.damage(h, u, damage, 'physical', 'effect');
+    return 'pierce';
+  };
+  shot.onRangeEnd = pos => { if (h.hp) plantFeather(w, h, pos); };
 }
 
 export const xayah: ChampionHooks = {
@@ -327,7 +341,7 @@ export const xayah: ChampionHooks = {
   cast(w, h, slot, _target, token) {
     if (!h.lolRules) return;
     if (slot === 'Q' || slot === 'W' || slot === 'E' || slot === 'R') {
-      h.stacks.clean_cuts = Math.min(5, (h.stacks.clean_cuts ?? 0) + 3);
+      h.stacks.clean_cuts = Math.min(frozenValue(h, 'P', 'PStackMax'), (h.stacks.clean_cuts ?? 0) + frozenValue(h, 'P', 'PStacksPerCast'));
       h.stacks.clean_cuts_until = w.tick + Math.round(20 * frozenValue(h,'P','PEmpoweredDuration'));
     }
     if (slot === 'E') {
@@ -378,53 +392,38 @@ export const xayah: ChampionHooks = {
         (d) => d.hp > 0 && d.owner === h && xayahFeathers.has(d)
       );
       if (!feathers.length) return true;
-      const baseFeatherDmg = skillPower(h,p.damage,rank);
       for (const feather of feathers) {
         xayahFeathers.delete(feather);
         feather.hp = 0;
       }
       w.later(ticksAt(h,'E','FeatherReturnDelay'), () => {
+        if (!h.hp) return;
         const hitsPerTarget = new Map<Unit, number>();
         for (const feather of feathers) {
-          const victims = enemiesAlongSegment(w, h, feather.position, h.position, 60);
-          for (const u of victims) {
-            if (u.type === 'structure' || u.type === 'ward') continue;
+          const back = w.skills.launch(h, p, h.position, rank, token, undefined, undefined, feather.position);
+          back.returnToCaster = true;
+          back.onContact = u => {
             const prev = hitsPerTarget.get(u) ?? 0;
-            if (prev === 0 && w.skills.resisted(u, token)) continue;
-            const nextCount = prev + 1;
-            hitsPerTarget.set(u, nextCount);
             const falloff = Math.max(0.1, 1 - frozenValue(h,'E','FeatherFalloff',rank) * prev);
             const minionMod = u.type === 'minion' ? frozenValue(h,'E','MinionMultiplier',rank) : 1;
-            const raw = Math.max(1, Math.round(baseFeatherDmg * falloff * minionMod));
-            const dealt = w.damage(h, u, raw, 'physical', 'spell', false, token);
-            if (dealt > 0) {
-              w.skills.landed(h, u, token);
-              if (prev === 0) h.hooks?.hit?.(w, h, u, token);
-            }
+            if (!w.skills.hit(h,u,p.damage,rank,token,falloff * minionMod)) return 'pierce';
+            const nextCount = prev + 1;
+            hitsPerTarget.set(u, nextCount);
             if (nextCount === frozenValue(h,'E','FeatherThreshold',rank) && u.hp > 0) {
               if (u.type === 'hero') hardControl(w,h,u,'root',ticksAt(h,'E','RootDuration'));
-              else u.stunned = Math.max(u.stunned, w.tick + 25);
+              else if (u.type === 'minion') u.stunned = Math.max(u.stunned, w.tick + ticksAt(h,'E','RootDuration'));
             }
-          }
+            return 'pierce';
+          };
         }
       });
       return true;
     }
   },
-  attackImpact(w, h, u) {
-    if (!h.lolRules) return;
-    if ((h.stacks.clean_cuts ?? 0) <= 0 || (h.stacks.clean_cuts_until ?? 0) <= w.tick) return;
-    const remaining = (h.stacks.clean_cuts ?? 0) - 1;
-    h.stacks.clean_cuts = remaining;
-    if (remaining <= 0) delete h.stacks.clean_cuts_until;
-    const dirTarget = distance2(h.position, u.position) > 0 ? u.position : headingAim(h.position, h.heading, 1000);
-    const end = toward(h.position, dirTarget, 1000);
-    const pierceDmg = Math.round(h.stats.attackDamage * 0.5);
-    for (const foe of enemiesAlongSegment(w, h, h.position, end, 50)) {
-      if (foe === u || foe.type === 'structure' || foe.type === 'ward') continue;
-      if (pierceDmg > 0) w.damage(h, foe, pierceDmg, 'physical', 'effect');
-    }
-    plantFeather(w, h, end);
+  attackRelease: cleanCut,
+  attackImpact(w, h, u, attack) {
+    // Direct melee-style impacts do not go through the missile release path.
+    if (!attack) cleanCut(w, h, u);
   },
   tick(w, h) {
     if (!h.lolRules) return;
@@ -433,8 +432,9 @@ export const xayah: ChampionHooks = {
       delete h.stacks.clean_cuts_until;
     }
   },
-  death(_w, h) {
+  death(w, h) {
     if (!h.lolRules) return;
+    for (const feather of w.deployables) if (feather.owner === h && xayahFeathers.has(feather)) feather.hp = 0;
     h.stacks.clean_cuts = 0;
     delete h.stacks.clean_cuts_until;
   },

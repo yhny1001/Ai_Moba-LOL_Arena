@@ -46,7 +46,7 @@ export function carry(
   range: number,
   land?: () => void
 ) {
-  const until = w.tick + ticks;
+  let until = w.tick + ticks;
   h.carrying = ally;
   ally.carriedBy = h;
   setStasis(w, ally, Math.max(ally.stasis, until));
@@ -68,6 +68,7 @@ export function carry(
       h.carrying = undefined;
       ally.carriedBy = undefined;
       h.skills.R.stage = 0;
+      delete h.skills.R.recastReadyAt;
       delete h.skills.R.recastUntil;
       if (ally.stasis === until) setStasis(w, ally, 0);
       if (ally.suppressed === until) ally.suppressed = 0;
@@ -82,6 +83,17 @@ export function carry(
   passengers.set(h, passenger);
   const advance = () => {
     if (passengers.get(h) !== passenger) return;
+    if (form === 'swallowed' && ally.side === h.side && h.hp && ally.hp) {
+      const diveEnd = h.skills.W.activeUntil ?? 0;
+      if (diveEnd > w.tick && until <= w.tick) {
+        until = diveEnd + 1;
+        h.skills.R.recastUntil = until;
+        setStasis(w, ally, until);
+      }
+      const exit = intentAim(w, ally);
+      if (exit && w.tick >= (h.skills.R.recastReadyAt ?? 0) && Math.max(ally.stunned, ally.rooted,
+          ally.airborneUntil, ally.suppressed, ally.taunted) <= w.tick) return passenger.throwTo(exit);
+    }
     if (w.tick < until && h.hp && ally.hp) {
       w.place(ally, h.position);
       w.later(1, advance);

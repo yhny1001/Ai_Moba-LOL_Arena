@@ -8,6 +8,47 @@ import { canMinionTargetHero, updateMinionsLol } from '../src/minion-aggro.js';
 import { buy } from '../src/shop.js';
 import { advance, statParityArena } from './fixtures.js';
 
+it.each(['blue', 'red'] as const)('clears a crowded %s lane bend instead of pushing each step back to its starting point', side => {
+  const { w } = statParityArena('caitlyn', 'thresh');
+  const blue = side === 'blue', lane = blue ? 'top' : 'bot';
+  const bend = RIFT_MAP_SPEC.lanes.top.waypoints[4]!;
+  const group = ([[-40, 16, 75], [-103, 22, 80], [-80, -31, 80]] as const).map(([x, y, offset], i) => {
+    const p = { x: bend.x + x, y: bend.y + y };
+    const m = spawnMinion(w, side, lane, i ? 'ranged' : 'melee', blue ? p : mirrorPoint(p), 0, undefined, offset);
+    m.waypoint = blue ? 4 : m.waypoints.length - 5;
+    return m;
+  });
+  advance(w, 60);
+  for (const m of group) {
+    const pos = blue ? m.position : mirrorPoint(m.position);
+    expect(pos.y).toBeGreaterThan(bend.y + 500);
+    expect(w.nav.isWalkable(m.position)).toBe(true);
+  }
+});
+
+it('lets a super minion already past a bend march with its escort instead of walking back into it', () => {
+  const { w } = statParityArena('caitlyn', 'thresh');
+  const escort = spawnMinion(w, 'blue', 'top', 'ranged', { x: 1370, y: 12568 });
+  const superMinion = spawnMinion(w, 'blue', 'top', 'super', { x: 1391, y: 12615 });
+  escort.waypoint = 6;
+  superMinion.waypoint = 5;
+  advance(w, 40);
+  for (const unit of [escort, superMinion]) expect(unit.position.y).toBeGreaterThan(13000);
+});
+
+it('does not cut a crowded corner through a temporary wall', () => {
+  const { w } = statParityArena('caitlyn', 'thresh');
+  const m = spawnMinion(w, 'blue', 'top', 'siege', { x: 1180, y: 11210 });
+  const ally = spawnMinion(w, 'blue', 'top', 'melee', { x: 1180, y: 11250 });
+  m.waypoint = ally.waypoint = 4;
+  const cells = w.nav.addWall({ x: 900, y: 11500 }, { x: 1500, y: 11500 }, 80);
+  updateMinionsLol(w);
+  expect(m.waypoint).toBe(4);
+  w.nav.removeWall(cells);
+  advance(w, 60);
+  expect(m.position.y).toBeGreaterThan(11800);
+});
+
 it('calls the victim’s soldiers only when a unit-targeted active P22 mark takes HP', () => {
   const vi = LOL_CATALOG.find((hero) => hero.slug === 'vi')!;
   const mark = vi.kit.W.primitives[0];

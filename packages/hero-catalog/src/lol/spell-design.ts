@@ -39,7 +39,7 @@ export function champion(
         spell = recipes[slot](new FrozenSpell(source));
       // Cast delay belongs to the whole cast. Follow-up primitives start on the same impact tick.
       const [first, ...rest] = spell.primitives;
-      const delay = options.instantHookSlots?.includes(slot) ? 0 : source.communityDragon?.castDelayTicks ?? 0;
+      const delay = options.instantHookSlots?.includes(slot) ? 0 : source.communityDragon?.castDelayTicks || first!.castDelayTicks;
       const id = options.signatures?.[slot];
       return {
         ...spell,
