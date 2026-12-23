@@ -1,0 +1,107 @@
+--- a/base.js
++++ b/base.js
+@@ -48,13 +48,18 @@
+ 	return { lastHit, wave, highWave, nearWave };
+ }
+ let waveMarch, siegeCamp, tradeUntil = 0, lastReinforce, gankRally, reinforceUntil = 0;
+-let supportRegroupHold = false;
++
+ let conversionStep;
+ let preEpicHoldSince, preEpicHoldKey, preEpicReleasedKey, preEpicReleasedEta;
+-function hasAdcAck(ctx) {
+-  const list = ctx.comms?.activeContracts?.length ? ctx.comms.activeContracts : ctx.comms?.activeContract ? [ctx.comms.activeContract] : [];
+-  return list.some(c => (c.responses||[]).some(r => r.seatId && r.seatId[1]==='4' && r.kind==='ACK'));
+-}
++function hasAdcAck(ctx, pr) {
++  const list = ctx.comms?.activeContracts?.length ? ctx.comms.activeContracts : ctx.comms?.activeContract ? [ctx.comms.activeContract] : [];
++  return list.some(c => {
++    const req = c.request || c;
++    if (req.intent !== 'CONTEST_DRAGON' && req.intent !== 'START_BARON') return false;
++    if (pr && req.rallyPos && Math.hypot(req.rallyPos.x-pr.x, req.rallyPos.y-pr.y) > 1800) return false;
++    return (c.responses||[]).some(r => r.seatId && r.seatId[1]==='4' && r.kind==='ACK');
++  });
++}
+ function isFreePush(ctx) {
+   const cc = require('@arena/sdk/closing-core').inspect(ctx);
+   return cc && cc.zeroThreatTicks>0 && cc.onEnemyHighGround && !cc.homeUrgent && (cc.canRaceNexusBeforeThird ?? cc.canRaceBeforeThird ?? true);
+@@ -63,7 +68,7 @@
+   if (order.role !== 'support') return true;
+   const adc = ctx.allies.find(a => a.hp > 0 && a.seatId[1]==='4');
+   if (!adc) return false;
+-  if (dist(here, adc.position) > 3000 && !hasAdcAck(ctx)) return false;
++  if (dist(here, adc.position) > 3000 && !hasAdcAck(ctx, pr)) return false;
+   if (dist(adc.position, pr) > 9500) return false;
+   return (here.x-8000)*(adc.position.x-8000) >= 0 || (here.y-8000)*(adc.position.y-8000) >= 0 || dist(here, adc.position) <= 3500;
+ }
+@@ -299,7 +304,7 @@
+ 		const duoAdc = allies.find(a => a.hp > 0 && a.seatId[1] === '4' && gapTo(a) <= 2400);
+ 		if (duoAdc && wave.length >= 2 &&
+ 				dist(here, fountain) > dist(duoAdc.position, fountain) + 460 &&
+-				gapTo(duoAdc) > (supportRegroupHold ? 340 : 720) &&
++				gapTo(duoAdc) > 720 &&
+ 				(duoAdc.hp < duoAdc.maxHp * 0.65 || threatened || enemies.length > 0) &&
+ 				(!clash || dist(here, fountain) > dist(clash, fountain) + 160) &&
+ 				(!focus || !execute && dist(duoAdc.position, focus.position) > duoAdc.stats.attackRange + 110)) {
+@@ -308,14 +313,14 @@
+ 			order.hold = true;
+ 			order.laneDisengage = true;
+ 			if (!['CONTEST_DRAGON','START_BARON','GANK'].includes(order.request?.intent)) order.request = undefined;
+-			supportRegroupHold = true;
++			order.laneDisengage = true; // ex-hold removed
+ 			return rally(regroup,'协同射手站位');
+ 		}
+ 	}
+-	if (role !== 'support' || !manageWave) supportRegroupHold = false;
++	if (role !== 'support' || !manageWave) {}
+ 	else {
+ 		const _adc = allies.find(a => a.hp > 0 && a.seatId[1] === '4');
+-		if (!_adc || gapTo(_adc) < 340) supportRegroupHold = false;
++		if (!_adc || gapTo(_adc) < 340) {}
+ 	}
+ 	if (manageWave && minionAggro >= 3 && !execute && !order.finishBeforeRetreat && alliesNear < 3) return recall.fallBack(ctx, order, false);
+ 	const contractTrade = ['GANK', 'DIVE_TOWER'].includes(request?.intent) && (!request.targetId || request.targetId === focus?.id);
+@@ -361,7 +366,7 @@
+ 		}
+ 		const holdBand = sheddingMinionAggro ? range + 115 : range + 27;
+ 		return {
+-			move: gapTo(m) <= holdBand || !order.safeLanding(dest) ? stopMove() : walkTo(dest),
++			move: recall.waitingUnderFire(ctx) && enemiesNear > 0 ? walkTo(order.retreat || order.fountain) : gapTo(m) <= holdBand || !order.safeLanding(dest) ? stopMove() : walkTo(dest),
+ 			...(lastHit && !h.attackCooldownTicks && { cast: auto(m) }),
+ 			intentTag: lastHit ? '补刀' : (waveState === 'BOUNCE_IN') ? '塔前控线' : '囤积兵线',
+ 		};
+@@ -547,7 +552,7 @@
+ 	recall.reset();
+ 	tradeUntil = 0;
+ 	reinforceUntil = 0;
+-	waveMarch = siegeCamp = gankRally = lastReinforce = undefined; supportRegroupHold = false; preEpicHoldSince = undefined; preEpicHoldKey = undefined;
++	waveMarch = siegeCamp = gankRally = lastReinforce = undefined; preEpicHoldSince = undefined; preEpicHoldKey = undefined;
+ 	sampledHp = 0;
+ 	conversionStep = undefined;
+ 	sampledTick = -20;
+
+--- a/notes.md
++++ b/notes.md
+@@ -71,6 +71,10 @@
+ - 971s dragon_pit单进被R4击杀(B4在mid 5766u外,无ACK),1603s red_jungle掉点,全队9史诗0取,携闪阵亡3次;1470通信/86锁约,视野70但坑周存活17。
+ - base: 史前窗900/1200收至600统一,baseOpen单列豁免(水晶破不拉高地),_freePush/_cc内联收为isFreePush, escort收为pitEscort: support需B4 3000内或B4-ACK且B4距rally<=9500+同侧(同半区或3500内),打野650仅附加不再单独放行,删16800空分支。
+ - Next: 验证资源前600tick不单进坑,前300 B4无ACK则停留陪B4,高地freePush零史前落位。
++# BO5#45 G2自查(B5 nami 2/4/10胜)
++- 395s/607s下河道单进被开：无B4本次资源ACK+同侧条件不进河道，hasAdcAck收紧为CONTEST_DRAGON/START_BARON+rally距坑1800内+B4 ACK；删supportRegroupHold滞回，720固定+base统一regroup。
++- 16420-16748囤积兵线静止掉231HP：holdBand前加waitingUnderFire+enemiesNear>0则回撤，不原地stop。
++- survival crit加P07/P20/P26+硬控原语burstFoe，55%血+贴脸即提前交保命，不只看22%/35%。
+ # BO5#44 G2自查
+ - G2 maokai 1/5/2 0史诗0/8, herald933s前60s在7969u外, dragon1112s前60s在6233u外, baron1243s前30s掉回red_base, 1352s带1606g死blue_base, 全队-12799g。
+ - base: 史前超时600->1200且eta>300才释放, 同坑releasedKey按eta新周期可重进, 16800前无roamSafe仅eta>600才留bot, eta<=600强制9500外也落位。
+
+--- a/survival.js
++++ b/survival.js
+@@ -103,7 +103,8 @@
+   const nearFoe = foes.reduce((b,e) => { const g = gapTo(e); return g <= 750 && (!b || g < gapTo(b)) ? e : b; }, 0);
+   const shot = ctx.sense.activeSkillshots.some(s => s.primitiveId !== 'P01' && s.geometry?.primitiveId !== 'P01' && !(s.geometry?.shape === 'line' && s.geometry?.width <= 18) && fight.threatens(s,order.side,here,6));
+   const twr = !!(order.aggroTurrets?.length && h.hp + h.shield < h.maxHp * 0.34);
+-  const eff = h.hp + h.shield, crit = (eff < h.maxHp * 0.22 && (nearFoe || shot || twr)) || (eff < h.maxHp * 0.35 && (shot || twr));
++  const burstFoe = foes.some(e => gapTo(e) <= 700 && (() => { try { const spec = ctx.tactics?.heroSpec?.(e.championId); if (!spec?.kit) return (e.attackRange||550) < 400; return ['Q','W','E','R'].some(k => (spec.kit[k]?.primitives||[]).some(p => p.id==='P07'||p.id==='P20'||p.id==='P26'||(p.control && (p.control.kind==='stun'||p.control.kind==='charm'||p.control.kind==='taunt'||p.control.kind==='suppression'))||p.knockupTicks>0)); } catch(_e){ return false; } })());
++  const eff = h.hp + h.shield, crit = (eff < h.maxHp * 0.22 && (nearFoe || shot || twr)) || (eff < h.maxHp * 0.35 && (shot || twr)) || (burstFoe && eff < h.maxHp * 0.55 && (nearFoe || shot));
+   let cleared = false;
+   if (!order.secure && (nearFoe || shot || twr || order.threatened || eff < h.maxHp * 0.65 || hardCc || (h.rootedTicks || 0) > 0)) {
+     const qssNeed = sup || h.stunnedTicks > 0 || h.tauntedTicks > 0 || h.polymorphedTicks > 0 || h.charmedTicks > 0 || h.fearedTicks > 0 || ((h.rootedTicks || 0) > 0 && h.hp < h.maxHp * 0.75);

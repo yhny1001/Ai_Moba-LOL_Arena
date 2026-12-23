@@ -89,13 +89,14 @@ pnpm dev
 
 ### Worlds S1 全球总决赛（无畏征召 BO5）分期上传说明
 
-总决赛采用全局无畏征召 BO5，档案随节目逐局开放。**目前可观看第一局和第二局**。后续比赛保持锁定。
+总决赛采用全局无畏征召 BO5，档案随节目逐局开放。**目前可观看第一局至第三局**。后续比赛保持锁定。
 
-运行 `pnpm dev` 后进入[总决赛演播台](http://127.0.0.1:5173/?view=broadcast&campaign=worlds-s16-s1&series=S1)，选择 **Game 2** 即可播放第二局。
+运行 `pnpm dev` 后进入[总决赛演播台](http://127.0.0.1:5173/?view=broadcast&campaign=worlds-s16-s1&series=S1)，选择 **Game 3** 即可播放第三局。
 
-- [分局索引与战报](data/showcase/series/S1/bo5-master-transcript.md)收录两局回放和各自的 20 手选禁记录。
+- [分局索引与战报](data/showcase/series/S1/bo5-master-transcript.md)收录前三局回放和各自的 20 手选禁记录。
 - [首局后复盘](data/showcase/series/S1/intermissions/after-game-1/locker-room-transcript.md)和[席位代码调整](data/showcase/series/S1/intermissions/after-game-1/code-changes-transcript.md)记录了第二局开赛前的准备。
 - [第二局比赛档案](data/showcase/series/S1/games/game-2)保留原始随机种子、选禁、战术和指令。可查看[十席参赛工作区](data/showcase/series/S1/workspaces/game-2)与[20 Hz 回放数据](data/showcase/series/S1/replays/S1-game-2-r2)。播放直接读取存档，重新模拟时需要匹配比赛当时的引擎版本。
+- [第三局比赛档案](data/showcase/series/S1/games/game-3)包含[赛前调整](data/showcase/series/S1/intermissions/after-game-2/code-changes-transcript.md)、[十席参赛代码](data/showcase/series/S1/workspaces/game-3)和[完整回放](data/showcase/series/S1/replays/S1-game-3-r4)。
 
 ---
 

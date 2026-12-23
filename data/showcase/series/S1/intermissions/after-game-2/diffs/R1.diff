@@ -1,0 +1,48 @@
+--- a/base.js
++++ b/base.js
+@@ -220,6 +220,20 @@
+ 		}
+ 		return recall.fallBack(ctx, order, false);
+ 	}
++	// B2 硬门禁（267s 越河交TP+闪现死亡教训）：敌打野近1800t在男爵坑/上半区目击、或失联≥100t，且己方无真眼覆盖上路河道时，R1只塔后补刀、禁跨河换血。
++	if (lanePhase && role === 'top' && !epic && !defense && !order.request) {
++		const fj = ctx.sense.lastSeenEnemies[order.side === 'blue' ? 'R2' : 'B2'];
++		const seenTop = fj && fj.elapsedTicks < 1800 && dist(fj.position, {x:4250,y:12350}) <= 3200;
++		const lost = fj && fj.elapsedTicks >= 100;
++		const pinkCover = ctx.sense.wards.some(w => w.side === order.side && w.kind === 'control' && dist(w.position, {x:4250,y:12350}) <= 2600);
++		if ((seenTop || lost) && !pinkCover) { order.avoidTrade = true; order.b2Gate = true; }
++	}
++	// 千金消费锁（1043s带1641g、20852t带1641g阵亡教训）：非资源窗口带≥1200g且无近敌时，回城消费优先于对线与交战。
++	if (!order.atShop && !order.nearFountain && h.gold >= 1200 && !defense && !order.criticalBase && !pitRally && !epic &&
++			!threatened && hp >= maxHp * 0.45 && !enemies.some(e => gapTo(e) <= 1200)) {
++		if (recall.safeToRecall(ctx, order)) return { move: { mode: 'recall' }, intentTag: '千金回城消费' };
++		if (dist(here, fountain) > 1400 && !order.request) return { move: walkTo(order.retreat || fountain), intentTag: '千金回城消费' };
++	}
+ 	const laneAction = dodgeLane(ctx, order, threatens) || order.laneAction?.();
+ 	if (farming && wave.length && !execute && !epic && !defense && hp < maxHp * 0.38) order.avoidTrade = true;
+ 	const approach = laneAction?.intentTag === '等待补刀' && !laneAction.cast && !laneAction.instantCast && laneAction.move?.mode === 'path_to';
+@@ -265,6 +279,12 @@
+ 			return { move: arrived || rallyGap <= 180 ? stopMove() : walkTo(order.preEpicRally), intentTag: '资源前集结' };
+ 		}
+ 	}
++	if (order.b2Gate && laneAction && laneAction.cast && !/补刀|推线|拆建筑|吃塔/.test(laneAction.intentTag || '')) {
++		// B2门禁生效期：只保留补刀/推线类动作，换血/集火类降级为塔前等待。
++		const back = order.retreat || fountain;
++		order.hold = true;
++		return { move: dist(here, back) > 240 ? walkTo(back) : stopMove(), intentTag: '塔后补刀' };
++	}
+ 	if (laneAction && (!approach || laneDuty || hp >= maxHp * 0.55)) { setDeclinedTrade(order, laneAction); return laneAction; }
+ 	const recallStep = recall.postWaveRecall(ctx, order, camp, jungleSeat, stayForWave, hasLanePotion, pitRally);
+ 	if (recallStep) return recallStep;
+
+--- a/notes.md
++++ b/notes.md
+@@ -1,3 +1,8 @@
++# R1 notes BO5#45 G2 复盘 (darius 9/3/2 负于 gnar, 上轮notes patch失败已改用首行锚点)
++- 核实教练P0成立并落地（本轮仅1个代码文件 base.js，热修内）：(1) B2硬门禁——lanePhase 且 role=top 时读 lastSeenEnemies 敌打野：近1800t在男爵坑3200码内目击或失联≥100t，且己方无真眼覆盖上路河道(2600码)即置 avoidTrade+b2Gate，b2Gate期间换血/集火类laneAction降级为塔后等待，只保留补刀/推线（267s越河交TP+闪现死亡教训）。(2) 千金消费锁前置到laneAction/fight之前——非资源窗口 gold>=1200、无敌1200码内、非threatened/defense/pitRally 时直接recall或走回塔下（1043s带1641g、20852t带1641g阵亡教训）。
++- 未动（受2文件/120行限额）：teamfight.js P01宽度<=18过滤统一、recall.js handleAtShop T-120消费提醒强化，下轮若 stationary/idle 窗口（8645..8764、11223..11282）仍在则用 decision.latch 处理。
++- 待验证：带千+金阵亡归零、267s类越河死亡消失、CS@10回到70+；若 b2Gate 过保守导致漏刀，则把失联判定从100t放宽到160t并接受 R2/R5 眼位ACK解除门禁。
++
+ # R1 notes BO5#45 (Grand Finals 3:0 复盘, ambessa 9/6/4 vs gwen)
+ - 教练六条逐一核实并落地：(1) macro.js defense 写入前移 closingHold，R1 零威胁终结窗不写 order.defense 并输出 order.freeHighGround；(2) base.js preEpicRally 加 freeHighGround/baseOpen-nexus 门禁，收官期不被史诗预落位拽离门牙塔；(3) jungle.js peel 升级删除 threats>=allies+1 单敌触发面，BURN_WITH_ZONER 仅 zonerSeatId 卡口；(4) teamfight.js fallback diver 在 BURN_WITH_ZONER 下只认 pitBreachers，peel 熔断同样让位于 burn 账单；(5) base.js execute 血线 0.14→0.30 且落后0.12无支援不追，commit 加 hpRatio+0.12>=enemyHp 否决；(6) index.js TP 读条窄处理，贴脸敌/弹道/低血 step_dir 取消，不再整段空动作。
+ - 保持不动：survival.js pitFight crit/16方向闪现/TP撤离链（上轮已修）、vayne.js 钉墙连招、vision preEpicPit 主链、P01 细线过滤。

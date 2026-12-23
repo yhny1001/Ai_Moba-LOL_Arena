@@ -1,0 +1,65 @@
+--- a/comms.js
++++ b/comms.js
+@@ -26,7 +26,7 @@
+ 			const rally=req.rallyPos, jgAway=!jg || !rally || !!jgSeen?.position && !(jgSeen.elapsedTicks>240) && dist(jgSeen.position,rally)>3200;
+ 			const fogRisk=['GANK','DIVE_TOWER'].includes(intent) && order.role==='mid' && tick<24000 && travel>1500 && !jgAway;
+ 			const riverLock=travel>1500 && req.rallyPos && !s.summoners.some(x=>x.spell==='flash' && !x.cooldownTicks) &&
+-				(tick<6000 || order.preEpicEta>0 && order.preEpicEta<=600) && allies.filter(a=>a.hp>0 && dist(a.position,req.rallyPos)<=1200).length<3;
++				(tick<6000 || order.preEpicEta>0 && order.preEpicEta<=600 || ['GANK','DIVE_TOWER'].includes(intent) && tick<24000) && allies.filter(a=>a.hp>0 && dist(a.position,req.rallyPos)<=1200).length<3;
+ 			const reason=order.longGank?'WAVE_TRAPPED':s.hp<s.maxHp*0.402 || (['mana','energy'].includes(s.resourceType) && (s.resource??s.mana)<20)?'LOW_HP_MP':trapped?'WAVE_TRAPPED':fogRisk?'DANGER_FOG':riverLock?'SKILL_ON_CD':undefined;
+ 			return reason ? {kind:'REJECT',proposalId:pending.proposalId,reason} :
+ 				{kind:'ACK',proposalId:pending.proposalId,readyInTicks:Math.min(20,s.attackCooldownTicks)};
+@@ -102,7 +102,10 @@
+ 		const boss = !defense && (urgentEpic || (order.obj && epicKinds.includes(order.obj.kind) ? order.obj : undefined));
+ 		const earlyDragon=boss?.kind==='elemental_dragon' && tick<24000;
+ 		const passiveHold = order.lanePhase && order.role !== 'support' && (order.hold || order.holdForFarm || order.avoidTrade || order.declinedTrade || order.laneDisengage);
+-		const pick = threat && (order.enemiesNear < order.alliesNear || threat.hp < threat.maxHp*0.55);
++		const jgRow = sense.enemyScoreboard?.find(r => r.seatId[1] === '2');
++		const jgFresh = !jgRow || sense.visibleEnemies.some(e => e.hp > 0 && e.seatId === jgRow.seatId) || (sense.lastSeenEnemies?.[jgRow.seatId]?.elapsedTicks ?? Infinity) <= 600;
++		const roamReady = tick >= 24000 || s.summoners.some(x => x.spell === 'flash' && !x.cooldownTicks) && jgFresh;
++		const pick = threat && roamReady && (order.enemiesNear < order.alliesNear || threat.hp < threat.maxHp*0.55);
+ 		const target = boss || (pick && threat) || (order.structureCover && order.structure);
+ 		if (!target) return pingFallback(boss);
+ 		const respondRange = a => target === threat ? (s.lolRules && a.seatId[1] === '2' ? 4200 : 2000) : earlyDragon ? 5400 : 4200;
+
+--- a/jungle.js
++++ b/jungle.js
+@@ -189,7 +189,17 @@
+ 		const low = best.hp <= max(best.maxHp*(major ? 0.25 : 0.28),smite*(major ? 2.5 : 2));
+ 		const steal = local && low && (enemyClear || close && !allies.length) && jungler &&
+ 			h.summoners.some(s => s.spell === 'smite' && !s.cooldownTicks);
+-		if (local && (best.hp < best.maxHp || threats.length)) {
++		const pitBill = local ? towerSafety.inspectPit?.(ctx,best) : undefined;
++		const billState = pitBill?.active ? pitBill.recommendedTeamState : undefined;
++		const billHead = billState && visibleEnemies.find(e => e.hp > 0 && e.id === pitBill.primaryFocusId);
++		const billFight = billState && (billState === 'TURN_AND_FIGHT' || pitBill.shouldTurnAndFight || billState === 'STEAL_CONTEST' && !jungler);
++		const billBurn = billState && (pitBill.inCommitFinishWindow || ['COMMIT_FINISH','UNCONTESTED_BURN','BURN_WITH_ZONER'].includes(billState));
++		if (billState && (steal || billBurn || billFight && (billHead || order.focus || threats[0]))) {
++			order.pitCommit = !!pitBill.inCommitFinishWindow || billState === 'COMMIT_FINISH';
++			if (steal) order.pitMode = 'steal';
++			else if (billBurn && (order.pitCommit || !billFight)) { order.pitMode = 'burn'; order.contestedPit = false; }
++			else { order.pitMode = 'peel'; order.contestedPit = true; order.focus = billHead || order.focus || threats[0]; }
++		} else if (local && (best.hp < best.maxHp || threats.length)) {
+ 			if (steal) order.pitMode = 'steal';
+ 			else if (low && allies.length+1 >= close) order.pitMode = 'burn';
+ 			else if (threats.length && (enemyClear || threats.length >= 2 || threats.length >= allies.length+1 || close && !allies.length)) {
+
+--- a/notes.md
++++ b/notes.md
+@@ -190,4 +190,13 @@
+ - base：敌方打野 600t 内在我 4500 码内露过头、现在不在视野里，或者本路外塔已破时，记为 fogDanger。此时 stayForWave 用 28%/32% 的血线，keepWave 用 38%。中路 14400t 后，史诗前 600t、史诗交战中，或外塔已破且 1200 码内没有兵线时，清掉 laneDuty（team_notes 第 5 条；macro 本轮额度不够，没改）。
+ - survival：敌方 orb 在 550 码内时，它的主人计入 burstNear（1700 码内都算）；新增 surge（12t 内掉血量 ≥ 剩余有效血 / 1.1）并入 crit 和闪现条件；闪现方向优先背离魔偶。
+ - 未改：macro midPivot 依赖战术板字符串（base 已覆盖效果，但 macro 里先丢掉的 request 救不回来）；TF R 的 1400 码下限导致 740 码龙团用不上 R，这是设计如此，问题在站位。
+-- 下轮验收：带闪阵亡 0；15–20 分钟阵亡 ≤1；CS@10 ≥ 75（如果低于 70，就回滚 jgFog 半径）。
+\ No newline at end of file
++- 下轮验收：带闪阵亡 0；15–20 分钟阵亡 ≤1；CS@10 ≥ 75（如果低于 70，就回滚 jgFog 半径）。
++
++## BO5#45 G2 (1-1, 薇古丝 5/6/6 对丽桑卓) -> Gen50 热修
++- 事实：CS@10 66 对 53，outOfRange 222（两局合计），我方史诗 0/4。lastMatch 表里我是 B3、R2 阿木木是敌方，teamEpics 记 enemy 拿了巢虫、小龙、先锋、大龙，所以 team_notes 对，我在 R3 接受教练「史诗是我方的」是错的，R1 原判断成立。以后阵营一律按 teamEpics 的 allied/enemy 和英雄名判断，不看 R/B 前缀。
++- 阵亡复核：4898 在中路 (7884,7937) 剩 180 血往家走，闪现已交，被阿木木击杀；13840 在蓝方上野区 (4313,9195) 被阿木木击杀；16767 中路被丽桑卓击杀；19248 中路 (6339,5930) 被诺手击杀。962s 这次跟 B2 958s 的下河道阵亡无关，位置和击杀者都对不上。
++- jungle：坑道 pitMode 先看 inspectPit 账单，只有账单不存在或为 IDLE 时才用个人启发式兜底。账单处于瞬秒窗或 COMMIT_FINISH 时 burn；TURN_AND_FIGHT、shouldTurnAndFight，或非打野遇到 STEAL_CONTEST 时 peel，集火 primaryFocusId；UNCONTESTED_BURN 和 BURN_WITH_ZONER 时 burn（卡口位仍由 base 的 zoner 分支接管）。
++- comms：20 分钟前，我自己发 GANK 提案必须满足两条：闪现可用，并且敌方打野 600t 内露过头（或当前可见）。闪现在冷却时，1500 码外的 GANK/DIVE 邀请回 SKILL_ON_CD；REJECT 之后 macro 不会再把 request 写给我，等于不跟这次游走。
++- 没有撤回合约的 commsOp，所以「交闪后撤回自己的合约」做不到，只能靠前置门和 base 的 riverLock（<6000t）兜底。
++- 未改：index 的 P16 入口（Lux 专精自带斩杀、被控、包夹门限，teamfight beam 超过 3200 码也已有门限，所谓「全图盲狙」在代码里不成立）；readyInTicks 改成真实 ETA（可能把 executeTick 拖后，下轮先查合约语义再动）；TP 用作脱战。
++- 下轮验收：前 10 分钟被打野击杀 ≤1；同一 tick 五席 pitMode 一致；闪现冷却期间我发的 GANK 提案为 0；CS@10 ≥ 72。
+\ No newline at end of file

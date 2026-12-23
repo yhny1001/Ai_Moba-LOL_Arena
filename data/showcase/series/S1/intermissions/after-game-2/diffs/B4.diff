@@ -1,0 +1,102 @@
+--- a/base.js
++++ b/base.js
+@@ -165,10 +165,13 @@
+ 	const needWave=botLane && !order.waveCrashed && !escort && !pitRally && !order.activePitContract &&
+ 		left>prepTravel+160 && (order.waveToCollect || wave.some(m=>gapTo(m)<=1400));
+ 	const prepDue=pit && !order.tradePit && left<=prepLead && !needWave;
+-	const resetGold=role==='bot' && !order.freeSiege && !order.endWindow && h.gold>=(order.waveCrashed?1300:1650) && !shop.state.fullyBuilt && !defense && !order.criticalBase &&
++	const resetTravel=pit ? (h.baronBuffTicksRemaining>0?80:160)+Math.ceil(max(0,dist(fountain,pit)-1300)*1.25/max(1,h.stats.moveSpeed/10))+20 : 0;
++	const resetFits=!pit || order.tradePit || left>resetTravel;
++	const crashBudget=min(1300,max(900,shop.state.nextCombine));
++	const resetGold=role==='bot' && !order.freeSiege && !order.endWindow && h.gold>=(order.waveCrashed?crashBudget:1650) && !shop.state.fullyBuilt && !defense && !order.criticalBase &&
+ 		!threatened && !immediateThreat && !pitRally && !epic && !order.activePit && !order.activePitContract && !order.secure &&
+ 		!order.convert && !order.siege && !order.crashNow && !order.nearFountain && !recallState.leavingShop && dist(here,fountain)>2600 &&
+-		!prepDue && (!pit || left>1200 || h.gold>=2400 && left>prepTravel+360) && (order.waveCrashed || !order.waveToCollect && !wave.some(m=>gapTo(m)<=1400) ||
++		resetFits && (!prepDue || order.waveCrashed) && (order.waveCrashed || !order.waveToCollect && !wave.some(m=>gapTo(m)<=1400) ||
+ 			h.gold>=(lanePhase?2300:1800) && !wave.some(m=>gapTo(m)<=range+27 && order.safeFarm(m) &&
+ 				m.hp<=ctx.math.estimateDamage('AA',m.id)+max(0,m.nextHitTicks<=12 ? m.nextHitDamage || 0 : 0)));
+ 	if (resetGold && !h.attackWindupTicks && recall.safeToRecall(ctx,order) && shop.purchase(ctx,order)) {
+
+--- a/index.js
++++ b/index.js
+@@ -132,6 +132,24 @@
+ 		if (eta>0 && order.reply.readyInTicks>eta) mem.meet={pit,until:ctx.tick+20};
+ 	}
+ 	const rescue=(ctx.comms.inbox || []).find(m=>(m.operation || m).kind==='SOS' && (m.tick==null || ctx.tick-m.tick<=20));
++	const response=order.reply;
++	const responding=response && (contract?.proposalId===response.proposalId ? contract : ctx.comms.activeContracts?.find(c=>c.proposalId===response.proposalId));
++	const intent=responding?.request?.intent;
++	let mutedReject=false;
++	if (response && intent) {
++		mem.rejectUntil ||= new Map();
++		if (response.kind==='ACK') {
++			for (const key of mem.rejectUntil.keys()) if (key.startsWith(intent+'/')) mem.rejectUntil.delete(key);
++			mem.fallbackPing=undefined;
++		} else if (response.kind==='REJECT') {
++			const key=intent+'/'+response.reason;
++			mutedReject=mem.rejectUntil.get(key)>ctx.tick;
++			if (mutedReject) {
++				mem.answered.add(response.proposalId);
++				order.reply=undefined;
++			} else mem.rejectUntil.set(key,ctx.tick+300);
++		}
++	}
+ 	if (order.reply?.kind==='REJECT') {
+ 		const pos=order.retreat || order.fountain;
+ 		const delay=max(20,h.attackCooldownTicks || 0,h.recallTicksRemaining || 0,order.waveToCollect?min(150,Math.ceil(1000/max(1,h.stats.attacksPerThousandTicks))*min(4,order.enemyWaveCount || 1)):0);
+@@ -156,12 +174,17 @@
+ 	} else if (mem.fallbackPing && ctx.tick>=mem.fallbackPing.at) {
+ 		mem.fallbackPing=undefined;
+ 		if (group && !signal.lowResources(h)) action.commsOp={kind:'PING',pingKind:'PLAN',intent:'GROUP',targetPos:entry};
+-	} else if (!recalling && !order.returningToShop && !order.towerEscape && action.move?.mode!=='recall') {
++	} else if (!mutedReject && !recalling && !order.returningToShop && !order.towerEscape && action.move?.mode!=='recall') {
+ 		const message=signal(ctx,order);
+ 		if (message?.kind==='PROPOSE' && message.intent==='GANK') {
+ 			mem.gankUntil ||= new Map();
++			const jungleSeat=(h.seatId[0]==='B'?'R':'B')+'2';
++			const jungleKnown=ctx.sense.visibleEnemies.some(e=>e.hp>0 && e.seatId===jungleSeat) || ctx.sense.lastSeenEnemies?.[jungleSeat]?.elapsedTicks<=600;
++			const gankReady=!signal.lowResources(h) && !(mem.laneHoldReason?.until>ctx.tick) && !order.laneHoldReason &&
++				!order.laneDisengage && !order.disengaging && !order.kiteOut && !order.defense && !order.criticalBase &&
++				jungleKnown && h.summoners.some(s=>s.spell==='flash' && !s.cooldownTicks);
+ 			const key=message.targetId || message.anchorSeat || h.seatId;
+-			if (!(mem.gankUntil.get(key)>ctx.tick) && !ctx.comms.activeContracts?.some(c=>c.request?.intent==='GANK' && c.request.targetId===message.targetId && ['PENDING','LOCKED_CONTRACT'].includes(c.status))) {
++			if (gankReady && !(mem.gankUntil.get(key)>ctx.tick) && !ctx.comms.activeContracts?.some(c=>c.request?.intent==='GANK' && c.request.targetId===message.targetId && ['PENDING','LOCKED_CONTRACT'].includes(c.status))) {
+ 				mem.gankUntil.set(key,ctx.tick+240); action.commsOp=message;
+ 			}
+ 		} else if (message?.kind==='PING' && message.intent==='GROUP') {
+@@ -306,6 +329,20 @@
+ 			order.lastRecallRequest = mem.lastRecallRequest;
+ 			const action = base(ctx,order,openingItem);
+ 			const finishTick = () => finish(ctx,action,order,mem);
++			const waiting=order.role==='bot' && action.move?.mode==='stop' && !action.cast && !action.instantCast && ['保持补刀距离','等待补刀'].includes(action.intentTag);
++			mem.farmWait=waiting ? (mem.farmWaitTick===tick-1 ? (mem.farmWait || 0)+1 : 1) : 0;
++			mem.farmWaitTick=tick;
++			if (mem.farmWait>=35 && !order.freeze && !order.defense && !order.epic && !order.request && !order.threatened && !order.minionAggro && !order.laneDisengage && !h.attackWindupTicks && !h.attackCooldownTicks && !h.blindedTicks && !h.castLockTicksRemaining && !ccLocked(h) && (h.resourceType!=='ammo' || h.resource>0) && order.safeLanding(h.position) && !sense.activeSkillshots.some(s=>fight.threatens(s,order.side,h.position,12))) {
++				const period=round(1000/max(1,h.stats.attacksPerThousandTicks));
++				const local=order.wave.filter(m=>m.hp>0 && order.dist(h.position,m.position)<=h.stats.attackRange+27 && order.safeFarm(m));
++				const due=local.some(m=>m.hp<=ctx.math.estimateDamage('AA',m.id)+max(m.nextHitDamage || 0,(m.incomingTowerDamagePerTick+m.incomingMinionDamagePerTick)*(period+8)));
++				const prep=!due && order.waveState!=='BOUNCE_IN' && order.waveState!=='SLOW_PUSH' && local.filter(m=>m.hp>2.6*ctx.math.estimateDamage('AA',m.id)+(m.incomingTowerDamagePerTick+m.incomingMinionDamagePerTick)*(period+8)).sort((a,b)=>b.hp-a.hp)[0];
++				if (prep) {
++					order.target=prep; order.holdForFarm=true;
++					action.cast={slot:'AA',targetUnitId:prep.id}; action.intentTag='推兵进塔';
++					mem.farmWait=0;
++				}
++			}
+ 			if (h.recallTicksRemaining || order.returningToShop || order.leavingFountain || order.towerEscape || order.pitScreen || order.disengaging && action.move?.mode==='path_to' || action.move?.mode === 'recall' || order.freeSiege && order.hold && order.target && !order.target.seatId) return finishTick();
+ 			if (order.laneDisengage) {
+ 				if (h.lolRules && mem.retreat?.zoneId && action.move?.mode==='path_to') {
+
+--- a/notes.md
++++ b/notes.md
+@@ -1,3 +1,11 @@
++## BO5 #45 G2 | B4
++
++我方泽丽对敌方艾希，10分钟53对64刀，终局128对171刀。四条史诗均由敌方阿木木取得，我方0/4。此前我对小龙归属的判断有误。t12816已仅剩220血，t12896携1446金阵亡，末次施法E。该段只有80拍，无法完成160拍回城，也无法据此确认此前具体哪一帧有安全补装窗口。
++
++两局累计WAVE_TRAPPED 132次，扣除G1的60次，G2为72次。comms.reply中长距离抓人、撤离、非当前提案、replyRequest缺失、移动未靠近及ETA超限均可产生此拒绝。原answered仅按提案编号去重。此次在入口ACK修正之后按意图和原因节流，并限制主动抓人。macro.assignedEpic通常只保留刷新前600拍，原resetGold要求超过1200拍且另有prepDue阻断，已改为估算回城及返场时间。
++
++下局核对安全补装时刻、拒绝原因分布、实际入口到达和等待补刀期间的垫刀收益。t15214至15333静止未掉血，缺少兵线逐帧快照，不强制危险前进。未运行回放。
++
+ ## BO5 #45 G1 | B4
+ 
+ 金克丝对女警，10分钟76对65刀。79次拒绝中兵线受困60次、低血蓝13次、视野危险6次。缺少逐条邀请和时间戳，无法统计资源前60秒的拒绝。20 Hz 下600 tick为30秒，复盘60秒区间应查1200 tick。t25435被R5击杀，最后施法是ITEM_ACTIVE，轨迹没有普攻目标、辅助位置和最终移动。t25101–25192集中拆建筑期间损失559生命，不能直接归入死亡帧。

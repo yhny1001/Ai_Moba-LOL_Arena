@@ -1,0 +1,52 @@
+--- a/index.js
++++ b/index.js
+@@ -12,8 +12,8 @@
+ 	const campGap=order.dist(h.position,camp.position), jungler=order.role==='jungle';
+ 	const foeAtCamp=()=>ctx.sense.visibleEnemies.some(e=>e.hp>0 && order.dist(e.position,camp.position)<=1500);
+ 	const epic = require('./jungle').pits[camp.kind], jungle = jungler || (ctx.tick >= 16800 && order.role !== 'support');
+-	const epicThreat = epic && (order.contestedPit || order.pitMode === 'peel' || ctx.sense.visibleEnemies.some(e => e.hp > 0 &&
+-		(order.dist(e.position,h.position) <= 1600 || order.dist(e.position,camp.position) <= 1600)));
++	const pitInfo = epic ? require('@arena/sdk/tower-safety').inspectPit(ctx, camp.kind) : null;
++		const epicThreat = epic && (order.contestedPit || order.pitMode === 'peel' || pitInfo?.shouldTurnAndFight || (pitInfo?.pitBreachers?.length || 0) > 0 || order.peel);
+ 	if ((!epic && (h.groveInteractionRange || !jungle || action.move?.mode !== 'stop' && (!jungler || order.threatened || action.intentTag!=='清野')) ||
+ 			epic && (epicThreat || camp.hp >= camp.maxHp && !(jungler && campGap <= 550))) ||
+ 			order.hold || action.cast || h.attackWindupTicks || !camp.hp ||
+
+--- a/macro.js
++++ b/macro.js
+@@ -141,7 +141,7 @@
+ 	if (role === 'support' && sense.public?.epics) {
+ 		let nextEpic = null, nextSpawn = Infinity;
+ 		for (const e of sense.public.epics) {
+-			const spawn = e.spawnTick ?? e.respawnTick ?? Infinity;
++			const spawn = e.respawnTick ?? e.nextSpawnTick ?? e.spawnTick ?? Infinity;
+ 			if (spawn > tick && spawn < nextSpawn) { nextEpic = e; nextSpawn = spawn; }
+ 		}
+ 		for (const m of monsters) {
+@@ -150,14 +150,24 @@
+ 			if (spawn > tick && spawn < nextSpawn) { nextEpic = m; nextSpawn = spawn; }
+ 		}
+ 		const eta = nextSpawn - tick;
+-		if (nextEpic && eta <= 1200 && eta >= 0) {
++		if (nextEpic && eta <= 2400 && eta >= 0) {
+ 			const pitKind = nextEpic.kind === 'elemental_dragon' || nextEpic.kind === 'elder_dragon' ? 'dragon' : 'baron';
+ 			const pitPos = pitKind === 'dragon' ? pits[0] : pits[1];
+ 			const safeAnchor = {
+ 				x: pitPos.x + (side === 'blue' ? -1200 : 1200),
+ 				y: pitPos.y + (side === 'blue' ? -1200 : 1200)
+ 			};
+-			order.prepPit = { kind: pitKind, spawnTick: nextSpawn, stage: 1, anchor: safeAnchor };
++			order.prepPit = { kind: pitKind, spawnTick: nextSpawn, stage: 1, anchor: safeAnchor };
++			order.visionPit = pitKind;
++			// T-120 自主放置坑外安全锚真眼并同步分工，不等打野清口
++			if (eta <= 2400 && eta > 1800) {
++				const pitIntent = pitKind === 'dragon' ? 'CONTEST_DRAGON' : 'START_BARON';
++				const invitedSeats = ctx.allies.filter(a => a.hp > 0 && dist(a.position, pitPos) <= 4200).map(a => a.seatId);
++				order.pitAnchorWard = safeAnchor;
++				if (!ctx.comms.activeContract?.proposalId) {
++					order.autoPitProposal = { kind: 'PROPOSE', intent: pitIntent, rallyPos: safeAnchor, etaTicks: Math.round(eta), invitedSeats, tactic: 'PEEL_CARRY', needTag: 'VISION_SWEEP' };
++				}
++			}
+ 			order.visionPit = pitKind;
+ 			const pitIntent = pitKind === 'dragon' ? 'CONTEST_DRAGON' : 'START_BARON';
+ 			const contract = ctx.comms.activeContract;

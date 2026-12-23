@@ -1,0 +1,158 @@
+--- a/base.js
++++ b/base.js
+@@ -12,6 +12,7 @@
+ const {walkTo,stopMove,interpolate,defensiveAuto}=recall;
+ const { canShoveBlocker, autoForecast, dodgeLane } = require('./lane-safety');
+ const threatens = require('./teamfight').threatens;
++const {latch} = require('@arena/sdk/decision');
+ function farm(ctx, o) {
+ 	const h = ctx.self, range = h.stats.attackRange, reach = range + 27, period = attackPeriod(h);
+ 	const gapTo = m => o.dist(h.position, m.position);
+@@ -50,7 +51,7 @@
+ let waveMarch, siegeCamp, tradeUntil = 0, lastReinforce, gankRally, reinforceUntil = 0, preEpicHold = false, preEpicAbortUntil = 0, preEpicHoldUntil = 0;
+ let conversionStep, preEpicAlone = true, campLatch, campHomeLatch = false, campHomeLatchId;
+ let sampledHp = 0, sampledTick = -20, approachLatchUntil = 0, approachLatchId, pitMarchUntil = 0, pitMarchGoal, pitMarchId, pitMarchStart = 0, preEpicGoal, pitExitUntil = 0, pitExitGoal, pitHoldGoal, pitHoldId, pitHoldUntil = 0, pitSkipId, pitSkipUntil = 0, pitSkipGoal, pitCommitId, pitCommitUntil = 0;
+-let campDropRate = 0, campDropId, campDropHp = 0, campDropTick = -40;
++let campDropRate = 0, campDropId, campDropHp = 0, campDropTick = -40, retreatLatch = false, retreatArm = 0;
+ module.exports = (ctx, order, openingItem) => {
+ 	const {self:h, tick, allies} = ctx, here = h.position, dist = order.dist, range = h.stats.attackRange;
+ 	const recallState = recall.state;
+@@ -80,7 +81,7 @@
+ 		action.move=walkTo(target); action.intentTag=intentTag;
+ 		order.guardMove?.(action); return action;
+ 	}
+-	if (!hp) { pitMarchUntil = 0; pitMarchStart = 0; pitMarchGoal = undefined; pitMarchId = undefined; pitExitUntil = 0; pitExitGoal = pitHoldGoal = pitSkipGoal = undefined; pitHoldUntil = pitSkipUntil = pitCommitUntil = 0; order.hold = true; return {}; }
++	if (!hp) { pitMarchUntil = 0; pitMarchStart = 0; pitMarchGoal = undefined; pitMarchId = undefined; pitExitUntil = 0; pitExitGoal = pitHoldGoal = pitSkipGoal = undefined; pitHoldUntil = pitSkipUntil = pitCommitUntil = 0; retreatLatch = false; retreatArm = 0; order.hold = true; return {}; }
+ 	if (tick - sampledTick >= 20 || hp > sampledHp + maxHp * 0.10) {
+ 		sampledHp = hp; sampledTick = tick;
+ 	}
+@@ -143,6 +144,24 @@
+ 			}
+ 	}
+ 	order.obj = camp;
++	if (jungleSeat && order.pitAbort && camp && jungle.pits[camp.kind] && camp.hp > (h.smiteDamage || 490 + 28 * h.level) * 1.35) {
++		jungle.yieldPit(camp.id, tick + 80);
++		if (campLatch && campLatch.id === camp.id) campLatch = undefined;
++		order.pitMode = undefined; order.contestedPit = false; order.hold = true; order.obj = undefined;
++		return recall.fallBack(ctx, order, true);
++	}
++	if (jungleSeat && !defense && !order.baseOpen) {
++		const dragon = dist(here, {x:11750,y:3650}) <= 700, baron = dist(here, {x:4250,y:12350}) <= 700;
++		const liveHere = ctx.sense.monsters.some(m => m.hp > 0 && jungle.pits[m.kind] && dist(here, m.position) <= 900);
++		const soon = (ctx.sense.public?.epics || []).some(ep => {
++			const mine = dragon ? (ep.kind === 'elemental_dragon' || ep.kind === 'elder_dragon') : (ep.kind === 'baron' || ep.kind === 'herald' || ep.kind === 'voidgrubs');
++			if (!mine || ep.status === 'retired') return false;
++			if (ep.status === 'alive') return true;
++			const at = ep.respawnTick ?? ep.spawnTick;
++			return at != null && at >= tick && at - tick <= 600;
++		});
++		if ((dragon || baron) && !liveHere && !soon && visibleEnemies.some(e => e.hp > 0 && gapTo(e) <= 1000)) return recall.fallBack(ctx, order, true);
++	}
+ 	const shopStep = recall.handleAtShop(ctx, order, action, openingItem);
+ 	if (shopStep) return shopStep;
+ 	if (defense && dist(here, fountain) > 4800) {
+@@ -183,7 +202,7 @@
+ 			return { move: dist(here, pitHoldGoal) > 380 ? walkTo(pitHoldGoal) : stopMove(), intentTag: '报惩集合' };
+ 		}
+ 	}
+-		if (jungleSeat && !defense && !epic && !leashing && tick >= 16800 && !(h.baronBuffTicksRemaining > 0) && !order.baseOpen && !order.freeSiege && !(camp && camp.hp > 0 && gapTo(camp) <= 1400) && hp > maxHp * 0.5 && dist(here, fountain) > 2400 && recall.safeToRecall(ctx, order)) {
++		if (jungleSeat && !defense && !epic && !leashing && !order.firstClear && !(h.baronBuffTicksRemaining > 0) && !order.baseOpen && !order.freeSiege && !(camp && camp.hp > 0 && gapTo(camp) <= 1400) && hp > maxHp * 0.5 && dist(here, fountain) > 2400 && recall.safeToRecall(ctx, order)) {
+ 		shop.purchase(ctx, order);
+ 		const nextCost = shop.state.nextCombine, speed = Math.max(1, h.stats.moveSpeed / 10), back = order.preEpicRally ? Math.ceil(dist(fountain, order.preEpicRally) / speed) : 0, recallEta = Math.ceil(dist(here, fountain) / speed) + 200 + back;
+ 		if (nextCost < Infinity && h.gold >= nextCost && (!(order.preEpicEta > 0) || recallEta < order.preEpicEta)) return { move: { mode: 'recall' }, intentTag: '回城补装' };
+@@ -263,25 +282,33 @@
+ 			return { move: dist(here, pitSkipGoal) > 380 ? walkTo(pitSkipGoal) : stopMove(), intentTag: '报惩集合' };
+ 		}
+ 	}
++	if (jungleSeat && epic && camp && camp.hp > 0 && !pitLegal && !pitLate && (pitState === 'TURN_AND_FIGHT' || pitBillEarly && pitBillEarly.shouldTurnAndFight) && allies.filter(a => a.hp > a.maxHp * 0.45 && dist(a.position, camp.position) <= 1600).length < visibleEnemies.filter(e => e.hp > 0 && dist(e.position, camp.position) <= 1600).length && camp.hp > (h.smiteDamage || 490 + 28 * h.level) * 1.35) {
++		pitSkipId = camp.id; pitSkipUntil = tick + 200; pitSkipGoal = {x: anchor.x, y: anchor.y};
++		jungle.yieldPit(camp.id, pitSkipUntil);
++		if (campLatch && campLatch.id === camp.id) campLatch = undefined;
++		pitHoldUntil = 0; pitHoldGoal = undefined; pitMarchUntil = 0; pitMarchStart = 0;
++		return { move: dist(here, pitSkipGoal) > 380 ? walkTo(pitSkipGoal) : stopMove(), intentTag: '换边推塔' };
++	}
+ 	if (jungleSeat && epic && camp && camp.hp > 0 && !pitLegal && !pitLate && pitState !== 'TURN_AND_FIGHT' && !(pitBillEarly && pitBillEarly.shouldTurnAndFight)) {
+ 		if (!(pitHoldId === camp.id && pitHoldGoal)) {
+ 			const len = dist(camp.position, fountain) || 1;
+-			let goal = camp.position;
+-			for (const step of [1500, 1400, 1280]) {
++			let goal;
++			for (const step of [1600, 1500, 1400]) {
+ 				const p = {x: Math.round(camp.position.x + (fountain.x - camp.position.x) / len * step), y: Math.round(camp.position.y + (fountain.y - camp.position.y) / len * step)};
+ 				if (ctx.nav.isWalkable(p)) { goal = p; break; }
+ 			}
+-			pitHoldGoal = goal; pitHoldId = camp.id; pitHoldUntil = tick + 100;
+-		} else if (pitHoldUntil > 0 && tick >= pitHoldUntil) {
+-			pitSkipId = camp.id; pitSkipUntil = tick + 200; pitSkipGoal = {x: anchor.x, y: anchor.y};
+-			jungle.yieldPit(camp.id, pitSkipUntil);
+-			if (campLatch && campLatch.id === camp.id) campLatch = undefined;
+-			pitHoldUntil = 0; pitHoldGoal = undefined; pitMarchUntil = 0; pitMarchStart = 0;
+-			return { move: dist(here, pitSkipGoal) > 380 ? walkTo(pitSkipGoal) : stopMove(), intentTag: '换边推塔' };
++			if (goal) { pitHoldGoal = goal; pitHoldId = camp.id; pitHoldUntil = tick + 100; }
++			else { pitHoldUntil = 0; pitHoldGoal = undefined; }
++		} else if (tick >= pitHoldUntil) {
++			pitHoldUntil = tick + 100;
++			order.visionPit = camp.kind === 'elemental_dragon' || camp.kind === 'elder_dragon' ? 'dragon' : 'baron';
+ 		}
+-		order.hold = true; order.preEpicMarch = true; order.pitMode = undefined; order.contestedPit = false; order.obj = undefined;
+-		pitMarchUntil = 0; pitMarchStart = 0;
+-		return { move: dist(here, pitHoldGoal) > 380 ? walkTo(pitHoldGoal) : stopMove(), intentTag: '报惩集合' };
++		if (pitHoldGoal && tick < pitHoldUntil) {
++			order.hold = true; order.preEpicMarch = true; order.pitMode = undefined; order.contestedPit = false; order.obj = undefined;
++			order.visionPit = order.visionPit || (camp.kind === 'elemental_dragon' || camp.kind === 'elder_dragon' ? 'dragon' : 'baron');
++			pitMarchUntil = 0; pitMarchStart = 0;
++			return { move: dist(here, pitHoldGoal) > 380 ? walkTo(pitHoldGoal) : stopMove(), intentTag: '报惩集合' };
++		}
+ 	}
+ 	if (jungleSeat && epic && camp && (hp + 24 < sampledHp || visibleEnemies.some(e => e.hp > 0 && gapTo(e) <= (e.attackRange || 550) + 70))) {
+ 		pitMarchUntil = 0; pitMarchStart = 0; preEpicHoldUntil = 0; order.preEpicMarch = false; order.hold = false;
+@@ -408,8 +435,11 @@
+ 	order.pitAbort = recallState.pitAbort === camp?.id;
+ 	const smiteRush = jungleSeat && smite >= 0 && camp && epic && camp.hp > 0 && gapTo(camp) > 550 && gapTo(camp) <= 1400 &&
+ 		(camp.hp <= smiteDmgEarly || campDropId === camp.id && campDropRate > 0.8 && Math.max(0, gapTo(camp) - 550) / Math.max(1, h.stats.moveSpeed / 10) + 8 >= (camp.hp - smiteDmgEarly) / campDropRate) && hp > maxHp * 0.35 && !threatened;
+-	if (!smiteRush && !order.atShop && !(execute && hp > maxHp * 0.30) && (recallState.resetting || !keepWave && hp + h.shield + potBuffer - exposure < maxHp * disengageRatio)) {
+-		if (tick < recall.retryUntil() && !threatened && !order.waveCrashed) recallState.resetting = false;
++	const wantRetreat = !smiteRush && !order.atShop && !(execute && hp > maxHp * 0.30) && (recallState.resetting || !keepWave && hp + h.shield + potBuffer - exposure < maxHp * disengageRatio);
++	if (wantRetreat) retreatArm = tick + 24;
++	retreatLatch = latch(retreatLatch, wantRetreat, !wantRetreat && tick >= retreatArm);
++	if (retreatLatch) {
++		if (tick < recall.retryUntil() && !threatened && !order.waveCrashed && tick >= retreatArm) recallState.resetting = false;
+ 		else {
+ 			if (!recallState.resetting && jungleSeat) jungle.abandonDragon(h, camp);
+ 			recallState.resetting = true;
+@@ -793,7 +823,7 @@
+ 	preEpicHold = false; preEpicAbortUntil = 0; preEpicHoldUntil = 0; preEpicGoal = undefined; preEpicAlone = true; campLatch = undefined; campHomeLatch = false; campHomeLatchId = undefined;
+ 	approachLatchUntil = 0; approachLatchId = undefined; pitMarchUntil = 0; pitMarchGoal = undefined; pitMarchId = undefined; pitMarchStart = 0;
+ 	pitExitUntil = 0; pitExitGoal = undefined; pitHoldGoal = undefined; pitHoldId = undefined; pitHoldUntil = 0; pitSkipId = undefined; pitSkipUntil = 0; pitSkipGoal = undefined; pitCommitId = undefined; pitCommitUntil = 0;
+-	campDropRate = 0; campDropId = undefined; campDropHp = 0; campDropTick = -40;
++	campDropRate = 0; campDropId = undefined; campDropHp = 0; campDropTick = -40; retreatLatch = false; retreatArm = 0;
+ 	sampledHp = 0;
+ 	conversionStep = undefined;
+ 	sampledTick = -20;
+
+--- a/jungle.js
++++ b/jungle.js
+@@ -228,6 +228,10 @@
+ 				order.pitMode = 'peel';
+ 				order.contestedPit = true;
+ 				if (billFocus) order.focus = billFocus;
++			} else if (soloPit && pitBill.shouldTurnAndFight && best.hp > smite * 1.35) {
++				order.pitMode = undefined;
++				order.contestedPit = false;
++				order.pitAbort = true;
+ 			} else if (soloPit && best.hp > smite * 1.35) order.contestedPit = false;
+ 			else if (steal) order.pitMode = 'steal';
+ 			else if (low && allies.length + 1 >= close) order.pitMode = 'burn';
+
+--- a/notes.md
++++ b/notes.md
+@@ -79,4 +79,6 @@
+ - 撤退时不再被远处被控的前排换掉集火，闪现留着。普攻飞弹不再打断清坑。回城打断后打野不再拴在中路塔，惩戒先于泉水折返。ACK 只在预计 15 秒内能到时发。
+ - 酒桶对英雄的酒桶发酵到约 2 秒、目标离圈或能斩再引爆；野怪仍马上引爆，避免清野变慢。努努雪球不进塔、人数不够就松开，掉血超过 12% 也松开；R 不再把自身减速当硬控。蔚对波比不满血不单人 Q/R。
+ - 惩戒距离仍是 550。若 CS@10 再低于 60，先回滚男爵 60 秒提前量，不要把支援半径加回去。
+-- BO5#45 0-1 李青。九条史诗全在对面（龙4先锋1大龙3远古1）。代码原窗口是男爵/远古1200、小龙/先锋900；26546拍那次距29340还有2794拍，1397秒是1400拍，都大于900，不是prepPit拉进去。19:20大龙坑是开局前803拍，落在1200里。本轮jungle+base收到600，破晶或freeSiege不选未刷新史诗，附近1400有reinforce就不压过，回城改看往返ETA<preEta且金币>=nextCombine。惩戒仍550。base约58KB，120行热修写不到45KB。
+\ No newline at end of file
++- BO5#45 0-1 李青。九条史诗全在对面（龙4先锋1大龙3远古1）。代码原窗口是男爵/远古1200、小龙/先锋900；26546拍那次距29340还有2794拍，1397秒是1400拍，都大于900，不是prepPit拉进去。19:20大龙坑是开局前803拍，落在1200里。本轮jungle+base收到600，破晶或freeSiege不选未刷新史诗，附近1400有reinforce就不压过，回城改看往返ETA<preEta且金币>=nextCombine。惩戒仍550。base约58KB，120行热修写不到45KB。
++- BO5#45 G2 酒桶胜。CS@10=58，史诗0/4，三次阵亡惩戒都在。1120秒龙坑没有刷新，人在坑心，身上1038金，终局仍是多兰之刃、sheen、增幅典籍。录像把四条史诗记在敌方阿木木，不是我。100拍pitSkip把真窗口整段让掉；坑口不可走会退回坑心；单人TURN_AND_FIGHT只清contestedPit。本轮：超时不再让坑，续占1400-1600并写视野，只有TURN且坑口人数少于敌方才换边。单人且血量高于1.35倍惩戒写pitAbort，base立刻fallBack。空坑（公共计时不在60秒内、没有活史诗）见人就撤。回城补装去掉16800，首轮清野不回。推线/脱战latch锁24拍，压28808那55次对拉。惩戒仍550。base仍约59KB，120行帽到不了45KB。
++- 校验：439列 recallArm 未声明，声明的是 retreatArm，tick 0 直接 no-undef，24拍锁从未挂上。改回 retreatArm。空窗不锁坑，惩戒仍550。base约60KB，120行到不了45KB。
+\ No newline at end of file

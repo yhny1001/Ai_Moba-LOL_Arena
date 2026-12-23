@@ -1,0 +1,69 @@
+--- a/base.js
++++ b/base.js
+@@ -63,7 +63,7 @@
+ 	// 队规1 单源资源时钟：T-120(2400t) 完成消费，T-90(1800t) 起硬锁回城/临时补装。
+ 	// 豁免只认「己方抑制器/主水晶/门牙正被兵线攻击」或 criticalBase，不再让 urgentHome 整条吃掉禁回。
+ 	const baseHit = ctx.sense.minions.some(m => m.hp && m.side !== order.side && m.targetId?.startsWith(order.side + '-') &&
+-		/-(crystal|inhibitor|nexus)$|-gate-/.test(m.targetId));
++		/-nexus$|-gate-/.test(m.targetId));
+ 	let epicEta = Infinity, epicKind;
+ 	for (const ep of ctx.sense.public?.epics || []) {
+ 		if (ep.status === 'retired' || ep.status === 'alive' ||
+@@ -225,9 +225,9 @@
+ 		rallyFillId = rallyFill && rallyFill.id;
+ 	}
+ 	if (order.preEpicRally && !defense && !rallyContact && !rallyFarm && (!threatened || tick < rallyUntil) && !epic && !finishCamp && hp > maxHp * (epicLock ? 0.30 : 0.45) &&
+-			(!earlyRally || rallyDist <= 2600 || epicLock) &&
++			(!earlyRally || epicLock || rallyEta <= (order.preEpicTravelTicks || 0) + 400) &&
+ 			(h.gold < 1200 || rallyEta <= 480 || epicLock || !recall.safeToRecall(ctx, order)) &&
+-			(order.preEpicEta === undefined || rallyEta <= 900 || !camp || gapTo(camp) > 1800)) {
++			(order.preEpicEta === undefined || rallyEta <= 900 || rallyEta <= (order.preEpicTravelTicks || 0) + 200 || !camp || gapTo(camp) > 1800)) {
+ 		order.reinforce = undefined;
+ 		rallyUntil = tick + 50;
+ 		rallyStepTick = tick;
+
+--- a/jungle.js
++++ b/jungle.js
+@@ -163,6 +163,11 @@
+ 		} else if (carryCamp && siege && (structure || pushContractTarget || baseOpen ||
+ 				!order.safeLanding(position) || order.front && dist(order.front.position,order.anchor)<=850)) carryCamp=false;
+ 		if (!objective && !jungler && !carryCamp) continue;
++		// 增益必须变成建筑：男爵/先锋增益或手持先锋之眼时，远端营地不再分流
++		// （G2 我方拿满 4 史诗、敌方 0，却只拆 2 座建筑而丢 13 座）。
++		if (!objective && jungler && !order.defense && !order.criticalBase &&
++			(h.baronBuffTicksRemaining > 0 || sense.alliedSiegeBuff || h.heraldEye) &&
++			d > h.stats.attackRange + 200 && dist(position, order.anchor) > 1500) continue;
+ 		if (kind==='elemental_dragon' && jungler && deferSoloDragon(ctx,order,m)) {
+ 			if (request?.intent==='CONTEST_DRAGON' && (!request.targetId || request.targetId===m.id)) order.deferredDragonCall=true;
+ 			continue;
+
+--- a/notes.md
++++ b/notes.md
+@@ -353,6 +353,27 @@
+   ③12460 型 120t idle 窗内出现清野/补刀 cast；④CS@10>=75、missedSmiteInPit<=1、faults=0。
+ - 下一步：若 CS 仍 <75，量化 riverOk 拒绝的入侵次数与自家营地清空率，再决定是否把金币门槛从 1200 降到 900（而不是放宽深眼要求）。
+ 
++## BO5#45 G2 → G3（amumu 5/2/7 失利，CS@10 71 对 58，团队 -3333g，建筑 2 : 13）
++- 先纠教练前提：本局 teamEpics 我方 dragons1/herald1/baron1/grubs1，敌方全 0，missedSmiteInPit=0、peakUnspentGoldOnDeath=148g。
++  「四只史诗 T-60 我在 6457/9732/4159/8345u」是真的，但把它们记成「弃权」不成立——坑都拿到了；
++  真正的输因是**增益没变成建筑**：拿满资源只拆 2 座，对面拆 13 座，中单 -2058g。+752g/29min≈26g/min 确实不是值得权衡的收益。
++- 核实成立①（base.js baseHit 才是那道无时限一票否决，不是 jungle.js）：
++  baseHit 正则含 crystal/inhibitor，815s 起外塔连掉后长期置位 → epicLock=false →
++  earlyRally 回落到 `rallyDist<=2600` 硬距离，早期史诗（虫/龙/先锋）结构性弃权。
++  改为只认 -nexus/-gate-（与 macro 的 baseUnderSiege 同口径），水晶/抑制器压力仍由 defense/criticalBase 处理。
++- 核实成立②（硬距离 → 路径 ETA）：earlyRally 的 2600 改为 `rallyEta <= preEpicTravelTicks + 400`；
++  候场清野闸门补 `rallyEta <= preEpicTravelTicks + 200`，即「必须现在出发」由真实路径反推，而不是固定 900/2600。
++  9732u 时 travel≈280t，T-60 物理到不了坑——我不接受「T-60 必在坑口」的验收，只接受「T-20 到达 + 出发秒可回放」。
++- 核实成立③（本轮真正冲胜负的一条，jungle.js）：男爵/先锋增益或手持 heraldEye 时，
++  距 anchor>1500 且不在攻击距离内的自家营地一律不选 → camp 为空，base.js 落到默认 walkTo(anchor)，
++  与队伍抱团破点、vision 的 herald 落点条件（护送兵线近塔）自然接上。回防/criticalBase/首轮清野/史诗优先级一行未动。
++- 未动（达标不改坏）：smiteTarget 坑内史诗优先与全局斩杀扫描、finishPull/闪惩、退坑锁、freeClose、
++  vision/shop 门控、rallyFarm/rallyFill 锁存、集结接触双档迟滞、macro 760/1000 staging。
++- 验收：①我方持男爵/先锋增益期间 intentTag 为推线/集中拆建筑而非清野，20m 后拆建筑 >= 6/g；
++  ②外塔连掉后早期史诗仍有 preEpicRally（不再被 crystal 兵线抹掉）；③出发帧满足 rallyEta ≈ travel+200；
++  ④CS@10 >= 68、missedSmiteInPit <= 1、faults=0、pitOscillations=0。
++- 下一步：把 base/recall 的 600/700/900/1200 散阈值统一成 preEpicArriveBy/preEpicTravelTicks 单源，并让 comms 的 T-150 PROPOSE 用同一 lead。
++
+ ## 提交修复（attempt-0 运行时门：macro.js:511 TypeError ×939）
+ - 报错 `((intermediate value) || []).some is not a function`：Gen45 把 `enemyCasts?.[seatId]?.some` 改成
+   `(sense.intel.enemyCasts || []).some(...)`，但**本引擎的 intel.enemyCasts 不是数组**（旧写法取到 undefined 才一直没炸）。

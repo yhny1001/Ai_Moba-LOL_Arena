@@ -1,0 +1,155 @@
+--- a/index.js
++++ b/index.js
+@@ -195,7 +195,7 @@
+ 			const tGap = order.target?.lane ? gapTo(order.target) : Infinity;
+ 			const recentlyCast=e=>e.observedCasts?.some(c=>tick-c.tick<=30);
+ 			const passiveFarmTag = ['等待补刀','保持补刀距离','控线安全距离','为射手控线'].includes(action.intentTag);
+-			const farmDamaged = tookDmg;
++			const farmDamaged = tookDmg || Boolean(order.waitingUnderFire?.(ctx));
+ 			const enterInFace = Boolean(((action.move?.mode === 'stop' || farmDamaged) && sense.visibleEnemies.some(e => e.hp > 0 && !order.protectedFoe?.(e) && gapTo(e) <= (e.attackRange || 450) + 55)) || ((order.target?.lane || passiveFarmTag) && sense.visibleEnemies.some(e => e.hp > 0 && !order.protectedFoe?.(e) &&
+ 				(!order.target?.lane || gapTo(e)+45 < tGap) && (trueLh
+ 					? (h.stats.attackRange < 350 ? gapTo(e) <= 145 && recentlyCast(e)
+@@ -210,8 +210,9 @@
+ 				!sense.visibleEnemies.some(e => e.hp > 0 && gapTo(e) <= max(320, (e.attackRange || 450) + 55));
+ 			const allowPassiveClear = order.holdForFarm && passiveFarmTag && h.hp >= h.maxHp*0.35 && safePassiveWave;
+ 			const inEnemyRange = sense.visibleEnemies.some(e => e.hp > 0 && !order.protectedFoe?.(e) && gapTo(e) <= (e.attackRange || 450) + 55);
+-			if ((order.laneDisengage || order.lanePhase && ((order.holdForFarm && !allowPassiveClear) || order.avoidTrade) && !inFaceFoe && !farmDamaged && !inEnemyRange || order.smiteApproach) &&
+-					!(h.lolRules && incomingShot() && ['Q','W','E'].some(k => ctx.myHeroSpec[k].primitives.some(p => p.id === 'P09')))) return finishTick();
++			if (order.laneDisengage && (inFaceFoe || farmDamaged || inEnemyRange)) order.disengaging = true;
++			if (((order.laneDisengage || order.lanePhase && ((order.holdForFarm && !allowPassiveClear) || order.avoidTrade)) && !inFaceFoe && !farmDamaged && !inEnemyRange || order.smiteApproach) &&
++					!(h.lolRules && incomingShot() && ['Q','W','E'].some(k => ctx.myHeroSpec[k].primitives.some(p => p.id === 'P09')))) return finishTick();
+ 			if (id === 'belveth' && h.lolRules && h.skills.R.rank && !h.skills.R.cooldownTicks &&
+ 					!h.attackWindupTicks && !h.castLockTicksRemaining && !action.cast && !action.shopOp &&
+ 					action.move?.mode !== 'recall' && !order.hold && !order.defense && !order.secure &&
+@@ -239,8 +240,11 @@
+ 					ctx.allies.some(a => a.hp > 0 && a.hp < a.maxHp*0.5 && (!h.lolRules || gapTo(a) <= 1800)) ||
+ 					h.lolRules && sense.visibleEnemies.some(e => e.hp > 0 && (gapTo(e) <= 3200 || e.hp < e.maxHp * 0.35 || (ctx.tactics?.ccLockTicks?.(e.id) || 0) >= 12 || order.request?.tactic === 'CROSS_MAP_SYNC')) && ctx.myHeroSpec.R.primitives.some(p => p.id === 'P16') && fight(ctx,action,order,mem).ready('R'))) {
+ 				const keepHold = order.disengaging || order.enemiesNear > order.alliesNear || ['脱战补给','回防高地','等待队友','保持兵线距离'].includes(action.intentTag);
+-				if (inFaceFoe && order.hold && !order.laneDisengage && !keepHold && h.hp >= h.maxHp*0.35) order.hold = false;
+-				const f = fight(ctx,action,order,mem);
++				if (inFaceFoe && order.hold && !order.laneDisengage && !keepHold && h.hp >= h.maxHp*0.35) order.hold = false;
++				const peekDisengage = order.disengaging && order.hold && (inFaceFoe || farmDamaged || inEnemyRange);
++				if (peekDisengage) order.hold = false;
++				const f = fight(ctx,action,order,mem);
++				if (peekDisengage) order.hold = true;
+ 				const farming = (action.intentTag === '补刀' || passiveFarmTag && (allowPassiveClear || order.wave.some(m => gapTo(m) <= h.stats.attackRange+220 && m.hp <= ctx.math.estimateDamage('AA',m.id)*2.2))) &&
+ 					h.hp >= h.maxHp*0.35 && !(f.enemy && (inFaceFoe || f.gapTo(f.enemy) <= (allowPassiveClear ? 320 : 420))) ||
+ 					order.target?.lane && action.cast?.slot === 'AA' && !(inFaceFoe && f.enemy);
+@@ -255,15 +259,16 @@
+ 				else if (!(h.lolRules && order.target?.kind==='nexus' && h.hp>h.maxHp*0.35 &&
+ 							gapTo(order.target)<=h.stats.attackRange+100 &&
+ 							!incomingShot() &&
+-							(order.target.hp<=1500 || sense.minions.some(m=>m.hp && m.side===order.side && order.dist(m.position,order.target.position)<=800))) && (!order.hold || order.threatened || inFaceFoe) && !(passiveFarmTag && !inFaceFoe && !farmDamaged && !inEnemyRange && (order.holdForFarm || order.declinedTrade)) && !retainLaneAction(ctx,order,f)) {
+-					const laneAttack=inFaceFoe && f.enemy && order.target?.lane && action.cast?.slot === 'AA' ? action.cast : undefined;
+-					if (laneAttack) {
+-						delete action.cast;
+-						order.hold = false;
+-					}
+-					const retreatMove = (order.hold || order.disengaging) && action.move?.mode === 'path_to' ? action.move : undefined;
+-					if (!order.hold) fight.walk(f,f.enemy);
+-					if (micro) micro(f,flow); else if (!order.hold) flow(f);
++							(order.target.hp<=1500 || sense.minions.some(m=>m.hp && m.side===order.side && order.dist(m.position,order.target.position)<=800))) && (!order.hold || order.threatened || inFaceFoe) && !(passiveFarmTag && !inFaceFoe && !farmDamaged && !inEnemyRange && (order.holdForFarm || order.declinedTrade)) && (order.disengaging || !retainLaneAction(ctx,order,f))) {
++					const laneAttack=inFaceFoe && f.enemy && order.target?.lane && action.cast?.slot === 'AA' ? action.cast : undefined;
++					if (laneAttack) {
++						delete action.cast;
++						order.hold = false;
++					}
++					const fallbackBack = order.disengaging && (order.retreat || order.fountain) ? walkTo(order.retreat && order.dist(h.position, order.retreat) > 120 ? order.retreat : order.fountain) : undefined;
++					const retreatMove = (order.hold || order.disengaging) && action.move?.mode === 'path_to' ? action.move : fallbackBack;
++					if (!order.hold) fight.walk(f,f.enemy);
++					if (micro) micro(f,flow); else if (!order.hold || order.disengaging) flow(f);
+ 					if ((order.hold || order.disengaging) && retreatMove) {
+ 						const killsFoe = f.enemy && action.cast && (action.cast.slot === 'AA' ? ctx.math.estimateDamage('AA', f.enemy.id) >= f.enemy.hp + f.enemy.shield : f.executes(action.cast.slot, f.enemy));
+ 						if (!killsFoe) {
+@@ -297,9 +302,13 @@
+ 					!h.skills.Q.cooldownTicks && (h.skills.Q.stage || 0) < 2 && order.target?.lane && order.target.kind !== 'turret' &&
+ 					sense.minions.includes(order.target) && gapTo(order.target) <= 450)
+ 				action.cast = {slot:'Q',targetPos:order.target.position};
+-			if (h.resourceType === 'ammo' && !h.resource && action.cast?.slot === 'AA') delete action.cast;
+-			if (h.attackWindupTicks && action.move) action.move = stopMove();
+-			return finishTick();
++			if (h.resourceType === 'ammo' && !h.resource && action.cast?.slot === 'AA') delete action.cast;
++			if (passiveFarmTag && action.move?.mode === 'stop' && !action.cast && !h.attackWindupTicks && farmDamaged) {
++				const back = order.retreat && order.dist(h.position, order.retreat) > 120 ? order.retreat : order.fountain;
++				if (back) action.move = walkTo(back);
++			}
++			if (h.attackWindupTicks && action.move) action.move = stopMove();
++			return finishTick();
+ 		}
+ 	};
+ };
+
+--- a/notes.md
++++ b/notes.md
+@@ -39,4 +39,7 @@
+ - **65 Runtime Faults (`base.js:427`)**: `idleRelease` cleared `camp = undefined` while local `const epic` stayed truthy, causing `camp.hp > 0` to throw `TypeError`. Changed `epic`/`pitMode` to `let`, cleared them alongside `camp`, and guarded `camp?.hp > 0`.
+ - **High-Gold Recall & Fed Foe Respect (`base.js`)**: Opened laning high-gold recall (`waveCrashed && !waveToCollect` or `>=1250g` with `fedThreat`/`!waveToCollect` when `safeToRecall`) and kept `fedThreat` active even with 1 ally when `<68%` HP.
+ - **Early-Return Combat Swallow & Dying Ignite (`index.js`)**: Exempted `farmDamaged || inEnemyRange` from L199/L244 passive-farm early return; moved Ignite to `finish()` so both execute and dying (`<=28%` eff HP within 600u) fire Ignite on every non-recall tick.
+-- **Next Backlog (if needed)**: `shop.js` anti-heal (`thornmail`) priority over `mercurial_scimitar` vs fed self-heal bruisers; `comms.js` block `PROPOSE(GANK)` on passive/fed top matchup.
++- **BO5 #45 G2 Post-Game Hotfix (5/7/1 Gnar vs Darius, W, 0 faults, CS@10=74/+9)**:
++  - `index.js`: Fixed `laneDisengage` operator-precedence early return swallowing Q/E slows & escapes while chased; temporarily cleared `order.hold` around `fight()` when `disengaging` under fire so `f.enemy` resolves while preserving `retreatMove` and stripping forward dashes/AAs; wired `waitingUnderFire` into `farmDamaged` + step-back guard to cure the 83t/312hp `等待补刀` stationary-damage window.
++  - `shop.js`: Added physical-matchup `plated_steelcaps` boot adaptation (via `roster.damageType`, moved to index 1 so tier-2 boots finish after 1st core instead of sitting on 300g boots at 29m).
++- **Next Backlog (post-G3 / full window)**: `base.js` L208 weak-side post-epic-lost mandatory `fallBack` when `fedNear` or enemy JG missing; `comms.js` weak-side GANK cooldown x2 + Flash-CD / 30s enemy-JG-intel gating.
+
+--- a/shop.js
++++ b/shop.js
+@@ -3,7 +3,7 @@
+ const builds = Object.fromEntries(Object.entries(__sdk_builds).map(([k, v]) => [k, v.slice()]));
+ const roleHints = require('@arena/sdk/roles');
+ const spawnFountains = {"blue":{"center":{"x":1620,"y":1620},"radius":560},"red":{"center":{"x":14380,"y":14380},"radius":560}};
+-let rosterSelf, enemySuppression, facedSuppression;
++let rosterSelf, enemySuppression, facedSuppression, laneOppPhysical, bootsAdapted;
+ let archetype, starter, build, appliedCounter;
+ let equipped = false, openingMove, openingCost;
+ const state = { nextCombine: Infinity, fullyBuilt: false };
+@@ -68,15 +68,24 @@
+   if (stat === 'armor_defense') return archetype === 'tank' || archetype === 'meleeSupport' ? 'randuin_omen' : archetype === 'fighter' ? 'death_dance' : apCarry ? 'zhonya_hourglass' : undefined;
+   if (stat === 'mr_defense') return archetype === 'tank' || archetype === 'meleeSupport' ? 'kaenic_rookern' : physical ? 'maw_of_malmortius' : apCarry ? 'banshees_veil' : undefined;
+ }
+-function adapt(ctx, order, owns) {
+-  const counter = facedSuppression && counterItem('qss_tenacity') || counterItem(order.directive.recommendedCounterStat) || counterItem(order.scoutedCounter);
+-  if (!counter || counter === appliedCounter) return;
+-  const next = build.slice(), boots = next.findIndex(id => item(ctx, id).tier === 'boots');
+-  if (counter === 'mercury_treads') {
+-    const hasCompletedBoots = ctx.self.inventory.some(s => s && item(ctx, s.itemId).tier === 'boots' && ctx.shop.exclusiveGroups?.(s.itemId).includes('boots'));
+-    if (boots >= 0 && !owns(next[boots]) && !hasCompletedBoots) next[boots] = counter;
+-    else return;
+-  } else {
++function adapt(ctx, order, owns) {
++  const hasCompletedBoots = ctx.self.inventory.some(s => s && item(ctx, s.itemId).tier === 'boots' && ctx.shop.exclusiveGroups?.(s.itemId).includes('boots'));
++  if (!bootsAdapted && laneOppPhysical && order.directive?.recommendedCounterStat !== 'qss_tenacity') {
++    const next = build.slice(), boots = next.findIndex(id => item(ctx, id).tier === 'boots');
++    if (boots >= 0 && !owns(next[boots]) && !hasCompletedBoots) {
++      next[boots] = 'plated_steelcaps';
++      if (boots > 1) { next.splice(boots, 1); next.splice(1, 0, 'plated_steelcaps'); }
++      build = next;
++    }
++    bootsAdapted = true;
++  }
++  const counter = facedSuppression && counterItem('qss_tenacity') || counterItem(order.directive.recommendedCounterStat) || counterItem(order.scoutedCounter);
++  if (!counter || counter === appliedCounter) return;
++  const next = build.slice(), boots = next.findIndex(id => item(ctx, id).tier === 'boots');
++  if (counter === 'mercury_treads') {
++    if (boots >= 0 && !owns(next[boots]) && !hasCompletedBoots) next[boots] = counter;
++    else return;
++  } else {
+     const groups = ctx.shop.exclusiveGroups ? ctx.shop.exclusiveGroups(counter) : [];
+     const sharesGroup = id => id !== counter && groups.some(g => ctx.shop.exclusiveGroups(id).includes(g));
+     if (groups.length && ctx.self.inventory.some(s => s && item(ctx, s.itemId).tier === 'finished' && sharesGroup(s.itemId))) {
+@@ -248,9 +257,13 @@
+   }
+ }
+ function noteSuppression() { facedSuppression = true; }
+-function reset(init) {
+-  rosterSelf = init?.roster?.[init.seatId];
+-  facedSuppression = false;
++function reset(init) {
++  rosterSelf = init?.roster?.[init.seatId];
++  const laneOpp = init?.seatId && Object.values(init?.roster || {}).find(e =>
++    e.seatId[0] !== init.seatId[0] && e.seatId[1] === init.seatId[1]);
++  laneOppPhysical = laneOpp?.damageType === 'physical' || laneOpp?.damageType === 'physical_damage';
++  bootsAdapted = false;
++  facedSuppression = false;
+   enemySuppression = Object.values(init?.roster || {}).some(e =>
+     e.seatId[0] !== init.seatId[0] && ['malzahar', 'skarner', 'urgot', 'warwick'].includes(e.championId));
+   boughtHere.clear();

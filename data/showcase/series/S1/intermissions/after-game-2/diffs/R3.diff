@@ -1,0 +1,163 @@
+--- a/index.js
++++ b/index.js
+@@ -19,7 +19,13 @@
+ 	const h = ctx.self;
+ 	if (h.lolRules && h.recallTicksRemaining && !action.move) return action;
+ 	if (!h.lolRules || action.move?.mode !== 'recall') {
++		const preSurvival = {move: action.move, cast: action.cast, intentTag: action.intentTag, hold: order.hold, laneDisengage: order.laneDisengage};
+ 		applySurvivalAndActives(ctx,action,order);
++		if (action.intentTag === '无视野退塔' && order.role === 'mid' && abs(h.position.x - h.position.y) < 1400 && !order.pitInvitation && !order.request && h.hp >= h.maxHp * 0.40) {
++			action.move = preSurvival.move; action.intentTag = preSurvival.intentTag;
++			if (!action.cast && !action.instantCast && preSurvival.cast) action.cast = preSurvival.cast;
++			order.hold = preSurvival.hold; order.laneDisengage = preSurvival.laneDisengage;
++		}
+ 		if (!clearWard(ctx,action,order,mem)) vision(ctx,action,order,mem);
+ 		if (!order.returningToShop && !order.towerEscape) {
+ 			if (order.kiteOut) {
+@@ -80,7 +86,7 @@
+ 	const x = Number(p.x), y = Number(p.y);
+ 	return Number.isFinite(x) && Number.isFinite(y) ? {x: clampCoord(x), y: clampCoord(y)} : undefined;
+ };
+-function safeAction(raw) {
++function safeAction(raw, ctx, mem) {
+ 	const out = {};
+ 	if (!raw || typeof raw !== 'object') return out;
+ 	if (raw.move && typeof raw.move === 'object') {
+@@ -102,6 +108,21 @@
+ 		const p = finitePoint(c.targetPos);
+ 		if (p) cmd.targetPos = p;
+ 		out[key] = cmd;
++	}
++	if (ctx && mem) {
++		const h = ctx.self;
++		for (const key of ['cast','instantCast']) {
++			const c = out[key];
++			if (!c || !c.targetPos) continue;
++			const control = c.slot === 'ITEM_ACTIVE' && ['control_ward','runic_compass','bounty_of_worlds'].includes(c.targetUnitId);
++			if (c.slot !== 'WARD' && !control) continue;
++			const maxRange = h && h.heraldEye ? 1150 : h && h.trinket === 'farsight_alteration' && !control ? 4200 : 760;
++			const gap = h ? hypot(c.targetPos.x - h.position.x, c.targetPos.y - h.position.y) : Infinity;
++			if (!Number.isFinite(gap) || gap > maxRange) {
++				delete out[key]; mem.wardRejectCount = (mem.wardRejectCount || 0) + 1;
++				if (out.move?.mode === 'path_to' && hypot(out.move.target.x - c.targetPos.x, out.move.target.y - c.targetPos.y) <= 260) out.move = {mode:'stop'};
++			}
++		}
+ 	}
+ 	const s = raw.shopOp;
+ 	if (s && typeof s === 'object' && typeof s.op === 'string') {
+@@ -138,12 +159,12 @@
+ 		onTick(ctx) {
+ 			let out;
+ 			try {
+-				out = safeAction(agent.tickBody(ctx));
++				out = safeAction(agent.tickBody(ctx), ctx, mem);
+ 			} catch (err) {
+ 				mem.lastTickError = {tick: ctx && ctx.tick, message: err && err.message ? err.message : String(err)};
+ 				out = {};
+ 				const h0 = ctx && ctx.self;
+-				if (h0 && h0.lolRules && h0.hp && !h0.recallTicksRemaining) out = safeAction({move: {mode: 'stop'}});
++				if (h0 && h0.lolRules && h0.hp && !h0.recallTicksRemaining) out = safeAction({move: {mode: 'stop'}}, ctx, mem);
+ 			}
+ 			const h = ctx && ctx.self;
+ 			if (h && h.lolRules && h.hp && !h.recallTicksRemaining) {
+@@ -224,16 +245,34 @@
+ 			const order = macro(ctx,ctx.playbook);
+ 			order.lastRecallRequest = mem.lastRecallRequest;
+ 			const action = base(ctx,order,openingItem);
++			if (order.midEpicNoEntry && order.role === 'mid') {
++				order.pitInvitation = undefined;
++				if (order.request && ['START_BARON','CONTEST_DRAGON'].includes(order.request.intent)) order.request = undefined;
++				if (/资源前落位|进坑|争夺史诗|惩戒斩杀/.test(action.intentTag || '')) {
++					action.move = walkTo(order.front?.position || order.clash || order.staging); action.intentTag = '中线优先'; delete action.cast; delete action.instantCast;
++				}
++			}
++			if (order.role === 'mid' && order.midEpicEta != null && order.midEpicEta > 800 && order.midEpicEta <= 3000 &&
++				h.gold >= 750 && order.waveCrashed && !order.waveToCollect && !order.defense && !order.epic && !order.request && !order.pitInvitation &&
++				!order.returningToShop && !h.recallTicksRemaining && !sense.visibleEnemies.some(e => e.hp > 0 && order.dist(h.position,e.position) <= 1150) &&
++				action.move?.mode !== 'recall' && !action.shopOp && require('./recall').safeToRecall(ctx,order)) {
++				delete action.cast; delete action.instantCast;
++				action.move = {mode:'recall'}; action.intentTag = '资源前回城消费';
++			}
+ 			const finishTick = () => finish(ctx,action,order,mem);
+ 			if (h.recallTicksRemaining || order.returningToShop || order.towerEscape || action.move?.mode === 'recall') return finishTick();
+ 			if (h.lolRules) fight.field(ctx,order,mem,action);
+-			if (order.ambushHoldFire || order.flankAt || order.zoneAt && !order.fieldTarget) {
+-				const pos=order.flankAt || order.zoneAt;
++			const visibleFoe = sense.visibleEnemies.some(e => e.hp > 0);
++			const holdingFire = order.ambushHoldFire && !order.fieldTarget && !visibleFoe && !order.threatened && !order.contestedPit && !order.secure;
++			const route = order.fieldTarget || order.threatened || visibleFoe || order.contestedPit ? undefined :
++				order.flankAt || (order.zoneAt && !order.fieldTarget ? order.zoneAt : undefined);
++			if (holdingFire || route) {
+ 				delete action.cast; delete action.instantCast;
+-				action.move=pos && order.dist(h.position,pos)>85 ? walkTo(pos) : stopMove();
++				action.move = route && order.dist(h.position,route) > 85 ? walkTo(route) : stopMove();
+ 				applySurvivalAndActives(ctx,action,order);
+ 				applySustainAndToggles(ctx,action,order,mem);
+-				order.guardMove?.(action); return action;
++				order.guardMove?.(action);
++				return action;
+ 			}
+ 			if (order.fieldTarget) {
+ 				delete action.cast; delete action.instantCast;
+
+--- a/macro.js
++++ b/macro.js
+@@ -60,11 +60,16 @@
+ 			if (eta == null || eta < 0) continue;
+ 			if (!nextEpic || eta < nextEpic.eta) nextEpic = {pit:objPit(ep.kind),eta};
+ 		}
+-		if (nextEpic && nextEpic.eta <= 1200) {
+-			order.preEpicPit = nextEpic.pit;
+-			order.preEpicEta = nextEpic.eta;
+-			order.preEpicRally = nextEpic.pit === 'baron' ? {x:4250,y:12350} : {x:11750,y:3650};
+-		} else if (alivePit) { order.preEpicPit = alivePit; order.preEpicEta = 0; }
++		if (nextEpic && nextEpic.eta <= 3000) {
++			order.midEpicPit = nextEpic.pit;
++			order.midEpicEta = nextEpic.eta;
++			if (nextEpic.eta <= 1200) {
++				order.preEpicPit = nextEpic.pit;
++				order.preEpicEta = nextEpic.eta;
++				order.preEpicRally = nextEpic.pit === 'baron' ? {x:4850,y:11650} : {x:11150,y:4350};
++			}
++		}
++		if (!order.preEpicPit && alivePit) { order.preEpicPit = alivePit; order.preEpicEta = 0; }
+ 		if (sense.public.structureFeed.length || sense.public.inhibitors.length) {
+ 			const downInh = new Map(sense.public.inhibitors.map(i => [i.id, i.respawnTick]));
+ 			for (const ev of sense.public.structureFeed) {
+@@ -360,6 +365,21 @@
+ 		if ((c.status === 'LOCKED_CONTRACT' && (c.initiator === h.seatId || reply?.kind === 'ACK')) ||
+ 				(pitCall && (c.status === 'LOCKED_CONTRACT' || c.status === 'PENDING') &&
+ 					c.request.invitedSeats.includes(h.seatId) && reply?.kind !== 'REJECT')) order.request = c.request;
++	}
++	if (role === 'mid' && order.midEpicEta != null && order.midEpicEta <= 3000) {
++		const advMid = p => side === 'blue' ? p.x + p.y - 16000 : 16000 - p.x - p.y;
++		const waveOk = order.waveCrashed || order.lane === 'mid' && order.front && advMid(order.front.position) > 250 ||
++			(ctx.sense.minions || []).some(m => m.hp > 0 && m.side === side && m.lane === 'mid' && advMid(m.position) > 250);
++		const req = c?.request, pitCall = req && (req.intent === 'START_BARON' || req.intent === 'CONTEST_DRAGON' ||
++			req.intent === 'PUSH_TOWER' && monsters.some(m => m.id === req.targetId && ['voidgrubs','herald'].includes(m.kind)));
++		const ack = !!c && pitCall && (c.initiator === h.seatId || (c.responses || []).some(r => r.seatId === h.seatId && r.kind === 'ACK'));
++		if (order.midEpicEta > 1800) {
++			order.farmFirst = true;
++			if (order.request && ['GANK','DIVE_TOWER'].includes(order.request.intent)) order.request = undefined;
++		} else if (!waveOk || !ack) {
++			order.preEpicRally = undefined; order.midEpicNoEntry = true;
++			if (order.request && ['START_BARON','CONTEST_DRAGON','GANK','DIVE_TOWER'].includes(order.request.intent)) order.request = undefined;
++		}
+ 	}
+ 	const callGap=order.request && dist(here,order.request.rallyPos);
+ 	if (!order.defense && callGap>1800 && (order.farmFirst || order.laneDuty && order.wave.length>=2 && callGap>4500) &&
+
+--- a/notes.md
++++ b/notes.md
+@@ -20,4 +20,8 @@
+ - 下一步：跟踪河带死亡数、pit 邀请 ACK 率与 CS@10 是否因后撤掉刀；若 CS 下滑明显，考虑把“无深眼”阈值从坑区 1500 放宽到河带本地 1400 眼位。
+ - Gen44-G1→G2（中场热修 2 文件 ~50 行）：base.js 抽出唯一 midEntryVerdict(ctx,order,pos)——入口在己方半场（adv<=-1400）直接放行；否则四项全过才可入河：①中线过河（waveCrashed 或 front/中路兵 adv>250）或敌中单阵亡/可见且距入口>900；②入口 1000 内有己方存活眼；③敌打野可见/阵亡/120t 内被目击；④自身 HP≥50% 且资源≥25%。mid 的 GANK/DIVE_TOWER request 每 tick 校验，失败清 request+longGank（comms 回 WAVE_TRAPPED）继续清中；comms 对被邀请的 GANK/DIVE 用同一函数判 midWade→REJECT，自己发起 GANK/DIVE 前也过同一闸——覆盖 G1 2:44/4:06 我自提入河。资源 pit 路径保持原 midRiverOk 不动，只把 ['2','3'] 并集拆成 enemyMissing('3')/('2') 分账（pitEnemyMissing）。
+ - G1 数据：CS@10=46（对位84），missedCs outOfRange=158、deadOrRecalled=36，E 命中 14/81=17%、Q 77/250=31%。验收：G2 看 CS@10 是否≥60、入河 GANK 提案数、540s/876s/1822s/2000s 类死亡是否消失。
+-- X-Ray 14945..15064 有 98 次 tag 折返（无视野退塔↔等待补刀/囤积兵线），源头疑似 survival.js riverBand 撤退与 lane 控线抢权（河道中线正落在河带内）。本轮额度用在 comms/base，下个窗口用 decision.latch 给该撤退加保持/离开迟滞，或把 riverBand 判据改成“敌方半场+最近3t受损”。
+\ No newline at end of file
++- X-Ray 14945..15064 有 98 次 tag 折返（无视野退塔↔等待补刀/囤积兵线），源头疑似 survival.js riverBand 撤退与 lane 控线抢权（河道中线正落在河带内）。本轮额度用在 comms/base，下个窗口用 decision.latch 给该撤退加保持/离开迟滞，或把 riverBand 判据改成“敌方半场+最近3t受损”。
++- Gen45（BO5#45 G3前）：G2 Lissandra 2/7/5、CS@10 53、6次阵亡共带2247g且ignite全未用。X-Ray 11434..11553 出现117次tag切换、1808u往返但净移动63u，确认根因是 survival.js riverBand 用 abs(x+y-16000)<1600 覆盖了中路走廊（x≈y），闪现已交后1v1中单就被“无视野退塔”反复打断补刀。本轮在 index.js finish 中对该中间走廊且HP≥40%、无request/pit邀请的误判回退原动作并保留保命 instantCast。
++- 同轮修 index.js flank/zone：仅无可见敌、无threat且ambushHoldFire时清施法；遇敌保留fight.field并走finishTick；WARD/control ward 增加施法距离校验与 mem.wardRejectCount，拒绝后停止靠近错误落点。
++- macro.js 新增 midEpicEta T-150清线/禁GANK窗口与T-90中线过河+本人ACK门禁，preEpicRally改到坑外安全锚点；无中线/ACK时清rally并置 midEpicNoEntry，由index阻止入坑；资源前兵线已撞塔且带≥750g时允许回城消费。
++- 验收：G3看CS@10能否回到60+、河道走廊tag切换是否归零、0施法团战与带800g+ignite阵亡是否下降。
+\ No newline at end of file
