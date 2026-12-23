@@ -612,9 +612,9 @@ describe('live broadcast shot selection', () => {
         for (const h of frame.slice(t < 110 ? 0 : 5, t < 110 ? 5 : 10)) expect(v.projectViewport(h).inView).toBe(true);
         if (t === 0 || t === 110) {
           const xyz = stage.camera.position.clone().sub(stage.focus);
-          expect(Math.asin(xyz.y / xyz.length()) * 180 / Math.PI).toBeCloseTo(47);
+          expect(Math.asin(xyz.y / xyz.length()) * 180 / Math.PI).toBeCloseTo(49);
           expect(Math.atan2(xyz.x, xyz.z) * 180 / Math.PI).toBeCloseTo(t === 0 ? -9 : 9);
-          expect(v.cameraDist).toBeCloseTo(9.6);
+          expect(v.cameraDist).toBeCloseTo(6.8);
         }
       }
     }
@@ -674,7 +674,7 @@ describe('live broadcast shot selection', () => {
     expect(visits.slice(0, 3)).toEqual([0, 1, 2]);
   });
 
-  it('glides through a six-unit pan and settles a true cross-map cut over 180 ms', () => {
+  it('glides through a six-unit pan and handles a cross-map cut without widening the lens', () => {
     const idx = indexOf([hero('B1'),hero('R1')]);
     const stage = new BroadcastFraming(idx,new CombatCues(idx));
     const duel = (x: number) => [state({x:x-100,y:8000}),state({x:x+100,y:8000})];
@@ -684,12 +684,12 @@ describe('live broadcast shot selection', () => {
     expect(medium.startCut).toBe(false);
     expect(stage.focus.x).toBeGreaterThan(start);
     expect(stage.focus.x).toBeLessThan(start+6);
-    expect(medium.cameraDist).toBeGreaterThan(6.8);
+    expect(medium.cameraDist).toBeCloseTo(6.8);
     const far = frame(2,15700,.05);
     expect(far.startCut).toBe(true);
-    expect(stage.camera.zoom).toBeCloseTo(1/1.10,10);
+    expect(stage.camera.zoom).toBe(1);
     frame(3,15700,.09);
-    expect(stage.camera.zoom).toBeCloseTo(1/1.025,10);
+    expect(stage.camera.zoom).toBe(1);
     frame(4,15700,.09);
     expect(stage.camera.zoom).toBe(1);
   });
@@ -856,7 +856,7 @@ describe('stage metadata and Nexus finale', () => {
     expect(draw(53).ultCallouts).toEqual([]);
     expect(draw(30.5)).toEqual(sample);
   });
-  it('starts at the broadcast pitch, eases to 38 degrees and pushes in on opposite orbital arcs', () => {
+  it('keeps the broadcast pitch while pushing in on opposite orbital arcs', () => {
     const from = nexusOrbit(-1, 8, 'red'), start = nexusOrbit(0, 8, 'red');
     expect(from).toEqual(start);
     expect(start.pitch * 180 / Math.PI).toBeCloseTo(49);
@@ -870,7 +870,7 @@ describe('stage metadata and Nexus finale', () => {
       expect(mirrored.yaw).toBe(-next.yaw);
       last = next;
     }
-    expect(last.pitch * 180 / Math.PI).toBeCloseTo(38);
+    expect(last.pitch * 180 / Math.PI).toBeCloseTo(49);
     expect(last.distance).toBeCloseTo(8 * .81);
     expect(last.yaw).toBeGreaterThan(.2); expect(last.yaw).toBeLessThan(Math.PI / 4);
   });
@@ -919,7 +919,7 @@ describe('stage metadata and Nexus finale', () => {
       const end = draw(80);
       expect(end.reportReady).toBe(true);
       expect(end.cameraDist).toBeLessThan(first.cameraDist);
-      expect(pitch()).toBeCloseTo(38, 3);
+      expect(pitch()).toBeCloseTo(49, 3);
       expect(Math.abs(stage.camera.position.x - world(p).x)).toBeGreaterThan(.4);
       draw(80, 'follow'); expect(pitch()).toBeCloseTo(49, 3);
       stage.resetPresentation(); expect(draw(40).ultCallouts).toEqual([]);

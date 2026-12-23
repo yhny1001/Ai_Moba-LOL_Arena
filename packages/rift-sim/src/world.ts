@@ -114,6 +114,7 @@ export class RiftWorld {
   readonly heroes: Record<SeatId, Hero>;
   readonly heroList: Hero[];
   readonly activeCastObservers: readonly Hero[];
+  readonly allyHitObservers: readonly Hero[];
   readonly championDeathObservers: readonly Hero[];
   readonly aidObservers: readonly Hero[];
   readonly minionSpawnObservers: readonly Hero[];
@@ -239,6 +240,7 @@ export class RiftWorld {
     this.heroes = bySeat(id => makeHero(request, id, this.lolRules)); this.heroList = SEAT_IDS.map(id => this.heroes[id]);
     if (this.lolRules) for (const h of this.heroList) { h.elementalNav = this.nav; h.teamSouls = this.soul; }
     this.activeCastObservers = this.heroList.filter(h => h.hooks?.otherActive);
+    this.allyHitObservers = this.heroList.filter(h => h.hooks?.allyOnHit);
     this.championDeathObservers = this.heroList.filter(h => h.hooks?.championDeath);
     this.aidObservers = this.heroList.filter(h => h.hooks?.allyAid);
     this.minionSpawnObservers = this.heroList.filter(h => h.hooks?.minionSpawn);
@@ -500,7 +502,10 @@ export class RiftWorld {
     } else this.mixText(JSON.stringify(e));
   }
   untargetableFrom(target: Unit, source?: Unit | null): boolean {
-    return target.type === 'hero' && !!source && !!target.hooks?.untargetableFrom?.(this, target, source);
+    if (target.marks.force_of_will) return true;
+    if (target.type !== 'hero') return false;
+    if (this.lolRules && source !== target && target.stasis > this.tick) return true;
+    return !!source && !!target.hooks?.untargetableFrom?.(this, target, source);
   }
   damage(src: Unit | null, dst: Unit, amount: number, type: DamageSpec['type'], hit: Hit = 'effect', allowJunglePet = false, cast?: CastToken, killCredit?: Hero, breakdown?: { elderExecute: number }): number {
     const result = dealDamage(this, src, dst, amount, type, hit, allowJunglePet, cast, killCredit, breakdown);

@@ -42,6 +42,7 @@ export const qiyana: ChampionHooks = {
         w.damage(h, u, raw, 'physical');
         if (e === 1 && u.type === 'hero') {
           u.rooted = Math.max(u.rooted, w.tick + ticksAt(h, 'Q', 'RootDuration'));
+          w.recorder?.combat?.control(h, u, 'rooted');
           u.slow = w.tick + ticksAt(h, 'Q', 'RootDuration') + ticksAt(h, 'Q', 'SlowDuration');
           u.slowBps = Math.round(-10000 * numberAt(h, 'Q', 'SlowPotency'));
         }
@@ -60,6 +61,7 @@ export const qiyana: ChampionHooks = {
             if (!u.hp) return;
             w.damage(h, u, powerAt(h, 'R', 'Damage', u) + powerAt(h, 'R', 'MissingHealthDamageRock', u), 'physical');
             u.stunned = Math.max(u.stunned, w.tick + ticksAt(h, 'R', 'StunDuration'));
+            w.recorder?.combat?.control(h, u, 'stunned');
           });
       }
     }

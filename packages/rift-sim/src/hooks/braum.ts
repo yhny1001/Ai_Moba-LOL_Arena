@@ -5,14 +5,15 @@ import { onRuneMobility } from '../rune-effects.js';
 import { ticksAt } from './m4-b-roster-common.js';
 import { airborne } from '../displacement.js';
 import { setMark, stackMark } from '../advanced.js';
-import { canReceiveOnHit, passive, slow } from '../combat.js';
+import { canReceiveOnHit, slow } from '../combat.js';
 import type { Hero, Unit } from '../entities.js';
 import type { RiftWorld } from '../world.js';
 import type { ChampionHooks } from './types.js';
 
 function concuss(w: RiftWorld, braum: Hero, u: Unit, ally = false) {
   if (!canReceiveOnHit(u, w.tick) || (u.type !== 'hero' && u.type !== 'minion' && u.type !== 'monster')) return;
-  if (ally && u.marks.concussive_blows?.sourceSeat !== braum.seatId) return;
+  const mark = u.marks.concussive_blows;
+  if (ally && (mark?.sourceSeat !== braum.seatId || mark.expiresTick <= w.tick)) return;
   const damage = frozenCalculation(braum,'P','TotalDamage',u);
   if ((u.marks.concussive_immunity?.expiresTick ?? 0) > w.tick) {
     if (!ally) w.damage(braum, u, frozenCalculation(braum,'P','OnHitDamage',u), 'magic', 'effect');
@@ -44,20 +45,8 @@ function protect(w: RiftWorld, h: Hero, u: Unit) {
 }
 
 export const braum: ChampionHooks = {
-  init(w, h) {
-    // Ally autos contribute only after Braum's first hit. Install observers on this world's four allies.
-    for (const ally of w.teams[h.side]) {
-      if (ally === h) continue;
-      const original = ally.hooks;
-      ally.hooks = {
-        ...original,
-        attack(world, attacker, target, released) {
-          if (!original) passive(world, attacker, 'on_attack', target);
-          original?.attack?.(world, attacker, target, released);
-          concuss(world, h, target, true);
-        },
-      };
-    }
+  allyOnHit(w, h, _attacker, target) {
+    concuss(w, h, target, true);
   },
   attack(w, h, u) {
     concuss(w, h, u);

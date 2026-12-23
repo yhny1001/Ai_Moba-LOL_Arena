@@ -215,7 +215,11 @@ export function updateMinionsLol(w: RiftWorld) {
   const minions = w.minions;
   for (let i = 0, len = minions.length; i < len; i++) {
     const m = minions[reverse ? len - 1 - i : i]!;
-    if (!m.hp) continue;
+    if (!m.hp || m.marks.force_of_will) continue;
+    if (m.target?.marks.force_of_will) {
+      setMinionFocus(m,null);
+      m.nextScan = t;
+    }
     if (m.helpUntil) {
       const hero = m.target;
       if (t >= m.helpUntil || hero?.type !== 'hero' || !canMinionTargetHero(w, m, hero, 700)) {

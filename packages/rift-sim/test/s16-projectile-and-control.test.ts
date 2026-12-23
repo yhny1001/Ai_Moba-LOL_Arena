@@ -246,26 +246,34 @@ it('knocks up both early and distant Tidal Wave contacts and grants a longer slo
   expect(ally.marks.surging_tides?.payload).toBe(200);
 });
 
-it('Glacial Prison passes minions, stuns only its first champion and creates a storm only after long travel', () => {
-  for (const distance of [300, 800, 1750]) {
-    const { w, h, e, other } = statParityArena('sejuani', 'darius');
-    w.place(e, { x: 7600 + distance, y: 8000 });
-    w.place(other, { x: 7800 + distance, y: 8000 });
-    const m = spawnMinion(w, 'red', 'mid', 'melee', { x: 7750, y: 8000 });
-    m.stunned = 100;
+it('Glacial Prison empowers after 425 travelled units and leaves a storm even at max range', () => {
+  const damage: number[]=[];
+  for (const distance of [300,500,800,1550]) {
+    const {w,h,e,other}=statParityArena('sejuani','darius');
+    w.place(e,{x:7600+distance,y:8000});
+    w.place(other,{x:7800+distance,y:8000});
+    const m=spawnMinion(w,'red','mid','melee',{x:7750,y:8000});
+    m.stunned=100;
     w.fog.refresh();
-    w.skills.cast(h, { slot: 'R', targetPos: e.position });
-    advance(w, 16);
+    w.skills.cast(h,{slot:'R',targetPos:e.position});
+    let travel=0;
+    while (!e.stunned && travel<20) { advance(w,1); travel++; }
     expect(m.hp).toBe(m.maxHp);
     expect(other.stunned).toBe(0);
     expect(other.healthDamageTaken).toBe(0);
     if (distance < 1300) {
-      expect(e.stunned - (e.marks.icebreaker!.expiresTick - 40)).toBe(distance === 300 ? 20 : 30);
+      damage.push(e.healthDamageTaken);
+      expect(e.stunned-w.tick).toBe(distance === 800 ? 30 : 20);
+      expect(e.marks.icebreaker!.expiresTick).toBe(e.stunned);
       expect(e.revealedUntil).toBeGreaterThanOrEqual(e.stunned);
     } else expect(e.healthDamageTaken).toBe(0);
-    advance(w, 40);
-    expect(other.healthDamageTaken > 0).toBe(distance === 800);
+    advance(w,40);
+    expect(other.healthDamageTaken>0).toBe(distance===800);
+    expect(e.healthDamageTaken>0).toBe(true);
+    if (distance===1550) expect(e.stunned).toBe(0);
   }
+  expect(damage[1]).toBe(damage[0]);
+  expect(damage[2]).toBeGreaterThan(damage[0]!);
 });
 
 it('Primordial Burst samples missing HP at impact, not at the start of its flight', () => {
@@ -508,4 +516,59 @@ it.each(['blue-blue_buff', 'elemental-dragon', 'baron'])('Help, Pix! accepts a l
   expect(camp.hp).toBeLessThan(hp);
   expect(camp.marks.pix?.sourceSeat).toBe(h.seatId);
   expect(h.shield).toBe(0);
+});
+
+it('Mystic Shot procs Spellblade, detonates Flux and contributes one hit to an existing Braum mark', () => {
+  const {w,h,e,ally}=statParityArena('ezreal','darius','braum');
+  h.mana=180;
+  h.passives.add('spellblade');
+  basicAttack(w,h,e);
+  expect(e.marks.concussive_blows).toBeUndefined();
+  basicAttack(w,ally,e);
+  expect(w.skills.cast(h,{slot:'W',targetPos:e.position})).toBe(true);
+  advance(w,5);
+  expect(e.marks.essence_flux).toBeDefined();
+  expect(e.marks.concussive_blows?.stacks).toBe(1);
+  const mana=h.mana;
+  expect(w.skills.cast(h,{slot:'Q',targetPos:e.position})).toBe(true);
+  advance(w,5);
+  expect(h.mana).toBe(mana+60);
+  expect(h.spellblade).toBe(0);
+  expect(e.marks.essence_flux).toBeUndefined();
+  expect(e.marks.concussive_blows?.stacks).toBe(2);
+  basicAttack(w,h,e);
+  expect(e.stunned).toBe(0);
+  basicAttack(w,h,e);
+  expect(e.stunned).toBeGreaterThan(w.tick);
+  expect(e.marks.concussive_immunity).toBeDefined();
+  basicAttack(w,ally,e);
+  expect(e.marks.concussive_blows).toBeUndefined();
+});
+
+it('records real Flux attachment and expiry without phantom damage or guessed stacks', () => {
+  const {w,h,e}=statParityArena('ezreal','darius');
+  expect(w.skills.cast(h,{slot:'W',targetPos:e.position})).toBe(true);
+  advance(w,8);
+  const end=e.marks.essence_flux!.expiresTick;
+  advance(w,end-w.tick);
+  const rows=w.events.flatMap(x=>x.kind==='hero_status' && x.seatId===e.seatId ? [[x.tick,x.markStacks?.essence_flux]] : []);
+  expect(rows).toContainEqual([end-80,1]);
+  expect(rows).toContainEqual([end,undefined]);
+  expect(e.healthDamageTaken).toBe(0);
+  basicAttack(w,h,e);
+  expect(w.events.some(x=>x.kind==='mark_proc' && x.markId==='essence_flux')).toBe(false);
+});
+
+it('Veigar Q can last hit a cannon and a melee minion and cannot touch a third target', () => {
+  const {w,h,e}=statParityArena('veigar','darius');
+  w.place(e,{x:8400,y:8000});
+  const cannon=spawnMinion(w,'red','mid','siege',{x:7800,y:8000});
+  const melee=spawnMinion(w,'red','mid','melee',{x:8100,y:8000});
+  cannon.hp=melee.hp=1;
+  cannon.stunned=melee.stunned=100;
+  expect(w.skills.cast(h,{slot:'Q',targetPos:e.position})).toBe(true);
+  advance(w,20);
+  expect([cannon.hp,melee.hp,e.healthDamageTaken]).toEqual([0,0,0]);
+  expect(h.stacks.phenomenal_evil).toBe(4);
+  expect(h.stats.abilityPower).toBe(4);
 });

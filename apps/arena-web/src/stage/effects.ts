@@ -2105,6 +2105,24 @@ export class TacticalCommsFx {
       this.faction = sideOf(id);
       const p = vec(actor);
       const statMarks = latest(index.stats[id], t)?.marks;
+      const marks = latest(index.statuses[id], t)?.markStacks;
+      if (marks) {
+        if (marks.essence_flux) {
+          this.circle(this.offset(p,0,.11,0),.21,0xffce51);
+          this.circle(this.offset(p,0,.11,0),.22,0xfff7cd,'arc',t * .14);
+        }
+        if (marks.frost_armor || marks.icebreaker)
+          this.accent(p, .22, marks.icebreaker ? 0xf2ffff : 0x78d3ff, 'hexDome');
+        if (marks.explosive_charge !== undefined)
+          this.circle(p,.18,0xff7935,'arc',t * .09);
+        for (const key of ['explosive_charge','concussive_blows','sejuani_frost'] as const) {
+          const count = Math.min(4, marks[key] ?? 0);
+          const color = key === 'explosive_charge' ? 0xff883e : key === 'concussive_blows' ? 0x57defe : 0xc9b8ff;
+          const z = key === 'sejuani_frost' && marks.concussive_blows ? .26 : .18;
+          for (let i=0;i<count;i++)
+            this.put('crystal', this.offset(p,(i-(count-1)/2)*.072,.08,z), this.size.set(.031,.048,.031),color);
+        }
+      }
       const entityId = index.replay.entities[index.heroes[id]]?.id;
       let silver = view?.vitals?.[id].marks?.silver ?? 0;
       let blood = view?.vitals?.[id].marks?.blood ?? 0;
@@ -2124,7 +2142,7 @@ export class TacticalCommsFx {
       }
       if (!silver && !blood && !genericStacks && entityId) {
         const recentProc = index.window(index.procs, t - 18, t).reverse().find(pr => pr.targetId === entityId);
-        if (recentProc) {
+        if (recentProc && !['essence_flux','explosive_charge','sejuani_frost','concussive_blows','icebreaker'].includes(recentProc.markId)) {
           genericStacks = Math.min(3, Math.max(1, recentProc.stacks));
           genericSeat = recentProc.sourceSeat;
         }
@@ -2375,18 +2393,18 @@ export class TacticalCommsFx {
       if (theme) palette = { ...palette, core: elementThemes[theme].core, accent: elementThemes[theme].accent };
       const contacts = bindings.casts.get(e);
       if (signature) {
-        const globalShot = signature === 'ezreal_barrage' || signature === 'ashe_arrow' || signature === 'jinx_rocket';
-        const projectile = projectileSignatures.has(signature);
-        if (bindings.launches.has(e) && (projectile || signature === 'lucian_culling' || signature === 'jhin_curtain')) {
-          if (signature === 'ezreal_barrage' && age < 20) {
-            const bowOrigin = vec(actor ?? e.position, 0, this.scratchA);
-            const chargeF = clamp(age / 20, 0, 1);
-            this.circle(bowOrigin, 0.44 * (1 - 0.35 * chargeF), '#FFBC38', 'arc', chargeF * TAU);
-            this.circle(bowOrigin, 0.28 + 0.16 * chargeF, '#FFF3BE');
-            this.put('spark', this.point.copy(bowOrigin).addScaledVector(this.up, 0.26), this.size.setScalar(0.11 + 0.12 * chargeF), '#FFF3BE');
-          }
+        if (signature === 'ezreal_barrage') {
+          // Cast records only wind up the bow. Only a recorded missile can draw a travelling wave.
+          if (age >= signatureLife(signature, skill) || actor?.hp === 0) continue;
+          if (!bindings.launches.has(e) && index.window(index.replay.events, e.tick, t).some(event =>
+            event.kind === 'channel_interrupted' && event.seatId === e.seatId && event.startedTick === e.tick)) continue;
+          const from = vec(e.position);
+          drawSignature(signature, { brush: this.brush, from, to: from, age, stage, skill, heading: 0, radius: .44 });
           continue;
         }
+        const globalShot = signature === 'ashe_arrow' || signature === 'jinx_rocket';
+        const projectile = projectileSignatures.has(signature);
+        if (bindings.launches.has(e) && (projectile || signature === 'lucian_culling' || signature === 'jhin_curtain')) continue;
         const terminal = projectile ? contacts?.at(-1) : undefined;
         if (terminal && t >= terminal.tick) continue;
         const life = signatureLife(signature, skill);

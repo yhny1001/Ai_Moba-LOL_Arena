@@ -14,6 +14,7 @@ import {
   baseAttackDamage,
   baseHealthAtLevel,
   baseStat,
+  isGroveCamp,
   lolCritMultiplierBps,
   nextImpact,
   opposite,
@@ -756,29 +757,32 @@ export const wukong: ChampionHooks = {
 // 6. Sejuani — Fury of the North (Frost Armor + Frost Stacks + E + Icebreaker)
 // ---------------------------------------------------------------------------
 function applySejuaniFrost(w: RiftWorld, sej: Hero, u: Unit) {
-  if (!sej.lolRules || !sej.skills.E.rank || !u.hp || u.side === sej.side || (u.type !== 'hero' && u.type !== 'monster')) return;
+  if (!sej.lolRules || !sej.skills.E.rank || !u.hp || u.side === sej.side) return;
+  if (u.type !== 'hero' && u.type !== 'monster' && !(u.type === 'minion' && (u.kind === 'siege' || u.kind === 'super'))) return;
   if ((u.marks.permafrost_immunity?.expiresTick ?? 0) > w.tick) return;
   if ((u.marks.icebreaker?.expiresTick ?? 0) > w.tick) return;
   const prior = u.marks.sejuani_frost;
   const count = prior?.sourceSeat === sej.seatId && prior.expiresTick > w.tick ? prior.stacks : 0;
-  setMark(w, sej, u, 'sejuani_frost', Math.min(4, count + 1), 4, 100);
+  const cap = frozenValue(sej,'E','MaxStacks');
+  setMark(w, sej, u, 'sejuani_frost', Math.min(cap, count + 1), cap, ticksAt(sej,'E','StackDuration'));
 }
 
 function freezeTarget(w: RiftWorld,h: Hero,u: Unit,ticks: number) {
   hardControl(w,h,u,'stun',ticks);
   if (!u.hp || u.stunned <= w.tick) return;
   delete u.marks.sejuani_frost;
-  setMark(w,h,u,'icebreaker',1,1,40);
+  setMark(w,h,u,'icebreaker',1,1,Math.min(ticks, u.stunned - w.tick));
   if (u.type === 'hero') setMark(w,h,u,'permafrost_immunity',1,1,ticksAt(h,'E','PerChampionCD'));
 }
 
 function consumeIcebreaker(w: RiftWorld, sej: Hero, u: Unit): boolean {
   const mark = u.marks.icebreaker;
-  if (!mark || mark.sourceSeat !== sej.seatId || mark.expiresTick <= w.tick || !u.hp) return false;
+  if (!mark || mark.sourceSeat !== sej.seatId || mark.expiresTick <= w.tick || u.stunned <= w.tick || !u.hp) return false;
   delete u.marks.icebreaker;
   procMark(w, sej, u, 'icebreaker', 1);
-  const raw = u.type === 'monster' ? Math.min(250, Math.round(u.maxHp * 0.1)) : Math.round(u.maxHp * 0.1);
-  w.damage(sej, u, raw, 'magic', 'proc');
+  const raw = Math.round(u.maxHp * frozenValue(sej,'P','PercentHPDamageBase'));
+  const epic = u.type === 'monster' && !isGroveCamp(u);
+  w.damage(sej, u, epic ? Math.min(frozenValue(sej,'P','EpicMonsterCap'),raw) : raw, 'magic', 'proc');
   return true;
 }
 
@@ -797,24 +801,11 @@ export const sejuani: ChampionHooks = {
     h.stacks.frost_armor_linger = 0;
     h.stacks.sejuani_champ_tower_hit = -10000;
     setMark(w, h, h, 'frost_armor', 1, 1, 999999);
-
-    for (const ally of w.teams[h.side]) {
-      if (ally === h) continue;
-      const origImpact = ally.hooks?.attackImpact;
-      ally.hooks = {
-        ...ally.hooks,
-        attackImpact(world, attacker, target, released) {
-          origImpact?.(world, attacker, target, released);
-          if (
-            h.hp > 0 &&
-            attacker.stats.attackRange < RANGED_ATTACK_MIN_RANGE &&
-            distance2(attacker.position, h.position) <= frozenValue(h,'E','AuraRange') ** 2
-          ) {
-            applySejuaniFrost(world, h, target);
-          }
-        },
-      };
-    }
+  },
+  allyOnHit(w, h, attacker, target) {
+    if (h.hp && attacker.stats.attackRange < RANGED_ATTACK_MIN_RANGE &&
+        distance2(attacker.position, h.position) <= frozenValue(h,'E','AuraRange') ** 2)
+      applySejuaniFrost(w, h, target);
   },
 
   fountainArrival(w, h) {
@@ -829,10 +820,9 @@ export const sejuani: ChampionHooks = {
   beforeDamage(w, h, source) {
     if (!h.lolRules) return;
     const attackerHero = owner(source);
-    const champOrTower =
-      (attackerHero !== null && attackerHero.side !== h.side) ||
-      (source?.type === 'structure' && source.side !== h.side);
-    if (!champOrTower) return;
+    // The simulation represents each jungle camp by its main monster.
+    if (source?.type !== 'monster' && !(attackerHero && attackerHero.side !== h.side) &&
+        !(source?.type === 'structure' && source.side !== h.side)) return;
     h.stacks.sejuani_champ_tower_hit = w.tick;
     if ((h.stacks.frost_armor ?? 0) > 0 && !(h.stacks.frost_armor_linger ?? 0)) {
       h.stacks.frost_armor_linger = w.tick + ticksAt(h,'P','FrostArmorDuration');
@@ -845,15 +835,6 @@ export const sejuani: ChampionHooks = {
     const bonusMR = Math.max(0, h.stats.magicResist - baseStat(h, 'magicResist'));
     h.stats.armor += frozenValue(h,'P','BonusArmorBase') + Math.round(bonusArmor * frozenValue(h,'P','BonusArmorRatio'));
     h.stats.magicResist += frozenValue(h,'P','BonusMRBase') + Math.round(bonusMR * frozenValue(h,'P','BonusMRRatio'));
-  },
-
-  moveSpeed(w, h) {
-    if (!h.lolRules || !(h.stacks.frost_armor ?? 0)) return 0;
-    clearSejuaniSlows(w, h);
-    const zoneSlowBps = w.skills.slowBps(h);
-    if (zoneSlowBps <= 0 || zoneSlowBps >= 10000) return 0;
-    const baseSpeed20 = h.stats.moveSpeed * (1 + (h.items.moveSpeedBps ?? 0) / 10000) * 2;
-    return (baseSpeed20 * zoneSlowBps) / (10000 - zoneSlowBps);
   },
 
   tick(w, h) {
@@ -924,27 +905,31 @@ export const sejuani: ChampionHooks = {
       const zone = activeKit(h).R.primitives.find(x=>x.id==='P19');
       const m = w.skills.launch(h,p,aim,rank,token);
       m.interceptHeroes = true;
+      const detonate = (pos: Vec2) => {
+        if (!zone?.damage) return;
+        const damage = zone.damage, end = w.tick + ticksAt(h,'R','ZoneDuration');
+        w.skills.fields.push(w.skills.field(h,'P19',pos,{shape:'circle',center:pos,radius:zone.radius},end));
+        const storm = () => {
+          const blast = w.tick >= end;
+          for (const enemy of w.enemiesIn(h,pos,zone.radius)) {
+            if (blast && !w.skills.hit(h,enemy,damage,rank,nextImpact(token))) continue;
+            if (blast && enemy.type === 'hero') enemy.revealedUntil = Math.max(enemy.revealedUntil,w.tick + 10);
+            slow(w,enemy,100*frozenValue(h,'R',blast?'ExplosionSlowAmount':'ZoneSlowAmount'),
+              blast ? ticksAt(h,'R','ExplosionSlowDuration') : 5,h);
+          }
+          if (!blast) w.later(5,storm);
+        };
+        storm();
+      };
+      m.onRangeEnd = pos => { if (m.distance >= m.range) detonate(pos); };
       m.onContact = (u,pos) => {
         if (u.type !== 'hero') return 'pierce';
-        if (!w.skills.hit(h,u,p.damage,rank,token)) return 'stop';
-        const long = distance2(origin,pos) >= (p.range / 4) ** 2;
+        const long = distance2(origin,pos) >= 425 ** 2;
+        if (!w.skills.hit(h,u,long && zone?.damage ? zone.damage : p.damage,rank,token)) return 'stop';
         const stun = ticksAt(h,'R',long?'EmpoweredStunDuration':'BaseStunDuration');
         freezeTarget(w,h,u,stun);
         u.revealedUntil = Math.max(u.revealedUntil,w.tick + stun);
-        if (long && zone?.damage) {
-          const damage = zone.damage, end = w.tick + ticksAt(h,'R','ZoneDuration');
-          w.skills.fields.push(w.skills.field(h,'P19',pos,{shape:'circle',center:pos,radius:zone.radius},end));
-          const storm = () => {
-            const blast = w.tick >= end;
-            for (const enemy of w.enemiesIn(h,pos,zone.radius)) {
-              if (blast && !w.skills.hit(h,enemy,damage,rank,nextImpact(token))) continue;
-              slow(w,enemy,100*frozenValue(h,'R',blast?'ExplosionSlowAmount':'ZoneSlowAmount'),
-                blast ? ticksAt(h,'R','ExplosionSlowDuration') : 5,h);
-            }
-            if (!blast) w.later(5,storm);
-          };
-          storm();
-        }
+        if (long) detonate(pos);
         return 'stop';
       };
       return true;

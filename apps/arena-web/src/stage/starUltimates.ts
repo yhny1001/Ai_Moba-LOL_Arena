@@ -452,15 +452,24 @@ export const starUltimates = {
       s.brush.ring(s.to, r * (.56 + (f - .78) * 2), ivory, 'shockwave');
     }
   }),
-  ezreal_barrage: signature('arcane_beam', [351, 825, 0.94, 0.16, 2.51], 27, (s) => {
+  ezreal_barrage: signature('arcane_beam', [351, 825, 0.94, 0.16, 2.51], 20, (s) => {
+    if (!s.missileHead) {
+      const f = progress(s), size = .11 + .12 * f;
+      s.brush.ring(s.from, .44 * (1 - .35 * f), gold, 'arc', f * tau);
+      s.brush.ring(s.from, .28 + .16 * f, ivory);
+      s.brush.chip('spark', point(s.from, 0, .26, 0), size, size, size, ivory);
+      return;
+    }
+    // Line shots carry their full collision width in s.radius.
     const { d } = axes(s),
       a = Math.atan2(d.z, d.x),
-      p = point(travel(s), 0, 0.25, 0);
-    arc(s, p, 0.58, a - 1.33, 2.66, 0.09, gold);
-    arc(s, p, 0.61, a - 1.17, 2.34, 0.035, ivory);
+      r = s.radius / 2,
+      p = s.missileHead.clone().addScaledVector(d, -.48 * r);
+    arc(s, p, .89 * r, a - 1.33, 2.66, .21 * r, gold);
+    arc(s, p, .94 * r, a - 1.17, 2.34, .09 * r, ivory);
     for (const sign of [-1, 1]) {
-      const tip = polar(p, a + sign * 1.33, 0.58);
-      s.brush.line(tip, tip.clone().addScaledVector(d, -0.34), 0.026, 0xec9d55);
+      const tip = polar(p, a + sign * 1.33, .89 * r);
+      s.brush.line(tip, tip.clone().addScaledVector(d, -.14 * r), .06 * r, 0xec9d55);
     }
   }),
   ashe_arrow: signature('frost_shard', [1190, 344, 0.92, 0.29, 3.62], 25, (s) => {

@@ -77,7 +77,7 @@ export const poppy: ChampionHooks = {
       const stopped = new Set<Hero>();
       field.stopDash = (u,from,to) => {
         if (!h.hp || stopped.has(u) || segmentDistance2(h.position,from,to)>(p.radius+u.radius)**2 ||
-          w.skills.resisted(u,token) || blackShield(u,w.tick) || u.hooks?.controlImmune?.(w,u)) return false;
+          w.skills.resisted(u,token) || blackShield(u,w.tick,w) || u.hooks?.controlImmune?.(w,u)) return false;
         stopped.add(u);
         airborne(w,u,ticksAt(h,'W','KnockupDuration'),h);
         if (w.skills.hit(h,u,p.damage,rank,token) && u.hp) {

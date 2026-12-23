@@ -25,6 +25,7 @@ import {
   WORKSPACE_LIMIT_BYTES,
   decodeReplayChunk,
   pointInPolygon,
+  rankMatchMvp,
   roleOf,
   seatsForSide,
   sideOf,
@@ -9873,6 +9874,11 @@ interface GrandFinalsOfficialMvp {
   participation: number;
   efficiency: number;
   mvpScore: number;
+  mvpVersion?: 2;
+  objectiveUnits?: number;
+  mvpPoints?: ReturnType<typeof rankMatchMvp>['mvp']['mvpPoints'];
+  moments?: ReturnType<typeof rankMatchMvp>['mvp']['moments'];
+  structures?: ReturnType<typeof rankMatchMvp>['mvp']['structures'];
 }
 
 interface GrandFinalsAntiBladderAudit {
@@ -9923,83 +9929,26 @@ function computeOfficialFrontendMvpFromReplay(
   report: MatchScrimTelemetry,
   diag: MatchDiagnostics,
 ): GrandFinalsOfficialMvp {
-  const winnerSide = report.winner;
-  const epicIds = new Map<string, string>();
-  for (const ent of unpacked.entities) {
-    if (ent.kind === 'monster') epicIds.set(ent.id, ent.monsterKind);
-  }
-  const castActions = unpacked.events.filter(
-    (e): e is Extract<(typeof unpacked.events)[number], { kind: 'cast' }> => e.kind === 'cast',
-  );
-  const objectives = bySeat(() => 0);
-  for (const ev of unpacked.events) {
-    if (ev.kind !== 'epic_objective' && ev.kind !== 'structure_destroyed') continue;
-    if (
-      ev.kind === 'structure_destroyed' &&
-      !RIFT_MAP_SPEC.structures.some((s) => s.id === ev.structureId && s.kind === 'turret')
-    ) {
-      continue;
-    }
-    const participants = new Set<SeatId>(ev.kind === 'epic_objective' ? [ev.slayer] : []);
-    for (const cast of castActions) {
-      if (cast.tick < ev.tick - 100 || cast.tick > ev.tick) continue;
-      if (!cast.targetId || sideOf(cast.seatId) !== ev.creditedSide) continue;
-      const hit =
-        ev.kind === 'structure_destroyed'
-          ? cast.targetId === ev.structureId
-          : ev.monsterId
-            ? cast.targetId === ev.monsterId
-            : epicIds.get(cast.targetId) === ev.monster;
-      if (hit) participants.add(cast.seatId);
-    }
-    for (const id of participants) objectives[id]++;
-  }
-
-  const sideKills: Record<Side, number> = { blue: 0, red: 0 };
-  for (const phys of SEAT_IDS) {
-    const ts = report.seats[phys].trainingSeat ?? phys;
-    sideKills[sideOf(phys)] += diag[ts].kills;
-  }
-
-  const rows = SEAT_IDS.map((phys) => {
-    const tSeat = report.seats[phys];
-    const trainSeat = tSeat.trainingSeat ?? phys;
-    const d = diag[trainSeat];
-    const involvement = d.kills + d.assists;
+  const { mvp } = rankMatchMvp(unpacked, SEAT_IDS.map(id => {
+    const seat = report.seats[id];
+    const trainingSeat = seat.trainingSeat ?? id;
+    const d = diag[trainingSeat];
     return {
-      physicalSeat: phys,
-      trainingSeat: trainSeat,
-      mapSide: sideOf(phys),
-      squad: (sideOf(trainSeat) === 'blue' ? 'USA' : 'CHN') as 'USA' | 'CHN',
-      modelId: PARTICIPANTS[trainSeat].modelId,
-      championId: d.championId,
-      kills: d.kills,
-      deaths: d.deaths,
-      assists: d.assists,
-      damage: tSeat.damageDealt,
-      gold: tSeat.earned,
-      finalCs: d.finalCs,
-      csAt10Min: d.csAt10Min,
-      objectives: objectives[phys],
-      participation: involvement / Math.max(1, sideKills[sideOf(phys)]),
-      efficiency: involvement / Math.max(1, d.deaths),
+      id, trainingSeat, kda: [d.kills, d.deaths, d.assists],
+      damage: seat.damageDealt, gold: seat.earned, visionScore: seat.visionScore ?? 0,
     };
-  });
-  const winners = rows.filter((r) => r.mapSide === winnerSide);
-  const weights = { efficiency: 0.25, damage: 0.25, gold: 0.15, participation: 0.2, objectives: 0.15 } as const;
-  const factors = Object.keys(weights) as (keyof typeof weights)[];
-  const ranked = winners
-    .map((row) => ({
-      row,
-      mvpScore: Number(
-        factors
-          .reduce((sum, k) => sum + (weights[k] * row[k]) / (Math.max(...winners.map((o) => o[k])) || 1), 0)
-          .toFixed(4),
-      ),
-    }))
-    .sort((a, b) => b.mvpScore - a.mvpScore);
-  const top = ranked[0]!;
-  return { ...top.row, mvpScore: top.mvpScore };
+  }));
+  const { id, trainingSeat, damage, gold, objectives, objectiveUnits, participation, efficiency,
+    mvpScore, mvpPoints, moments, structures } = mvp;
+  const d = diag[trainingSeat];
+  return {
+    physicalSeat: id, trainingSeat, mapSide: sideOf(id),
+    squad: sideOf(trainingSeat) === 'blue' ? 'USA' : 'CHN',
+    modelId: unpacked.header.roster[id].modelId, championId: d.championId,
+    kills: d.kills, deaths: d.deaths, assists: d.assists, finalCs: d.finalCs, csAt10Min: d.csAt10Min,
+    damage, gold, objectives, participation, efficiency, mvpScore,
+    mvpVersion: 2, objectiveUnits, mvpPoints, moments, structures,
+  };
 }
 
 function buildAntiBladderAudit(
@@ -10091,7 +10040,10 @@ async function syncGrandFinalsMasterFiles(seriesDir: string, state: GrandFinalsS
       score: { blue: state.squadScore.usa, red: state.squadScore.chn },
       squadScore: state.squadScore,
       fearlessLockedChampions: [...new Set(state.fearlessHistory.flatMap((h) => [...h.picks.blue, ...h.picks.red]))],
-      games: loadedGames.map((g, i) => ({ ...g, telemetry: loadedTelemetries[i]! })),
+      games: loadedGames.map((g, i) => ({
+        ...g, telemetry: loadedTelemetries[i]!,
+        mvpVersion: (loadedGamePacks[i]!.officialMvp as GrandFinalsOfficialMvp).mvpVersion ?? 1,
+      })),
     });
   }
 
@@ -10866,7 +10818,7 @@ async function cmdGrandFinalsBo5(options: {
       ``,
       `- **赛果**：**${winnerSquadLabel} 获胜（${res.report.winner === 'blue' ? '蓝方' : '红方'}）** · 时长 \`${durationMin} 分钟\` · 人头 **USA ${usaKills} : ${chnKills} CHN** · 系列赛总比分 **USA ${state.squadScore.usa} : ${state.squadScore.chn} CHN**`,
       `- **选边与先手（${gameNumber === 1 ? '抛硬币' : '败方优先权'}=${preDraftSelection.coinWinner}）**：蓝方 = **${blueSquad}** · 红方 = **${redSquad}** · BP 一抢先手 = **${firstPickSquadLabel}（${firstPickSide === 'blue' ? '蓝先' : '红先'}）**`,
-      `- **🏆 前端官方 MVP**：**${officialMvp.trainingSeat} (${officialMvp.squad} · \`${officialMvp.modelId}\`) — \`${officialMvp.championId}\`** | KDA \`${officialMvp.kills}/${officialMvp.deaths}/${officialMvp.assists}\` | 伤害 \`${officialMvp.damage}\` | 经济 \`${officialMvp.gold}\` | 补刀 \`${officialMvp.finalCs}\` (\`CS@10=${officialMvp.csAt10Min ?? 'n/a'}\`) | 战略目标 \`${officialMvp.objectives}\` | 综合分 \`${officialMvp.mvpScore}\``,
+      `- **🏆 前端官方 MVP**：**${officialMvp.trainingSeat} (${officialMvp.squad} · \`${officialMvp.modelId}\`) — \`${officialMvp.championId}\`** | KDA \`${officialMvp.kills}/${officialMvp.deaths}/${officialMvp.assists}\` | 伤害 \`${officialMvp.damage}\` | 经济 \`${officialMvp.gold}\` | 补刀 \`${officialMvp.finalCs}\` (\`CS@10=${officialMvp.csAt10Min ?? 'n/a'}\`) | 目标参与 \`${officialMvp.objectives}\` | 综合分 \`${(officialMvp.mvpScore * 100).toFixed(2)}/100\``,
       `- **⏱️ 防膀胱局推进体检**：${antiBladderAudit.isSuspectedBladder ? `⚠️ 需审查 [${antiBladderAudit.bladderReasons.join(', ')}]` : '✅ 正常竞技推进节奏'} | 胜方首破水晶 \`${antiBladderAudit.firstWinnerCrystalMin ?? 'n/a'}m\` → 终结耗时 \`${antiBladderAudit.crystalToNexusMin ?? 0}m\` | 大龙 \`USA ${antiBladderAudit.baronCount.usa}:${antiBladderAudit.baronCount.chn} CHN\` | 故障 \`${antiBladderAudit.totalFaults}\` | 峰值泉水折返 \`${antiBladderAudit.maxFountainDoorBounces}\``,
       `- **赛前已封锁全局无畏英雄（${gameBroadcastPack.fearlessLockedBeforeGame.length} 名）**：\`${gameBroadcastPack.fearlessLockedBeforeGame.join(', ') || '无'}\``,
       ``,

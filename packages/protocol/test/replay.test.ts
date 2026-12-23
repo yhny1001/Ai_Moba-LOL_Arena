@@ -3,7 +3,7 @@ import type { z } from 'zod';
 import {
   decodeReplayChunk, ECONOMY_SAMPLE_INTERVAL_TICKS, encodeReplayChunk, HighlightMarkerSchema,
   MatchReplayPackageSchema, packMatchReplay, readReplaySnapshot, REPLAY_FRAME_ENCODING, REPLAY_FRAME_ENCODING_V2, ReplayEventSchema, ReplayFrameChunkSchema,
-  RIFT_MAP_ID, SEAT_IDS, SeedSchema, unpackMatchReplay,
+  rankMatchMvp, RIFT_MAP_ID, SEAT_IDS, SeedSchema, unpackMatchReplay,
 } from '../src/index.js';
 import type { ReplayEvent, ReplayFrameChange, ReplayFrameState } from '../src/index.js';
 import { bySeat, familyBySeat, lockedDraft, playbook } from './fixtures.js';
@@ -27,6 +27,57 @@ function replay(): z.infer<typeof MatchReplayPackageSchema> {
     economySamples: [{ tick: 0, goldDiff: 0, experienceDiff: 0 }, { tick: 200, goldDiff: -300, experienceDiff: 120 }],
     highlights: [{ ...eventBase, kind: 'first_blood', startTick: 5, endTick: 16, focusSeats: ['B1', 'R2'] }] };
 }
+
+describe('post-game MVP', () => {
+  const players = SEAT_IDS.map(id => ({
+    id, kda: [0, 0, 0], damage: 0, gold: 0, visionScore: 0,
+  }));
+  const cast = { ...eventBase, kind: 'cast', seatId: 'B1', slot: 'AA' } as const;
+  const destroyed = { ...eventBase, kind: 'structure_destroyed', creditedSide: 'blue' } as const;
+
+  it('credits each attacker once per building life, retaining legacy turret-only scoring', () => {
+    const crystal = 'red-mid-crystal';
+    const events: ReplayEvent[] = [
+      { ...cast, targetId: 'red-mid-inhibitor' },
+      { ...destroyed, structureId: 'red-mid-inhibitor' },
+      { ...cast, tick: 11, targetId: crystal }, { ...cast, tick: 12, targetId: crystal },
+      { ...cast, tick: 14, seatId: 'R1', targetId: crystal },
+      { ...destroyed, tick: 120, structureId: crystal },
+      { ...eventBase, tick: 130, kind: 'inhibitor_respawn', structureId: crystal },
+      { ...cast, tick: 140, seatId: 'B2', targetId: crystal },
+      { ...destroyed, tick: 150, structureId: crystal },
+      { ...destroyed, tick: 155, structureId: 'red-bot-crystal' },
+      { ...cast, tick: 160, seatId: 'B2', targetId: 'red-nexus' },
+      { ...destroyed, tick: 175, structureId: 'red-nexus' },
+    ];
+    const match = { ...replay(), events };
+    const { rows, mvp } = rankMatchMvp(match, players);
+    expect(rows[0]).toMatchObject({ objectives: 2, structures: { turret: 1, inhibitor: 1, nexus: 0 } });
+    expect(rows[1]).toMatchObject({ objectives: 2, structures: { turret: 0, inhibitor: 1, nexus: 1 } });
+    expect(rows.slice(2).every(r => !r.objectives)).toBe(true);
+    expect(mvp.moments.firstTower).toBe(1);
+    expect(rankMatchMvp(match, players, 1).mvp).toMatchObject({ id: 'B1', objectives: 1, mvpScore: 0.15 });
+  });
+
+  it('shares first blood and shutdowns, caps key events and keeps a grub camp worth one objective', () => {
+    const kill = { ...eventBase, kind: 'kill', killer: 'B2', assists: ['B3'], victim: 'R4', streak: 1 } as const;
+    const epic = { ...eventBase, kind: 'epic_objective', creditedSide: 'blue', slayer: 'B2' } as const;
+    const events: ReplayEvent[] = [
+      { ...kill, killer: null, assists: [] },
+      ...[0, 1, 2].map(i => ({ ...epic, monster: 'voidgrubs' as const, monsterId: 'grub-' + i, stolen: false })),
+      { ...epic, monster: 'baron', stolen: true },
+      ...[11, 12, 13, 14].map(tick => ({ ...kill, tick, bountyGold: 700 })),
+      { ...destroyed, tick: 20, structureId: 'red-nexus' },
+    ];
+    const totals = players.map(p => ({ ...p, kda: p.id === 'B2' ? [4, 1, 0] : p.id === 'B3' ? [0, 0, 4] : p.kda }));
+    const { ranking, mvp } = rankMatchMvp({ ...replay(), events }, totals);
+    expect(mvp).toMatchObject({ id: 'B2', objectives: 4, objectiveUnits: 3,
+      mvpPoints: { objectives: 12, moments: 9, participation: 20, survival: 5 } });
+    expect(ranking[1]!.moments).toEqual({ firstBlood: 2, firstTower: 0, shutdown: 2, steal: 0, closing: 3 });
+    expect(ranking).toHaveLength(5);
+    expect(ranking.every(r => r.mvpScore >= 0 && r.mvpScore <= 1)).toBe(true);
+  });
+});
 
 describe('compact integer keyframes and deltas', () => {
   it('defines a byte-exact vector and deterministic round trips', () => {

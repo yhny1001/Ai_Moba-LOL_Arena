@@ -31,6 +31,7 @@ import { computeSeriesSquadScore, WORLDS_CAMPAIGN, WORLDS_SERIES } from '../data
 
 export interface Game extends GameResult {
   matchId: string;
+  mvpVersion?: 1 | 2;
   draft: LockedDraft;
   playbooks?: Record<Side, CoachPlaybook>;
   source?: { campaignId: string; generation: number; trainingSeats: Partial<Record<SeatId, SeatId>> };
@@ -167,6 +168,8 @@ function seriesInfo(data: unknown): Series {
         ...(g.hotfixes !== undefined && { hotfixes }),
         gameNumber: Number(g.gameNumber),
         matchId: String(g.matchId),
+        ...(g.mvpVersion === 2 ? { mvpVersion: 2 as const } :
+          (g.mvpVersion === 1 || s.bpMode === 'tournament_bo5') && { mvpVersion: 1 as const }),
         winner: g.winner,
         ...(sides && { sides: { blue: SideSchema.parse(sides.blue), red: SideSchema.parse(sides.red) } }),
         ...(g.winningSquad === undefined ? {} : { winningSquad: SideSchema.parse(g.winningSquad) }),

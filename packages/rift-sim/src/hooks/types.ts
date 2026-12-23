@@ -20,7 +20,8 @@ export interface ChampionHooks {
   cast?(w: RiftWorld, h: Hero, slot: SkillSlot, target: Unit | null, token: CastToken, aim: Vec2): void;
   origins?(w: RiftWorld, h: Hero, slot: SkillSlot): readonly Vec2[] | undefined;
   primitive?(cast: CastEffect): boolean | void;
-  hit?(w: RiftWorld, h: Hero, u: Unit, token: CastToken): void;
+  hit?(w: RiftWorld, h: Hero, u: Unit, token: CastToken, dealt?: number): void;
+  allyOnHit?(w: RiftWorld, h: Hero, attacker: Hero, target: Unit): void;
   markProc?(w: RiftWorld, h: Hero, u: Unit, markId: string): void;
   attack?(w: RiftWorld, h: Hero, u: Unit, released?: ReleasedAttack): void;
   /** Runs once at the point of impact, including when the primary target dies. */

@@ -11,8 +11,9 @@ import type { RiftWorld } from './world.js';
 export function airborne(w: RiftWorld, u: Unit, ticks: number, source?: Hero) {
   if (!u.hp || ticks <= 0 || (u.type !== 'hero' && u.type !== 'minion') ||
       (w.lolRules && u.type === 'minion' && isTeleportAnchoredMinion(w, u)) ||
-      (u.type === 'hero' && (u.dash?.unstoppable || blackShield(u,w.tick) || u.hooks?.controlImmune?.(w,u) || w.untargetableFrom(u, source)))) return;
+      (u.type === 'hero' && (u.dash?.unstoppable || blackShield(u,w.tick,source && source.side !== u.side ? w : undefined) || u.hooks?.controlImmune?.(w,u) || w.untargetableFrom(u, source)))) return;
   u.airborneUntil = Math.max(u.airborneUntil, w.tick + ticks);
+  if (source) w.recorder?.combat?.control(source, u, 'airborneUntil');
   if (u.type === 'hero') { u.attackAt = 0; u.dash = null; u.recallAt = 0; u.charge = null; }
   if (w.lolRules && source) onImmobilize(w, source, u);
   w.emit({ kind: 'airborne', tick: w.tick, position: u.position, targetId: u.id, durationTicks: ticks, heightBps: 10000 });
@@ -20,10 +21,11 @@ export function airborne(w: RiftWorld, u: Unit, ticks: number, source?: Hero) {
 export function forceMove(w: RiftWorld, h: Hero, u: Unit, end: Vec2, ticks: number, slam?: Part<'P25'>, rank = 1, unitTargeted = false) {
   if (!u.hp || (u.type !== 'hero' && u.type !== 'minion') ||
       (w.lolRules && u.type === 'minion' && isTeleportAnchoredMinion(w, u)) ||
-      (u.type === 'hero' && (u.dash?.unstoppable || (h.side !== u.side && blackShield(u,w.tick)) || u.hooks?.controlImmune?.(w,u) || w.untargetableFrom(u, h)))) return;
+      (u.type === 'hero' && (u.dash?.unstoppable || (h.side !== u.side && blackShield(u,w.tick,w)) || u.hooks?.controlImmune?.(w,u) || w.untargetableFrom(u, h)))) return;
   u.forcedMove = { from: { ...u.position }, end: { ...end }, start: w.tick, ticks: Math.max(1, ticks), hostile: h.side !== u.side, source: h, slam, rank, unitTargeted, hit: new Set() };
   if (u.type === 'hero') { u.dash = u.charge = null; u.attackAt = u.recallAt = 0; }
   w.displaced.add(u);
+  w.recorder?.combat?.control(h, u, 'forcedMove');
   if (w.lolRules) onImmobilize(w, h, u);
   return u.forcedMove;
 }
@@ -69,6 +71,7 @@ export function advanceDisplacements(w: RiftWorld) {
     if (hitWall && p?.wallSlamStunTicks) {
       f.hitWall = true;
       u.stunned = Math.max(u.stunned, w.tick + controlDuration(u, p.wallSlamStunTicks));
+      w.recorder?.combat?.control(f.source, u, 'stunned');
       if (w.lolRules) onImmobilize(w, f.source, u);
       if (p.wallDamage) {
         const dealt = w.damage(f.source, u, skillPower(f.source, p.wallDamage, f.rank, u), p.wallDamage.type, 'spell');

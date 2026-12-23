@@ -110,6 +110,14 @@ describe('material and signature layers', () => {
     drawSignature('thresh_prison', sample);
     expect(b.line.mock.calls.filter((c) => c[3] === 0x80ffc0)).toHaveLength(5);
   });
+  it('uses a recorded source cast when a later spell shares a projectile type', () => {
+    const { replay } = fixture;
+    const entities = replay.entities.map(e => e.kind === 'skillshot' && e.id === 'stopped'
+      ? { ...e, sourceCast: { slot: 'W' as const, tick: 6 } } : e);
+    const events = [...replay.events, cast(6, 'B5', 'W')].sort((a, b) => a.tick - b.tick);
+    const binding = missileBindings(new ReplayIndex({ ...replay, entities, events }), lineup).missiles.get('stopped');
+    expect(binding?.cast).toMatchObject({ seatId: 'B5', slot: 'W', tick: 6 });
+  });
   it('stops pooled projectile heads at contact, shatters at the recorded position and centers shockwave on the orb', () => {
     const fx = new TacticalCommsFx(),
       get = (n: string) => fx.root.getObjectByName(n) as InstancedMesh;

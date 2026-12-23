@@ -4,6 +4,7 @@ import { channelControlled } from './channel.js';
 import { heal, shield, slow, hastedCooldownTicks } from '../combat.js';
 import { close, open, ticksAt } from './m4-b-roster-common.js';
 import { isTeleportAnchoredMinion } from '../minion-aggro.js';
+import { changeFocus } from '../battlefield.js';
 import { commandCompanion, companions } from '../companions.js';
 import { forceMove } from '../displacement.js';
 import { activeKit, baseAttackDamage, grantGold, isGroveCamp, nextImpact, opposite, refresh, setStasis } from '../entities.js';
@@ -351,17 +352,28 @@ function dropObject(w: RiftWorld, h: Hero, u: Unit, pos: Vec2) {
 
 function scatter(c: CastEffect, p: Part<'P06'>) {
   const {w,h,origin,aim,rank,token} = c;
-  const angle = frozenValue(h,'E',(h.stacks.splinters ?? 0) >= 80 ? 'UpgradedConeAngle' : 'ConeAngle');
+  const upgraded = (h.stacks.splinters ?? 0) >= frozenValue(h,'P','EUpgradeThreshold');
+  const angle = frozenValue(h,'E',upgraded ? 'UpgradedConeAngle' : 'ConeAngle');
   const cos = Math.cos(angle * Math.PI / 360);
   const ox = aim.x - origin.x, oy = aim.y - origin.y;
   const inCone = (pos: Vec2) => (pos.x-origin.x)*ox + (pos.y-origin.y)*oy >=
     Math.sqrt(distance2(origin, pos) * (ox*ox + oy*oy)) * cos;
   const damaged = new Set<number>(), stunned = new Set<number>();
+  const slowAfter = (u: Unit, ticks: number, sphere: boolean) => {
+    if (!upgraded) return;
+    w.later(ticks, () => {
+      if (u.hp && (sphere || !stunned.has(u.index)))
+        slow(w,u,Math.round(10000 * frozenValue(h,'E','UpgradedSlowAmount')),ticksAt(h,'E','UpgradedSlowDuration'),h);
+    });
+  };
   for (const u of w.enemiesIn(h, origin, p.range)) {
     if (!inCone(u.position) || !w.skills.hit(h,u,p.damage,rank,token)) continue;
     damaged.add(u.index);
-    if (u.hp && p.control?.kind === 'knockback')
-      forceMove(w,h,u,toward(u.position,origin,-p.control.distance),p.control.durationTicks);
+    if (u.hp && p.control?.kind === 'knockback') {
+      const push = Math.max(0, Math.min(p.control.distance, 800 - Math.sqrt(distance2(origin,u.position))));
+      forceMove(w,h,u,toward(u.position,origin,-push),p.control.durationTicks);
+      slowAfter(u,p.control.durationTicks,false);
+    }
   }
   for (const d of darkSpheres(w,h)) {
     if (distance2(origin,d.position) > 800 ** 2 || !inCone(d.position)) continue;
@@ -369,7 +381,8 @@ function scatter(c: CastEffect, p: Part<'P06'>) {
     // Q's sphere can be queued for a push, but cannot stun before it materializes.
     w.later(Math.max(0, (d.born ?? 0) - w.tick), () => {
       if (!d.hp) return;
-      const end = toward(origin, distance2(d.position,origin) ? d.position : aim, 1300);
+      const dist = Math.sqrt(distance2(d.position,origin));
+      const end = toward(origin, dist ? d.position : aim, Math.min(1200,dist + 950));
       const length = Math.ceil(Math.sqrt(distance2(end,d.position)));
       const shot: Part<'P02'> = {...p,id:'P02',kind:'LINEAR_PIERCING_SHOT',range:length,width:140,
         projectileSpeed:100,heroesOnly:false,damageFalloffBps:0,blockedByMinions:false,canPierceTerrain:true};
@@ -380,7 +393,12 @@ function scatter(c: CastEffect, p: Part<'P06'>) {
         if (!damaged.has(u.index) && !w.skills.hit(h,u,p.damage,rank,token)) return 'pierce';
         damaged.add(u.index);
         stunned.add(u.index);
-        if (u.hp) hardControl(w,h,u,'stun',ticksAt(h,'E','StunDuration'));
+        if (!u.hp) return 'pierce';
+        if (!u.forcedMove) forceMove(w,h,u,point(u.position.x + 70*m.dx,u.position.y + 70*m.dy),2);
+        const stun = ticksAt(h,'E','StunDuration');
+        hardControl(w,h,u,'stun',stun);
+        if (u.type === 'hero') u.revealedUntil = Math.max(u.revealedUntil,w.tick + stun);
+        slowAfter(u,Math.min(stun,Math.max(0,u.stunned-w.tick)),true);
         return 'pierce';
       };
       w.later(Math.ceil(length / shot.projectileSpeed), () => pushed.delete(d));
@@ -502,12 +520,18 @@ export const syndra: ChampionHooks = {
           u.attachedTo = h;
           u.expires = w.tick + duration + 20;
         } else {
-          u.target = null;
+          if (u.type === 'minion') {
+            changeFocus(u,null);
+            u.helpUntil = 0;
+            u.leg = null;
+            u.velocity.x = u.velocity.y = 0;
+            u.pose = 'idle';
+            u.stunned = w.tick + duration;
+          } else u.target = null;
           u.forcedMove = null;
           w.displaced.delete(u);
           u.airborneUntil = u.slow = u.slowBps = 0;
           w.overlappingSlows.delete(u);
-          if (u.type === 'minion') u.stunned = w.tick + duration;
           setMark(w,h,u,'force_of_will',1,1,duration+20);
           w.space.remove(u);
         }
@@ -587,12 +611,6 @@ export const syndra: ChampionHooks = {
     if (token.slot === 'W' && u.hp > 0) {
       slow(w,u,Math.round(100 * frozenCalculation(h,'W','TotalSlowAmount',u)),ticksAt(h,'W','SlowDuration'),h);
       if (splinters >= 60) w.damage(h,u,Math.round(frozenCalculation(h,'W','PassiveBonusDamage',u)),'true','spell',false,token);
-    }
-
-    if (token.slot === 'E' && splinters >= 80 && u.hp > 0) {
-      w.later(8, () => {
-        if (u.hp > 0) slow(w, u, 7000, 25, h);
-      });
     }
 
     if (token.slot === 'R' && (h.stacks.splinters ?? 0) >= 100 && u.type === 'hero' && u.hp > 0 && u.hp * 100 < u.maxHp * 15) {

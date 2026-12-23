@@ -152,7 +152,7 @@ it.each(['galio', 'xerath', 'irelia'] as const)('exposes %s charge and accepts a
   expect(w.fog.self(h).skills[slot].charging).toBeFalsy();
   if (slug === 'galio') expect(e.taunted).toBeGreaterThan(w.tick);
 });
-it.each(['caitlyn', 'ezreal', 'galio'] as const)('holds a forced %s windup through movement and revokes it on control', slug => {
+it.each(['caitlyn', 'galio'] as const)('holds a forced %s windup through movement and revokes it on control', slug => {
   for (const control of [true, false]) {
     const { w, h, e } = duel(slug, 'ashe');
     const target = slug === 'galio' ? w.heroes.B2 : e;
@@ -165,9 +165,9 @@ it.each(['caitlyn', 'ezreal', 'galio'] as const)('holds a forced %s windup throu
     expect(e.healthDamageTaken > 0).toBe(!control);
   }
 });
-it('releases Final Spark while stunned but cancels it if Lux dies before release', () => {
+it.each(['lux', 'ezreal'] as const)('releases %s R while stunned but cancels it on death before release', slug => {
   for (const death of [false, true]) {
-    const { w, h, e } = duel('lux');
+    const { w, h, e } = duel(slug, 'ashe');
     cast(w, h, 'R', e);
     step(w, 2);
     if (death) w.damage(e, h, h.maxHp * 3, 'true');
@@ -175,6 +175,25 @@ it('releases Final Spark while stunned but cancels it if Lux dies before release
     step(w, 30);
     expect(e.healthDamageTaken > 0).toBe(!death);
   }
+});
+
+it('locks Trueshot Barrage to the cast origin and direction through movement orders and Maokai Q', () => {
+  const { w, h, e } = duel('ezreal', 'maokai');
+  const origin = { ...h.position };
+  place(w, e, origin.x, origin.y + 100);
+  e.skills.Q.rank = 1;
+  cast(w, h, 'R', undefined, { x: origin.x + 2000, y: origin.y });
+  step(w, 2, { B1: { move } });
+  expect(w.skills.cast(h, { slot: 'Q', targetPos: e.position })).toBe(false);
+  cast(w, e, 'Q', h);
+  step(w, 17, { B1: { move } });
+  expect(h.position.y).toBeLessThan(origin.y);
+  expect(w.fog.self(h).castLockTicksRemaining).toBe(1);
+  expect(w.skills.missiles.some(m => m.owner === h)).toBe(false);
+  step(w, 1);
+  expect(w.skills.missiles.find(m => m.owner === h)).toMatchObject({
+    geometry: { origin, width: 320 }, velocity: { x: 100, y: 0 },
+  });
 });
 
 it('launches Ezreal R as a 2000 u/s (100 u/tick) piercing projectile after 20-tick windup with PvE reduction', () => {

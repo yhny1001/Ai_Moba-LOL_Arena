@@ -87,7 +87,9 @@ describe('16.23.1 deployed and multi-impact spell numbers', () => {
 
   it('Nunu E sends three salvos of three and a single rank-one root after the three-second window', () => {
     const { w, h, e } = duel('nunu', 'ezreal', 'unsealed_spellbook');
-    h.stats.abilityPower = 100;
+    // Call of the Freljord refreshes stats on the first hit.
+    h.items = { ...h.items, abilityPower: 100 };
+    refresh(h,w.tick);
     const trace = vi.spyOn(w, 'damage');
     for (let i = 0; i < 3; i++) {
       cast(w, h, 'E', undefined, e.position);

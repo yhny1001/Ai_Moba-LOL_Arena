@@ -1,7 +1,7 @@
 import { freezeData } from '@arena/protocol';
 import type { LolChampionSpec, SkillSlot, Vec2 } from '@arena/protocol';
 import { closeRecast, openRecast, damageFromMark, endForm, procMark, setMark } from '../advanced.js';
-import { absorbShield, controlDuration, frostSlow, heal, magicShield, owner, shield, slow, useQuicksilver } from '../combat.js';
+import { absorbShield, applySpellOnHit, controlDuration, frostSlow, heal, magicShield, owner, shield, slow, useQuicksilver } from '../combat.js';
 import { frozenCalculation, frozenValue } from '../frozen-numbers.js';
 import { onRuneMobility } from '../rune-effects.js';
 import { onRuneAid } from '../keystones.js';
@@ -98,11 +98,12 @@ export const ezreal: ChampionHooks = {
   attackImpact(w,h,u) {
     detonateFlux(w,h,u);
   },
-  hit(w, h, u, token) {
+  hit(w, h, u, token, dealt = 0) {
     if (!h.lolRules) return;
     if (token.slot !== 'W') detonateFlux(w,h,u,token);
     if (token.slot === 'Q' && !token.opened) {
       token.opened = true;
+      applySpellOnHit(w, h, u, dealt, 10000);
       for (const slot of ['Q', 'W', 'E', 'R'] as const) {
         if (h.skills[slot].cooldownTicks > 0) {
           h.skills[slot].cooldownTicks = Math.max(0, h.skills[slot].cooldownTicks - 30);
@@ -484,7 +485,7 @@ function applyCharge(w: RiftWorld, h: Hero, target: Unit, p: Part<'P30'>, rank: 
     charges.delete(h);
     if (target.marks[p.markId] === mark) delete target.marks[p.markId];
     procMark(w,h,target,p.markId,mark.stacks);
-    if (mark.stacks === limit) h.skills.W.cooldownTicks = 0;
+    if (mark.stacks === limit && target.type === 'hero') h.skills.W.cooldownTicks = 0;
     const damage = skillPower(h,p.damage,rank,target) * (1 + numberAt(h,'E','ActivePerStackAmp') * mark.stacks);
     const radius = numberAt(h,'E',target.type === 'structure' || mark.payload ? 'ActiveTowerRadius' : 'ActiveRadius');
     const nearby = w.enemiesIn(h,target.position,radius);

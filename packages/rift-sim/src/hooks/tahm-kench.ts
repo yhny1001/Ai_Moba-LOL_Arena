@@ -17,6 +17,7 @@ export const tahmKench: ChampionHooks = {
     if (u.marks[key]?.stacks === numberAt(h, 'P', 'MaxStacks')) {
       delete u.marks[key];
       u.stunned = Math.max(u.stunned, w.tick + ticksAt(h, 'Q', 'StunDuration'));
+      w.recorder?.combat?.control(h, u, 'stunned');
     } else stacks(w, h, u, 'taste', numberAt(h, 'P', 'MaxStacks'), ticksAt(h, 'P', 'Duration'));
     heal(w, h, h, numberAt(h, 'Q', 'BaseHeal') + (h.maxHp - h.hp) * numberAt(h, 'Q', 'PercentHealthHealing'));
   },
@@ -61,6 +62,7 @@ export const tahmKench: ChampionHooks = {
     if (!friendly) {
       delete u.marks['taste_' + h.seatId];
       u.suppressed = w.tick + ticksAt(h, 'R', 'EnemyDuration');
+      w.recorder?.combat?.control(h, u, 'suppressed');
     }
     carry(
       w,

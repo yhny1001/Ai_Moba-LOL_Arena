@@ -238,9 +238,10 @@ it('Kled remounts with the level-six share of Skaarl maximum health after earnin
   w.damage(e, h, 20000, 'true');
   step(w, 11);
   e.hp = e.maxHp;
+  const rider = h.hp;
   for (let i = 0; i < 7; i++) basicAttack(w, h, e);
   expect(h.maxHp).toBe(mounted);
-  expect(h.hp).toBe(Math.round(mounted * 0.5));
+  expect(h.hp).toBe(rider + Math.round((mounted - rider) * 0.5));
 });
 
 it('Illaoi W primes her next attack, leaps on attack release and deals target-maximum-health damage at landing', () => {

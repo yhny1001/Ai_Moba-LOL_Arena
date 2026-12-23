@@ -1830,7 +1830,15 @@ main.broadcast[data-export='true'] :is(.equipment-board, .hero-detail, .victory-
 .report-squad footer { flex-wrap:wrap; gap: 12px; padding:12px 0; font-size:11px; color:#bbc7cb; }
 .report-squad footer b { color:var(--ink); }
 .report-squad footer strong { color:white; }
-.report-note { padding:8px 24px 13px; font-size:10px; color:#a5b1b8; }
+.report-mvp { padding: 10px 24px; font-size: 12px; color: #b7c6d1; }
+.report-mvp summary { cursor: pointer; color: #f4ce89; }
+.report-mvp table { width: 100%; margin: 10px 0; border-collapse: collapse; text-align: right; font-variant-numeric: tabular-nums; }
+.report-mvp :is(td, th) { padding: 5px; border-bottom: 1px solid #33404a; }
+.report-mvp th:first-child { text-align: left; }
+.report-mvp tbody tr:first-child { color: #ffe7b8; background: #594b3944; }
+.report-mvp p { line-height: 1.7; }
+.report-note { padding:0 24px 10px; font-size:10px; color:#a5b1b8; }
+.report-note:empty { display:none; }
 @media(max-width:960px) {
   .report-heading { flex-wrap: wrap; gap: 10px 16px; }
   .report-squads {grid-template-columns:1fr;}

@@ -661,7 +661,7 @@ export const sett: ChampionHooks = {
       return true;
     }
     if (token.slot !== 'R' || p.id !== 'P20') return;
-    if (target?.type !== 'hero' || !target.hp || target.dash?.unstoppable || blackShield(target,w.tick) ||
+    if (target?.type !== 'hero' || !target.hp || target.dash?.unstoppable || blackShield(target,w.tick,w) ||
       w.skills.resisted(target,token)) return true;
     const until = w.tick+p.dashTicks+1;
     hardControl(w,h,target,'suppress',p.dashTicks+1);

@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { spawnMinion } from '../src/battlefield.js';
-import { basicAttack, estimate, mitigated, shield } from '../src/combat.js';
+import { basicAttack, estimate, heal, mitigated, shield, slow } from '../src/combat.js';
 import { airborne, forceMove } from '../src/displacement.js';
 import { refresh } from '../src/entities.js';
 import { hardControl } from '../src/s16-mechanics.js';
@@ -216,28 +216,28 @@ it('Sejuani E accepts nearby melee frost, consumes four stacks and blocks immedi
   expect(w.skills.cast(h, order)).toBe(false);
 });
 
-it('Tristana E detonates on four hits even on a tower, splashes once and resets W', () => {
-  for (const tower of [false, true]) {
-    const { w, h, e, other } = statParityArena('tristana', 'darius');
-    const u = tower ? w.units.get('red-mid-outer')! : e;
-    if (tower) w.place(h, { x: u.position.x - 300, y: u.position.y });
-    w.place(other, { x: u.position.x + (tower ? 490 : 150), y: u.position.y });
+it('Tristana E explodes on hit four on champions and towers but only a champion resets W', () => {
+  for (const tower of [false,true]) {
+    const {w,h,e,other}=statParityArena('tristana','darius');
+    const u=tower?w.units.get('red-mid-outer')!:e;
+    if (tower) w.place(h,{x:u.position.x-300,y:u.position.y});
+    w.place(other,{x:u.position.x+(tower?490:150),y:u.position.y});
     w.fog.refresh();
-    expect(w.skills.cast(h, { slot: 'E', targetUnitId: u.id })).toBe(true);
-    h.skills.W.cooldownTicks = 200;
-    for (let i = 1; i <= 3; i++) {
-      basicAttack(w, h, u);
+    expect(w.skills.cast(h,{slot:'E',targetUnitId:u.id})).toBe(true);
+    h.skills.W.cooldownTicks=200;
+    for(let i=1;i<=3;i++) {
+      basicAttack(w,h,u);
       expect(u.marks.explosive_charge?.stacks).toBe(i);
       expect(h.skills.W.cooldownTicks).toBe(200);
     }
     expect(other.healthDamageTaken).toBe(0);
-    basicAttack(w, h, u);
-    expect(h.skills.W.cooldownTicks).toBe(0);
+    basicAttack(w,h,u);
+    expect(h.skills.W.cooldownTicks).toBe(tower ? 200 : 0);
     expect(u.marks.explosive_charge).toBeUndefined();
     const damage = other.healthDamageTaken;
     expect(damage).toBeGreaterThan(0);
     if (!tower) {
-      advance(w, 82);
+      advance(w,82);
       expect(other.healthDamageTaken).toBe(damage);
     }
   }
@@ -545,4 +545,124 @@ it('Wukong Q extends the next strike, shreds armor and refunds cooldown', () => 
   basicAttack(w, h, e);
   expect(h.skills.Q.cooldownTicks).toBe(cd - 10);
   expect(e.marks.crushing_blow?.expiresTick).toBe(w.tick + 60);
+});
+
+it('Kled keeps rider damage on a second dismount and cannot heal Skaarl while on foot', () => {
+  const {w,h,e}=statParityArena('kled','darius');
+  const rider=h.spec.baseStats.health;
+  expect(h.maxHp).toBe(rider+400);
+  h.stunned=h.rooted=h.silenced=h.slow=100;
+  const start={...h.position};
+  expect(w.damage(e,h,5000,'true')).toBe(400);
+  expect(h.hp).toBe(rider);
+  expect(h.stunned+h.rooted+h.silenced+h.slow).toBe(0);
+  advance(w,11);
+  expect(h.position.x).toBeLessThan(start.x);
+  expect(h.position.y).toBeLessThan(start.y);
+  heal(w,h,h,500);
+  expect(h.hp).toBe(rider);
+  w.damage(e,h,200,'true');
+  const injured=h.hp;
+  h.mana=h.counter=90;
+  basicAttack(w,h,e);
+  expect(h.hp).toBe(injured+160);
+  advance(w,11);
+  expect(h.stacks.dismounted).toBe(0);
+  expect(w.damage(e,h,5000,'true')).toBeGreaterThanOrEqual(160);
+  expect(h.hp).toBe(injured);
+  expect(h.stacks.dismounted).toBe(1);
+  expect(h.deaths).toBe(0);
+});
+
+it('Nunu triggers Call from spell damage per target and shares it with the fastest nearby ally', () => {
+  const {w,h,e,ally,other}=statParityArena('nunu','darius','tristana');
+  w.place(ally,{x:7700,y:8100});
+  w.place(other,{x:8100,y:8300});
+  const speed=ally.stats.attacksPerThousandTicks;
+  w.damage(h,e,10,'magic','spell');
+  expect(ally.stats.attacksPerThousandTicks).toBeGreaterThan(speed);
+  expect(h.fast).toBe(80);
+  advance(w,10);
+  basicAttack(w,h,e);
+  expect(h.fast).toBe(80);
+  w.damage(h,other,10,'magic','spell');
+  expect(h.fast).toBe(160);
+  expect(ally.marks.call_of_the_freljord?.expiresTick).toBe(160);
+  advance(w,150);
+  expect(ally.stats.attacksPerThousandTicks).toBe(speed);
+});
+
+it.each(['braum','sejuani'])('each Renekton W strike counts once for %s when eligible', partner => {
+  for (const empowered of [false,true]) {
+    const {w,h,e,ally}=statParityArena('renekton','darius',partner);
+    w.place(ally,{x:7750,y:8000});
+    basicAttack(w,ally,e);
+    h.mana=empowered ? 50 : 0;
+    expect(w.skills.cast(h,{slot:'W'})).toBe(true);
+    basicAttack(w,h,e);
+    if (partner === 'sejuani') expect(e.marks.sejuani_frost?.stacks).toBe(empowered ? 4 : 3);
+    else if (empowered) expect(e.marks.concussive_immunity).toBeDefined();
+    else expect(e.marks.concussive_blows?.stacks).toBe(3);
+  }
+});
+
+it('Braum Q starts the passive, a stale first stack cannot be revived by an ally', () => {
+  const {w,h,e,ally}=statParityArena('braum','darius','ezreal');
+  expect(w.skills.cast(h,{slot:'Q',targetPos:e.position})).toBe(true);
+  advance(w,14);
+  expect(e.marks.concussive_blows?.stacks).toBe(1);
+  advance(w,e.marks.concussive_blows!.expiresTick-w.tick);
+  basicAttack(w,ally,e);
+  expect(e.marks.concussive_blows).toBeUndefined();
+});
+
+it('Frost Armor ignores minions and slows, lingers after camp damage and recovers out of combat', () => {
+  const {w,h,e}=statParityArena('sejuani','darius');
+  const minion=spawnMinion(w,'red','mid','melee',{x:7600,y:8200});
+  minion.stunned=500;
+  const camp=w.monsters.find(u=>u.kind==='blue_buff')!;
+  const {armor,magicResist}=h.stats;
+  w.damage(minion,h,10,'physical','attack');
+  expect(h.stacks.frost_armor_linger).toBe(0);
+  w.damage(camp,h,10,'physical','attack');
+  advance(w,59);
+  slow(w,h,6000,20,e);
+  expect(w.skills.slowBps(h)).toBe(0);
+  expect(h.stats.armor).toBe(armor);
+  advance(w,1);
+  expect(h.stats.armor).toBeLessThan(armor);
+  expect(h.stats.magicResist).toBeLessThan(magicResist);
+  slow(w,h,6000,20,e);
+  expect(w.skills.slowBps(h)).toBe(6000);
+  advance(w,180);
+  expect(h.stats.armor).toBe(armor);
+  expect(h.stats.magicResist).toBe(magicResist);
+});
+
+it('only large minions get Frost stacks and ranged allies cannot contribute them', () => {
+  const {w,h,e,ally}=statParityArena('sejuani','darius','ezreal');
+  w.place(ally,{x:7650,y:8000});
+  basicAttack(w,ally,e);
+  expect(e.marks.sejuani_frost).toBeUndefined();
+  for (const kind of ['siege','super','melee'] as const) {
+    const u=spawnMinion(w,'red','mid',kind,{x:7700,y:8000});
+    basicAttack(w,h,u);
+    expect(u.marks.sejuani_frost?.stacks ?? 0).toBe(kind==='melee' ? 0 : 1);
+  }
+});
+
+it('Maokai holds Sap Magic at full health and cannot consume it twice before the cooldown', () => {
+  const {w,h,e}=statParityArena('maokai','darius');
+  basicAttack(w,h,e);
+  expect(h.hookReady).toBe(0);
+  h.hp=Math.floor(h.maxHp/2);
+  const hp=h.hp;
+  basicAttack(w,h,e);
+  const healed=h.hp;
+  expect(healed).toBeGreaterThan(hp);
+  basicAttack(w,h,e);
+  expect(h.hp).toBe(healed);
+  const cd=h.hookReady;
+  w.damage(w.monsters[0]!,h,10,'physical','attack');
+  expect(h.hookReady).toBe(cd-30);
 });

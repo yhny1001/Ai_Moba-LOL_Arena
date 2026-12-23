@@ -187,9 +187,8 @@ export class StageSpacingSolver {
 }
 /** Angles are radians above the ground plane and around the losing Nexus. */
 export function nexusOrbit(seconds: number, distance: number, side: Side) {
-  const descent = T.MathUtils.smoothstep(seconds, 0, 1.24);
-  const turn = .22 * descent + .29 * T.MathUtils.smoothstep(seconds, 0, 4.8);
-  return { pitch: T.MathUtils.degToRad(T.MathUtils.lerp(broadcastPitchDegrees, 38, descent)), yaw: (side === 'blue' ? -1 : 1) * turn,
+  const turn = .22 * T.MathUtils.smoothstep(seconds, 0, 1.24) + .29 * T.MathUtils.smoothstep(seconds, 0, 4.8);
+  return { pitch: T.MathUtils.degToRad(broadcastPitchDegrees), yaw: (side === 'blue' ? -1 : 1) * turn,
     distance: distance * (1 - .19 * T.MathUtils.smoothstep(seconds, 0, 2.4)) };
 }
 /** Capture the matrix so a retained audio frame still describes its own camera. */
@@ -269,31 +268,17 @@ export function computeDirectorZoomOffset(
   recentUltInView: boolean,
 ): number {
   const count = localFighters.length;
-  if (count < 2) return 0;
+  if (count < 2 || count > 3) return 0;
   let hasBlue = false, hasRed = false;
   let activeCount = 0;
   let lowHp = false;
-  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
   for (const f of localFighters) {
     if (sideOf(f.id) === 'blue') hasBlue = true;
     else hasRed = true;
     if (f.active) activeCount++;
     if (f.hpRatio !== undefined && f.hpRatio < 0.42) lowHp = true;
-    if (f.x < minX) minX = f.x;
-    if (f.x > maxX) maxX = f.x;
-    if (f.y < minY) minY = f.y;
-    if (f.y > maxY) maxY = f.y;
   }
-  if (!hasBlue || !hasRed) return 0;
-
-  if (count >= 5 || (count === 4 && activeCount >= 2)) {
-    const spreadMeters = Math.hypot(maxX - minX, maxY - minY) / 1000;
-    const countWeight = T.MathUtils.smoothstep(count, 4, 10);
-    const spreadWeight = T.MathUtils.smoothstep(spreadMeters, 0.9, 4.6);
-    return clamp(0.95 + 1.15 * countWeight + 0.75 * spreadWeight, 0.95, 2.85);
-  }
-
-  if (count > 3 || activeCount < 1) return 0;
+  if (!hasBlue || !hasRed || activeCount < 1) return 0;
   let maxPairDist = 0;
   for (let i = 0; i < count; i++) {
     const a = localFighters[i]!;
@@ -327,7 +312,6 @@ export class BroadcastFraming {
   private heatImpacts: ReturnType<typeof viewportImpactWindow>;
   private targetPos = new T.Vector3();
   private dist = 10;
-  private pitch = broadcastPitchDegrees;
   private yaw = 0;
   private freeDistance = 8.8;
   private pendingLaneCut = false;
@@ -371,7 +355,7 @@ export class BroadcastFraming {
 
   checkpoint() {
     return { director: this.director.checkpoint(this.index), spacing: this.spacing.checkpoint(), focus: this.focus.toArray(),
-      dist: this.dist, pitch: this.pitch, yaw: this.yaw, view: this.view, settle: this.settleRemaining, focusElapsed: this.focusElapsed,
+      dist: this.dist, yaw: this.yaw, view: this.view, settle: this.settleRemaining, focusElapsed: this.focusElapsed,
       teamfightCalm: this.teamfightCalm,
       lastTime: Number.isFinite(this.lastTime) ? this.lastTime : null, finaleSeconds: this.finaleSeconds };
   }
@@ -380,7 +364,6 @@ export class BroadcastFraming {
     this.spacing.restore(s.spacing, this.index);
     this.focus.fromArray(s.focus);
     this.dist = s.dist;
-    this.pitch = s.pitch;
     this.yaw = s.yaw;
     this.view = s.view;
     this.settleRemaining = s.settle;
@@ -444,10 +427,10 @@ export class BroadcastFraming {
       ? frameEngagement(aim, fighters, this.camera.aspect, soloDistance) : undefined;
     const center = mode === 'auto' && shot.anchored ? aim : group?.center ?? aim, w = world(center);
     this.targetPos.set(w.x, mode === 'aerial' ? -.15 : walkingSurfaceAt(center) + .22, w.z);
-    const teamfightHeadroom = mode === 'auto' && !baseRollout && !nexusShot && multiTeamfight
-      ? 0.28 + Math.min(3, localFighters.length - 5) * 0.08
-      : 0;
-    const cinematicAuto = mode === 'auto' && !baseRollout && !nexusShot && clock?.cinematic !== false;
+    // Reframe a fight by tracking its centre. Keep the normal broadcast at lane
+    // scale even when more players arrive or a flank splits off.
+    const broadcastLens = mode === 'auto' && clock?.cinematic !== false;
+    const cinematicAuto = broadcastLens && !baseRollout && !nexusShot;
     const recentUltInView = cinematicAuto && this.index.window(this.index.directorEvents, t - 24, t).some(e =>
       e.kind === 'cast' && e.slot === 'R' && t >= e.tick && (
         Math.hypot(e.position.x - center.x, e.position.y - center.y) < 2600 ||
@@ -455,12 +438,8 @@ export class BroadcastFraming {
       ),
     );
     const directorZoomOffset = cinematicAuto ? computeDirectorZoomOffset(localFighters, recentUltInView) : 0;
-    const baseAutoDistance = (group?.distance ?? soloDistance) + teamfightHeadroom;
-    const autoDistance = cinematicAuto
-      ? clamp(baseAutoDistance + directorZoomOffset, MIN_CAMERA_DISTANCE, 17.2)
-      : baseAutoDistance;
-    const shotDistance = baseRollout ? 9.6 + 2.2 * sweep : nexusShot ? 7.9 : mode === 'aerial' ? 35 :
-      mode === 'follow' ? 5.4 : mode === 'free' ? this.freeDistance : autoDistance;
+    const shotDistance = mode === 'aerial' ? 35 : mode === 'follow' ? 5.4 : mode === 'free' ? this.freeDistance :
+      broadcastLens ? laningDistance + directorZoomOffset : group?.distance ?? laningDistance;
     const wanted = clamp(shotDistance * this.zoom, MIN_CAMERA_DISTANCE, 42);
     const change = this.view !== mode;
     const targetCalm = multiTeamfight ? 1 : 0;
@@ -483,14 +462,15 @@ export class BroadcastFraming {
       const seconds = Math.min(dt, .16);
       const panRate = automatic ? (4.4 + 2.4 * T.MathUtils.smoothstep(drift, 0, 7.8)) * T.MathUtils.smoothstep(drift, 0, .12)
         : dragging ? 30 : change ? 12 : 4.6;
-      const crane = automatic && !baseRollout && !nexusShot ? .68 * T.MathUtils.smoothstep(drift, .12, 7.8) : 0;
+      const crane = automatic && !broadcastLens && !baseRollout && !nexusShot ? .68 * T.MathUtils.smoothstep(drift, .12, 7.8) : 0;
       const zoomOutRate = clock?.cinematic !== false ? 4.2 : 3;
       const zoomInRate = clock?.cinematic !== false ? 2.8 : 2.35;
       const zoomRate = automatic ? (wanted + crane > this.dist ? zoomOutRate : zoomInRate) : panRate;
       this.focus.lerp(this.targetPos, 1 - Math.exp(-panRate * seconds));
       this.dist = T.MathUtils.damp(this.dist, wanted + crane, zoomRate, seconds);
     }
-    // The lens settles independently of the tracking dolly.
+    if (broadcastLens) this.dist = Math.min(this.dist, Math.max(MIN_CAMERA_DISTANCE, laningDistance * this.zoom));
+    // A cut or a new target must not widen the field of view beyond the lane lens.
     const beat = latest(this.focusBeats,t);
     const allowFocus = (mode==='auto' || mode==='follow') && clock?.cinematic!==false && !reducedMotion && !nexusShot;
     const inShot=beat && Math.hypot(center.x-beat.position.x,center.y-beat.position.y)<3500;
@@ -499,7 +479,8 @@ export class BroadcastFraming {
     else if (inShot && beat.tick>this.lastTime) this.focusElapsed=0;
     else if (clock?.playing!==false) this.focusElapsed=Math.min(focusDurationMs,this.focusElapsed+dt*1000);
     const baseVignette=focusEnvelope(this.focusElapsed);
-    const lensZoom = (group?.lensZoom ?? 1) * (1+.08*baseVignette) / (1 + .10 * (this.settleRemaining / cutSettleMs) ** 2);
+    const lensZoom = broadcastLens ? 1 + .08 * baseVignette :
+      (group?.lensZoom ?? 1) * (1+.08*baseVignette) / (1 + .10 * (this.settleRemaining / cutSettleMs) ** 2);
     if (this.camera.zoom !== lensZoom) {
       this.camera.zoom = lensZoom;
       this.camera.updateProjectionMatrix();
@@ -508,29 +489,22 @@ export class BroadcastFraming {
     const impact = broadcast ? cameraImpact(this.index, t, center) : { age: 0, strength: 0 };
     const punch = Math.max(broadcast ? clock?.cinematicStrength ?? 0 : 0,
       impact.strength * Math.min(1, .15 + impact.age * 1.5));
-    const crowd = automatic && !nexusShot && !baseRollout && !reducedMotion && hasBlue && hasRed && localActiveCount >= 2
-      ? T.MathUtils.smoothstep(localFighters.length, 2, 7) : 0;
-    const pitch = baseRollout ? T.MathUtils.lerp(47, broadcastPitchDegrees, sweep) : T.MathUtils.lerp(broadcastPitchDegrees, 65, crowd);
     const yaw = baseRollout ? (phase === 'blue_base' ? 1 : -1) * (-9 + 14 * sweep) : 0;
-    if (baseRollout || jumped || change || cut) { this.pitch = pitch; this.yaw = yaw; }
-    else {
-      this.pitch = T.MathUtils.damp(this.pitch, pitch, 5, dt);
-      this.yaw = T.MathUtils.damp(this.yaw, yaw, 5, dt);
-    }
+    this.yaw = baseRollout || jumped || change || cut ? yaw : T.MathUtils.damp(this.yaw, yaw, 5, dt);
     const punchPull = T.MathUtils.lerp(0.145, 0.065, this.teamfightCalm);
     const orbit = nexusShot ? nexusOrbit(shattered ? this.finaleSeconds : -1, this.dist, this.losingSide)
-      : { pitch: T.MathUtils.degToRad(this.pitch - (6 - 5 * this.teamfightCalm) * punch), yaw: T.MathUtils.degToRad(this.yaw),
+      : { pitch: T.MathUtils.degToRad(broadcastPitchDegrees), yaw: T.MathUtils.degToRad(this.yaw),
         distance: this.dist * (1 - punchPull * punch) };
     const cameraDist = Math.max(MIN_CAMERA_DISTANCE, orbit.distance), horizontal = Math.cos(orbit.pitch) * cameraDist;
     this.lastCameraDist = cameraDist;
     this.camera.position.set(Math.sin(orbit.yaw) * horizontal, Math.sin(orbit.pitch) * cameraDist,
       Math.cos(orbit.yaw) * horizontal).add(this.focus);
+    this.camera.lookAt(this.focus);
     if (nexusShot && shattered && !reducedMotion && this.finaleSeconds < 0.42) {
       const age = this.finaleSeconds, decay = 1 - age / 0.42;
       this.camera.position.z += Math.cos(age * 28) * 0.16 * decay;
       this.camera.position.x += Math.sin(age * 45) * 0.055 * decay;
     }
-    this.camera.lookAt(this.focus);
     if (broadcast) {
       const { age, strength } = impact;
       const shakeScale = 1 - 0.85 * this.teamfightCalm;

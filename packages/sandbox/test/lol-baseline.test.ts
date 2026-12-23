@@ -46,7 +46,7 @@ const trainedSeasons = readdirSync(archives).filter(name => /^worlds-s16-v[4-7]-
 it.skipIf(trainedSeasons.length === 0).each(trainedSeasons.length ? trainedSeasons : ['none'])('%s buys a ring on M4 Azir through a trained mid-lane workspace', async season => {
   const folder = join(archives, season, 'B3-claude', 'latest');
   const paths = readdirSync(folder, {recursive:true, encoding:'utf8'}).filter(path => path.endsWith('.js'));
-  const vm = new SeatRuntime(SeatWorkspace.fromFiles(Object.fromEntries(paths.map(path => [path,readFileSync(join(folder,path),'utf8')]))));
+  const vm = new SeatRuntime(SeatWorkspace.fromFiles(Object.fromEntries(paths.map(path => [path.replaceAll('\\', '/'),readFileSync(join(folder,path),'utf8')]))));
   const obs = PlayerObservationSchema.parse(createSmokeObservation('B3'));
   Object.assign(obs.self,{championId:'azir',lolRules:true,gold:500});
   try {

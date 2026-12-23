@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { spawnMinion } from '../src/battlefield.js';
+import { spawnMinion, towerTarget, updateBattlefield } from '../src/battlefield.js';
 import { basicAttack } from '../src/combat.js';
 import { activeKit, refresh } from '../src/entities.js';
 import { advance, highHealthDuel, statParityArena } from './fixtures.js';
@@ -264,20 +264,28 @@ it('Syndra W drops a live minion on timeout or death without leaving it invulner
 });
 
 it('Syndra can buffer a Q-E stun beyond the cone and the sphere stays where pushed', () => {
-  const { w, h, e } = statParityArena('syndra', 'darius');
-  w.place(e, { x: 8700, y: 8000 });
-  w.skills.cast(h, { slot: 'Q', targetPos: { x: 8000, y: 8000 } });
-  advance(w, 3);
-  w.skills.cast(h, { slot: 'E', targetPos: e.position });
-  advance(w, 7);
+  const {w,h,e}=statParityArena('syndra','darius');
+  h.stacks.splinters=80;
+  w.place(e,{x:8700,y:8000});
+  w.skills.cast(h,{slot:'Q',targetPos:{x:8000,y:8000}});
+  advance(w,3);
+  w.skills.cast(h,{slot:'E',targetPos:e.position});
+  advance(w,7);
   expect(e.healthDamageTaken).toBe(0);
-  advance(w, 12);
+  advance(w,12);
   expect(e.stunned).toBeGreaterThan(w.tick);
-  const orb = w.deployables.find(d => d.owner === h)!;
-  w.place(h, { x: 6800, y: 8000 });
-  advance(w, 5);
-  expect(orb.position.x).toBeGreaterThan(8700);
+  expect(e.revealedUntil).toBeGreaterThanOrEqual(e.stunned);
+  expect(e.position.x).toBeGreaterThan(8700);
+  const orb=w.deployables.find(d=>d.owner===h)!;
+  w.place(h,{x:6800,y:8000});
+  advance(w,5);
+  expect(orb.position.x).toBe(8800);
   expect(orb.attachedTo).toBeUndefined();
+  advance(w,e.stunned-w.tick-1);
+  expect(w.skills.slowBps(e)).toBe(0);
+  advance(w,1);
+  expect(w.skills.slowBps(e)).toBe(7000);
+  expect(e.slow-w.tick).toBe(25);
 });
 
 it('Syndra Q unlocks two charges with the correct recharge, and R uses three plus nearby unheld spheres', () => {
@@ -674,4 +682,86 @@ it.each([true, false])('Hero’s Entrance uses one fixed center even when its al
   expect(Math.abs(h.position.x - 7940)).toBeLessThan(100);
   expect(e.airborneUntil).toBeGreaterThan(w.tick); expect(e.hp).toBeLessThan(e.maxHp);
   expect(other.hp).toBe(other.maxHp); expect(other.airborneUntil).toBe(0);
+});
+
+it('Renekton cannot Dice after missing Slice or after the recast window closes', () => {
+  for (const connect of [false,true]) {
+    const {w,h,e}=statParityArena('renekton','darius');
+    h.mana=50;
+    const aim = connect ? e.position : {x:7150,y:8000};
+    expect(w.skills.cast(h,{slot:'E',targetPos:aim})).toBe(true);
+    advance(w,7);
+    expect(!!h.skills.E.stage).toBe(connect);
+    expect(h.mana).toBe(connect ? 60 : 50);
+    if (connect) advance(w,80);
+    expect(w.skills.cast(h,{slot:'E',targetPos:e.position})).toBe(false);
+    expect(h.mana).toBeGreaterThanOrEqual(50);
+  }
+});
+
+it('Nunu E shatters on the first enemy and cannot pierce targets behind the splash', () => {
+  const {w,h,e,other}=statParityArena('nunu','darius');
+  w.place(e,{x:7800,y:8000});
+  w.place(other,{x:8150,y:8000});
+  const minion=spawnMinion(w,'red','mid','melee',{x:7850,y:8000});
+  minion.stunned=100;
+  expect(w.skills.cast(h,{slot:'E',targetPos:other.position})).toBe(true);
+  advance(w,15);
+  expect(e.healthDamageTaken).toBeGreaterThan(0);
+  expect(w.skills.slowBps(e)).toBe(3000);
+  expect(minion.hp).toBeLessThan(minion.maxHp);
+  expect(other.healthDamageTaken).toBe(0);
+});
+
+it('one Nunu E hit marks a champion for the delayed root, three are needed for the slow', () => {
+  const {w,h,e}=statParityArena('nunu','darius');
+  expect(w.skills.cast(h,{slot:'E',targetPos:e.position})).toBe(true);
+  advance(w,4);
+  const damage=e.healthDamageTaken;
+  expect(damage).toBeGreaterThan(0);
+  w.place(e,{x:7600,y:8350});
+  advance(w,26);
+  expect(e.healthDamageTaken).toBe(damage);
+  expect(e.slow).toBe(0);
+  advance(w,30);
+  expect(e.rooted).toBeGreaterThan(w.tick);
+  expect(e.healthDamageTaken).toBeGreaterThan(damage);
+});
+
+it('Syndra W releases existing tower and minion locks so the next shot hits a valid target', () => {
+  const {w,h}=statParityArena('syndra','darius');
+  const tower=w.turrets.find(s=>s.id==='blue-mid-outer')!;
+  const at=(n:number)=>({x:tower.position.x+n,y:tower.position.y});
+  w.place(h,at(350));
+  const first=spawnMinion(w,'red','mid','siege',at(300));
+  const next=spawnMinion(w,'red','mid','melee',at(460));
+  const ally=spawnMinion(w,'blue','mid','melee',at(270));
+  updateBattlefield(w);
+  expect(tower.target).toBe(first);
+  ally.target=first;
+  w.fog.refresh();
+  const hp=first.hp, nextHp=next.hp;
+  expect(w.skills.cast(h,{slot:'W',targetUnitId:first.id})).toBe(true);
+  expect(towerTarget(w,tower)).toBe(next);
+  advance(w,1);
+  expect(ally.target).not.toBe(first);
+  expect(first.target).toBeNull();
+  expect(tower.target).not.toBe(first);
+  advance(w,tower.nextAttack-w.tick);
+  expect(tower.target).toBe(next);
+  expect(first.hp).toBe(hp);
+  expect(next.hp).toBeLessThan(nextHp);
+});
+
+it('Syndra E caps a direct push and never charges twice for the cone and a pushed sphere', () => {
+  const {w,h,e,other}=statParityArena('syndra','darius');
+  w.place(e,{x:8200,y:8000});
+  w.place(other,{x:8200,y:8200});
+  w.deploy(h,'orb',{x:8000,y:8000},100,120);
+  expect(w.skills.cast(h,{slot:'E',targetPos:e.position})).toBe(true);
+  const damage=e.healthDamageTaken;
+  advance(w,12);
+  expect(e.healthDamageTaken).toBe(damage);
+  expect(e.stunned).toBeGreaterThan(w.tick);
+  expect(Math.hypot(other.position.x-7600,other.position.y-8000)).toBeLessThanOrEqual(801);
 });

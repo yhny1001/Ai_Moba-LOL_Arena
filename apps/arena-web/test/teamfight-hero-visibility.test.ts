@@ -85,7 +85,7 @@ describe('heroStageScale & multi-frame transform gear scale safety', () => {
     expect(heroStageScale(17.2)).toBeCloseTo(0.28 * 1.24, 6);
   });
 
-  it('scales heroes up in wide 5v5 teamfights without multiplicative explosion on Aatrox World Ender across 40+ frames, and resets to 0.28', () => {
+  it('holds lane scale through a 5v5 fight and applies the World Ender multiplier only once across 40+ frames', () => {
     const entities: Entity[] = SEAT_IDS.map((id) => ({ id, kind: 'hero', seatId: id }));
     // lineup.R1 is Aatrox ('aatrox'), whose transform activates 'aatrox_wings' (+22% gearScale = 1.22x).
     const events: ReplayEvent[] = [
@@ -139,9 +139,9 @@ describe('heroStageScale & multi-frame transform gear scale safety', () => {
         lastDrawnDist = drawn.cameraDist;
       }
 
-      expect(lastDrawnDist).toBeGreaterThan(12);
+      expect(lastDrawnDist).toBeCloseTo(6.8);
       const expectedBase = heroStageScale(lastDrawnDist);
-      expect(expectedBase).toBeGreaterThan(0.32);
+      expect(expectedBase).toBeCloseTo(0.28);
 
       const scene = renderSpy.mock.lastCall![0] as Scene;
       const b1Root = scene.getObjectByName(index.replay.header.roster.B1.family)!;
@@ -255,8 +255,8 @@ describe('restrained teamfight hitFlash & dynamic Bloom glow suppression', () =>
   });
 });
 
-describe('computeDirectorZoomOffset & BroadcastFraming dynamic auto zoom-in / zoom-out', () => {
-  it('pulls in for close 1v1 / 2v1 duels (-0.85m ~ -1.45m) and pulls out for 4..10 fighter clashes (+0.95m ~ +2.85m)', () => {
+describe('BroadcastFraming lane-scale camera', () => {
+  it('allows a duel close-up without adding a zoom-out for reinforcements', () => {
     const closeDuelFullHp = computeDirectorZoomOffset(
       [
         { id: 'B1', x: 8000, y: 8000, active: true, hpRatio: 0.9 },
@@ -310,7 +310,7 @@ describe('computeDirectorZoomOffset & BroadcastFraming dynamic auto zoom-in / zo
       ),
     ).toBe(0);
 
-    // 4-hero active skirmish -> >= +0.95m; 10-hero wide 5v5 -> approaches +2.85m.
+    // Adding a flank or more players must not make the fight smaller.
     const fourHeroClash = computeDirectorZoomOffset(
       [
         { id: 'B1', x: 7800, y: 8000, active: true },
@@ -320,8 +320,7 @@ describe('computeDirectorZoomOffset & BroadcastFraming dynamic auto zoom-in / zo
       ],
       false,
     );
-    expect(fourHeroClash).toBeGreaterThanOrEqual(0.95);
-    expect(fourHeroClash).toBeLessThan(1.5);
+    expect(fourHeroClash).toBe(0);
 
     const tenHeroSpread = computeDirectorZoomOffset(
       SEAT_IDS.map((id, idx) => ({
@@ -332,11 +331,10 @@ describe('computeDirectorZoomOffset & BroadcastFraming dynamic auto zoom-in / zo
       })),
       true,
     );
-    expect(tenHeroSpread).toBeGreaterThan(2.6);
-    expect(tenHeroSpread).toBeLessThanOrEqual(2.85);
+    expect(tenHeroSpread).toBe(0);
   });
 
-  it('zooms in (< 6.0m, ~5.35m) on cinematic 1v1 low-HP duel, zooms out on 5v5 teamfight, and stays bit-exact when cinematic: false', () => {
+  it('keeps a 49 degree pitch and lane-distance ceiling through a teamfight and a camera cut', () => {
     const entities: Entity[] = SEAT_IDS.map((id) => ({ id, kind: 'hero', seatId: id }));
     const duelFrame: (ReplayFrameState | undefined)[] = SEAT_IDS.map((_, idx) =>
       idx === 0
@@ -385,13 +383,13 @@ describe('computeDirectorZoomOffset & BroadcastFraming dynamic auto zoom-in / zo
     expect(duelCloseUp.cameraDist).toBeGreaterThanOrEqual(5.25);
     expect(duelCloseUp.cameraDist).toBeLessThanOrEqual(5.55);
 
-    // 2) Reinforcements arrive for 5v5 clash -> briskly widens at zoomRate = 4.2 toward panoramic teamfight shot (> 13.5m, <= 17.2m).
+    // 2) A teamfight can end the duel close-up but never widen the lane lens.
     const firstExpandStep = cinematicFraming.sample(261, 1 / 60, 'auto', 'B1', fullTeamfightFrame, {
       cinematic: true,
       cinematicStrength: 0,
       playing: true,
     });
-    expect(firstExpandStep.cameraDist).toBeGreaterThan(duelCloseUp.cameraDist);
+    expect(firstExpandStep.cameraDist).toBeLessThanOrEqual(6.8);
 
     cinematicFraming.reset();
     const settledTeamfight = cinematicFraming.sample(261, 0, 'auto', 'B1', fullTeamfightFrame, {
@@ -399,8 +397,17 @@ describe('computeDirectorZoomOffset & BroadcastFraming dynamic auto zoom-in / zo
       cinematicStrength: 0,
       playing: true,
     });
-    expect(settledTeamfight.cameraDist).toBeGreaterThan(13.5);
-    expect(settledTeamfight.cameraDist).toBeLessThanOrEqual(17.2);
+    expect(settledTeamfight.cameraDist).toBeCloseTo(6.8);
+    for (const mode of ['auto', 'follow'] as const) {
+      for (const strength of [0, 1, 0.5, 0]) {
+        const sample = cinematicFraming.sample(262, 1 / 60, mode, 'B1', fullTeamfightFrame,
+          { cinematic: true, cinematicStrength: strength, offline: true });
+        const camera = cinematicFraming.camera;
+        const direction = camera.getWorldDirection(camera.position.clone());
+        expect(Math.asin(-direction.y) * 180 / Math.PI).toBeCloseTo(49, 6);
+        expect(sample.cameraDist / camera.zoom).toBeLessThanOrEqual(6.8);
+      }
+    }
 
     // 3) cinematic: false preserves legacy frameEngagement distance and exact 3 / 2.35 zoom damping rates.
     const rawFraming = new BroadcastFraming(index, new CombatCues(index), lineup);

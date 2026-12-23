@@ -301,19 +301,24 @@ it('Illaoi damages the vessel through its spirit and commands tentacles to strik
   expect(e.hp).toBeLessThan(after);
 });
 
-it('Kled switches health pools under lethal damage and remounts with courage earned in combat', () => {
+it('Kled preserves the combined health cap across dismount and the two phases of remounting', () => {
   const { w, h, e } = duel('kled');
   e.hp = e.maxHp;
   const mounted = h.maxHp;
   w.damage(e, h, h.maxHp * 5, 'true');
-  expect(h.hp).toBe(h.maxHp);
-  expect(h.maxHp).not.toBe(mounted);
+  expect(h.hp).toBe(h.spec.baseStats.health);
+  expect(h.maxHp).toBe(mounted);
   expect(h.deaths).toBe(0);
   step(w, 11);
   expect(w.skills.cast(h, { slot: 'R', targetPos: e.position })).toBe(false);
   for (let i = 0; i < 7; i++) basicAttack(w, h, e);
   expect(h.maxHp).toBe(mounted);
-  expect(h.hp).toBeGreaterThan(0);
+  expect(h.hp).toBeGreaterThan(h.spec.baseStats.health);
+  expect(h.stacks.dismounted).toBe(1);
+  step(w,5);
+  expect(h.stacks.dismounted).toBe(0);
+  expect(w.skills.cast(h, { slot: 'R', targetPos: e.position })).toBe(false);
+  step(w,5);
   cast(w, h, 'R', undefined, e.position);
 });
 

@@ -224,6 +224,7 @@ export function callForHelp(w: RiftWorld, attacker: Hero, victim: Hero) {
 }
 function turretCanTarget(w: RiftWorld, s: Structure, u: Unit): boolean {
   if (!w.lolRules) return u.type !== 'structure' && enemy(w, s, u);
+  if (w.untargetableFrom(u,s)) return false;
   if (u.type === 'minion') return u.side !== s.side && u.hp > 0;
   if (u.type === 'structure' || u.type === 'ward' || u.side === null || u.side === s.side || u.hp <= 0) return false;
   return u.type !== 'hero' || u.stasis <= w.tick;
@@ -307,7 +308,7 @@ function resolvePendingBolts(w: RiftWorld) {
   let keep = 0;
   for (let i = 0; i < bolts.length; i++) {
     const bolt = bolts[i]!;
-    if (!bolt.target.hp) continue;
+    if (!bolt.target.hp || w.untargetableFrom(bolt.target,bolt.source)) continue;
     if (bolt.impactTick <= t) {
       if (!(bolt.target.type === 'hero' && bolt.target.stasis > t)) {
         w.damage(bolt.source, bolt.target, bolt.damage, bolt.type, 'attack');

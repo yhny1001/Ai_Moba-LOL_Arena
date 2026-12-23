@@ -11,5 +11,6 @@ export * from './draft.js';
 export * from './runes.js';
 export * from './sdk-and-comms.js';
 export * from './replay-and-telemetry.js';
+export * from './match-mvp.js';
 export * from './sim-contract.js';
 export * from './video-export.js';

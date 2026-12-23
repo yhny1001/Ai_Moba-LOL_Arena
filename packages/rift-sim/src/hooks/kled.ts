@@ -1,12 +1,12 @@
 import { close, numberAt, open, ticksAt } from './m4-b-roster-common.js';
 import { frozenCalculation } from '../frozen-numbers.js';
-import { isGroveCamp, nextImpact, refresh, setStasis } from '../entities.js';
+import { baseStat, isGroveCamp, nextImpact, refresh, setStasis } from '../entities.js';
 import { distance2, point, segmentDistance2, toward } from '../navigation.js';
 import { dash } from './m4-b-combat.js';
 import { packet } from './m4-a-effects.js';
-import { hastedCooldownTicks, shield, slow } from '../combat.js';
+import { hastedCooldownTicks, shield, slow, useQuicksilver } from '../combat.js';
 import { setMark } from '../advanced.js';
-import { displaceFromSpell } from '../displacement.js';
+import { displaceFromSpell, forceMove } from '../displacement.js';
 import type { ChampionHooks, CastEffect } from './types.js';
 import type { Hero, Unit } from '../entities.js';
 import type { RiftWorld } from '../world.js';
@@ -16,6 +16,7 @@ const joust = new WeakMap<Hero, Unit>();
 function changeMount(w: RiftWorld, h: Hero, mounted: boolean) {
   const q = h.skills.Q;
   if (mounted) {
+    h.stacks.riderHp ??= h.stacks.riderMax!;
     h.alternateKit = undefined;
     h.chargeSlots = h.chargeSlots.filter(k => k !== 'Q');
     delete q.charges;
@@ -23,6 +24,7 @@ function changeMount(w: RiftWorld, h: Hero, mounted: boolean) {
     delete q.rechargeTicks;
     q.cooldownTicks = Math.max(0, (h.stacks.trapReady ?? 0) - w.tick);
   } else {
+    delete h.stacks.riderHp;
     h.stacks.trapReady = w.tick + q.cooldownTicks;
     const kit = h.spec.kit;
     const shot = kit.Q.primitives[0]!;
@@ -46,15 +48,21 @@ function changeMount(w: RiftWorld, h: Hero, mounted: boolean) {
 }
 
 function courage(w: RiftWorld, h: Hero, n: number) {
-  if (!h.hp || !h.stacks.dismounted || (h.stacks.remountReady ?? 0) > w.tick) return;
+  if (!h.hp || !h.stacks.dismounted || h.stacks.riderHp || (h.stacks.remountReady ?? 0) > w.tick) return;
   const halves = 2*n + (h.stacks.halfCourage ?? 0);
   h.stacks.halfCourage = halves % 2;
   h.mana = h.counter = Math.min(100, h.counter + Math.floor(halves/2));
   if (h.counter < 100) return;
-  changeMount(w, h, true);
+  // Skaarl takes damage immediately, even while the rider still has Pocket Pistol.
+  h.stacks.riderHp = h.hp;
+  h.hp += Math.round((h.maxHp - h.stacks.riderMax!) * frozenCalculation(h, 'P', 'SkaarlRemountHealth'));
   h.stacks.remountReady = w.tick + ticksAt(h, 'P', 'MountCD');
-  h.hp = Math.round(h.maxHp * frozenCalculation(h, 'P', 'SkaarlRemountHealth'));
-  w.emit({ kind: 'transform', tick: w.tick, position: h.position, seatId: h.seatId, formId: 'skaarl', active: true });
+  w.later(ticksAt(h,'P','MountReturnTime'), () => {
+    if (!h.hp || !h.stacks.dismounted || !h.stacks.riderHp) return;
+    changeMount(w,h,true);
+    h.castLockUntil = Math.max(h.castLockUntil,w.tick + ticksAt(h,'P','RemountDashDuration'));
+    w.emit({ kind: 'transform', tick: w.tick, position: h.position, seatId: h.seatId, formId: 'skaarl', active: true });
+  });
 }
 
 function trap({w, h, token, rank, p, aim, origin}: CastEffect) {
@@ -146,10 +154,15 @@ function charge({w, h, token, rank, p, aim, origin}: CastEffect) {
 export const kled: ChampionHooks = {
   init(w, h) {
     h.preventDeath = (world, self) => {
-      if (self.stacks.dismounted) return false;
+      if (!self.stacks.riderHp) return false;
+      self.hp = self.stacks.riderHp;
+      useQuicksilver(world,self);
+      self.airborneUntil = 0;
       changeMount(world, self, false);
-      self.hp = self.maxHp;
-      setStasis(world, self, world.tick + ticksAt(self, 'P', 'DismountInvulnWindow'));
+      const duration = ticksAt(self,'P','DismountInvulnWindow');
+      const base = world.units.get(self.side + '-nexus')!;
+      forceMove(world,self,self,toward(self.position,base.position,numberAt(self,'P','DismountDistanceBase')),duration);
+      setStasis(world, self, world.tick + duration);
       for (const u of world.units.values()) if (u.target === self) u.target = null;
       world.emit({ kind: 'transform', tick: world.tick, position: self.position, seatId: self.seatId, formId: 'skaarl', active: false });
       return true;
@@ -157,17 +170,21 @@ export const kled: ChampionHooks = {
     refresh(h, w.tick);
   },
   stats(h) {
+    // Percent-health effects see both pools. Only the mount can receive bonus health.
+    const max = baseStat(h,'health');
+    if (h.stacks.riderHp || !h.stacks.dismounted)
+      h.stacks.riderHp = Math.min(max,(h.stacks.riderHp ?? max) + max - (h.stacks.riderMax ?? max));
+    h.stacks.riderMax = max;
+    h.stacks.skaarlBase = Math.round(frozenCalculation(h,'P','SkaarlHealth'));
+    h.stats.health += h.stacks.skaarlBase;
     if (h.stacks.dismounted) {
       const resists = Math.round(frozenCalculation(h,'P','DismountedResistBonus') *
         (1 + (h.stacks.nearbyChampions ?? 0) * numberAt(h,'P','ResistBonusPerEnemy')));
       h.stats.armor += resists;
       h.stats.magicResist += resists;
-      h.stats.health -= h.items.health ?? 0;
       h.stats.attackRange += 125;
       h.stacks.attackPenalty = Math.round(10000 * frozenCalculation(h, 'P', 'DismountedAttackPenalty'));
       h.stats.moveSpeed -= numberAt(h, 'P', 'DismountedMSPenalty');
-    } else {
-      h.stats.health = Math.round(frozenCalculation(h, 'P', 'SkaarlHealth')) + (h.items.health ?? 0);
     }
   },
   moveSpeed(w, h, dx, dy) {
@@ -222,12 +239,14 @@ export const kled: ChampionHooks = {
     if (h.stacks.dismounted) {
       if (w.inFountain(h)) {
         changeMount(w,h,true);
+        h.hp = Math.min(h.maxHp,h.hp + h.maxHp - h.stacks.riderMax!);
+        h.stacks.riderHp = h.hp - (h.maxHp - h.stacks.riderMax!);
         h.stacks.remountReady = 0;
         w.emit({kind:'transform',tick:w.tick,position:h.position,seatId:h.seatId,formId:'skaarl',active:true});
         return;
       }
       const range = numberAt(h,'P','ResistBonusRange');
-      const count = w.teams[h.side === 'blue' ? 'red' : 'blue'].filter(u=>u.hp && distance2(h.position,u.position)<=range**2).length;
+      const count = w.teams[h.side === 'blue' ? 'red' : 'blue'].filter(u=>u.hp && distance2(h.position,u.position)<=range**2 && w.fog.visibleTo(h,u)).length;
       if (count !== h.stacks.nearbyChampions) {
         h.stacks.nearbyChampions = count;
         refresh(h,w.tick);

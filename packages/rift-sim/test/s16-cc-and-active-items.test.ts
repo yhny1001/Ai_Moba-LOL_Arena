@@ -2,6 +2,27 @@ import { expect, it } from 'vitest';
 import { buy } from '../src/shop.js';
 import { advance, lolArena } from './fixtures.js';
 
+it('rejects attacks and unit spells on a target in stasis without spending their cooldowns', () => {
+  const {w,h,e}=lolArena('veigar','syndra');
+  e.gold=10000;
+  expect(buy(e,'zhonya_hourglass',w.tick)).toBe(true);
+  expect(w.skills.cast(e,{slot:'ITEM_ACTIVE',targetUnitId:'zhonya_hourglass'})).toBe(true);
+  const mana=h.mana, next=h.nextAttack;
+  const aa={slot:'AA' as const,targetUnitId:e.id};
+  expect(w.skills.cast(h,aa)).toBe(false);
+  expect(h.nextAttack).toBe(next);
+  expect(w.skills.cast(h,{slot:'R',targetUnitId:e.id})).toBe(false);
+  expect(h.skills.R.cooldownTicks).toBe(0);
+  expect(h.mana).toBe(mana);
+  // Directional shots may still be aimed through the target.
+  expect(w.skills.cast(h,{slot:'Q',targetUnitId:e.id,targetPos:e.position})).toBe(true);
+  advance(w,e.stasis-w.tick-1);
+  expect(e.healthDamageTaken).toBe(0);
+  expect(w.skills.cast(h,aa)).toBe(false);
+  advance(w,1);
+  expect(w.skills.cast(h,aa)).toBe(true);
+});
+
 it('exposes stunned, silenced, rooted and stasis ticks on self and ally observations under lolRules', () => {
   const { w, h } = lolArena('orianna', 'darius');
   const ally = w.teams.blue.find(u => u !== h)!;

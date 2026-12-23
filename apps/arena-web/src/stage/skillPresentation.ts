@@ -208,7 +208,7 @@ export function missileBindings(index: ReplayIndex, champions: Lineup) {
     [...index.missileContacts.keys()].map((id) => index.ids.get(id)).filter((i) => i !== undefined),
   );
   for (const [i, entity] of index.replay.entities.entries()) {
-    if (entity.kind === 'skillshot' && entity.geometry.shape === 'line' && (entity.geometry.width === 18 || hasChampionPresentation(champions[entity.owner])))
+    if (entity.kind === 'skillshot' && entity.geometry.shape === 'line' && (entity.sourceCast || entity.geometry.width === 18 || hasChampionPresentation(champions[entity.owner])))
       pending.add(i);
   }
   function bind(i: number, tick: number) {
@@ -218,8 +218,10 @@ export function missileBindings(index: ReplayIndex, champions: Lineup) {
     const key = championKey(hero);
     // RiftSkills.launch records a homing auto as a width-18 P01. Never let a
     // previous Q with the same primitive steal its impact or projectile trail.
-    const basic = entity.primitiveId === 'P01' && entity.geometry.shape === 'line' && entity.geometry.width === 18;
+    const source = entity.sourceCast;
+    const basic = !source && entity.primitiveId === 'P01' && entity.geometry.shape === 'line' && entity.geometry.width === 18;
     const cast = index.window(index.casts[seat], tick - 120, tick).reverse().find(e => {
+      if (source) return e.slot === source.slot && e.tick === source.tick;
       if (basic) return e.slot === 'AA' && tick - e.tick <= 30 && !launches.has(e);
       const slot = skillSlot(e.slot);
       if (!slot) return false;

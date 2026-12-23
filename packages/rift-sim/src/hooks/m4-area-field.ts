@@ -347,6 +347,7 @@ interface SnowVolley {
   salvos: number;
   frosted: Set<Unit>;
 }
+const callReady = new WeakMap<Unit, number>();
 const volleys = new WeakMap<Hero, SnowVolley>();
 const snowballs = new WeakMap<Hero, Snowball>();
 function snowImpact(w: RiftWorld, h: Hero, ball: Snowball, pos: Vec2, radius: number, fraction: number) {
@@ -492,12 +493,22 @@ export const nunu: ChampionHooks = {
           bolt.onImpact = (u) => {
             const count = (contacts.get(u) ?? 0) + 1;
             contacts.set(u, count);
-            if (count >= 3) {
-              volley.frosted.add(u);
-              slow(w, u, Math.round(20 * frozenValue(h, 'E', 'SlowDuration')), Math.round(-10000 * frozenValue(h, 'E', 'SlowAmount')));
-            }
+            if (u.type === 'hero' || u.type === 'monster') volley.frosted.add(u);
+            if (count === 3) applySlow(w,u,Math.round(-10000 * frozenValue(h,'E','SlowAmount')),ticksAt(h,'E','SlowDuration'),h);
           };
-          w.skills.launch(h, { ...p, damage: packet(frozenCalculation(h, 'E', 'TotalSnowballDamage')) }, c.aim, rank, bolt);
+          const damage = packet(frozenCalculation(h, 'E', 'TotalSnowballDamage'));
+          const shot = w.skills.launch(h, { ...p, damage }, c.aim, rank, bolt);
+          shot.onContact = (target,at) => {
+            w.skills.hit(h,target,damage,rank,bolt);
+            if (target.type === 'hero' && target.stacks.intercept !== undefined) return 'stop';
+            const cos = Math.cos(frozenValue(h,'E','SplashConeAngle') * Math.PI / 180);
+            for (const u of w.enemiesIn(h,at,frozenValue(h,'E','SplashConeLength'))) {
+              if (u === target) continue;
+              const dx = u.position.x - at.x, dy = u.position.y - at.y;
+              if (dx*shot.dx + dy*shot.dy >= Math.hypot(dx,dy)*cos) w.skills.hit(h,u,damage,rank,bolt);
+            }
+            return 'stop';
+          };
         });
       return true;
     }
@@ -601,27 +612,26 @@ export const nunu: ChampionHooks = {
       }
     }
   },
-  attackImpact(w, h, u) {
-    if (h.hookReady <= w.tick && (u.type === 'hero' || u.type === 'monster' || u.type === 'structure')) {
-      h.hookReady = w.tick + Math.round(20 * frozenValue(h, 'P', 'cooldownTime'));
-      const duration = Math.round(20 * frozenValue(h, 'P', 'BloodBoilBaseDuration'));
-      const moveBonus = Math.round(10000 * frozenValue(h, 'P', 'MSIncrease'));
-      h.fast = w.tick + duration;
-      h.fastBps = moveBonus;
-      h.bonusUntil = w.tick + duration;
-      refresh(h, w.tick);
-      const a = w.teams[h.side]
-        .filter((t) => t !== h && t.hp && distance2(t.position, h.position) <= 1000 ** 2)
-        .sort((a, b) => b.stats.attacksPerThousandTicks - a.stats.attacksPerThousandTicks)[0];
-      if (a) {
-        setMark(w, h, a, 'call_of_the_freljord', 1, 1, duration, Math.round(10000 * frozenValue(h, 'P', 'ASIncrease')),
-          current => { if (current) refresh(a, w.tick); });
-        a.fast = w.tick + duration;
-        a.fastBps = moveBonus;
-        refresh(a, w.tick);
-      }
+  outgoingDamage(w,h,u) {
+    if (!h.hp || u.side === h.side || (u.type !== 'hero' && u.type !== 'monster' && u.type !== 'structure') ||
+        (callReady.get(u) ?? 0) > w.tick) return;
+    callReady.set(u,w.tick + ticksAt(h,'P','cooldownTime'));
+    const ally = w.teams[h.side]
+      .filter(t => t !== h && t.hp && distance2(t.position,h.position) <= frozenValue(h,'P','LargeRadius') ** 2)
+      .sort((a,b) => b.stats.attacksPerThousandTicks - a.stats.attacksPerThousandTicks || a.index - b.index)[0];
+    for (const a of [h, ally]) {
+      if (!a) continue;
+      const left = Math.max(0,(a.marks.call_of_the_freljord?.expiresTick ?? 0) - w.tick);
+      const duration = left + ticksAt(h,'P','BloodBoilBaseDuration');
+      setMark(w,h,a,'call_of_the_freljord',1,1,duration,Math.round(10000 * frozenValue(h,'P','ASIncrease')),
+        current => { if (current) refresh(a,w.tick); });
+      a.fastBps = Math.max(a.fast > w.tick ? a.fastBps : 0, Math.round(10000 * frozenValue(h,'P','MSIncrease')));
+      a.fast = Math.max(a.fast,w.tick + duration);
+      refresh(a,w.tick);
     }
-    if (h.bonusUntil > w.tick) {
+  },
+  attackImpact(w, h, u) {
+    if ((h.marks.call_of_the_freljord?.expiresTick ?? 0) > w.tick) {
       for (const nearby of w.enemiesIn(h, u.position, 250))
         if (nearby !== u) w.damage(h, nearby, frozenCalculation(h, 'P', 'CleaveDamage', nearby), 'physical', 'effect');
     }

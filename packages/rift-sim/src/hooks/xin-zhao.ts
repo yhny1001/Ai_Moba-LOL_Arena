@@ -58,8 +58,10 @@ export const xinZhao: ChampionHooks = {
       if (!w.skills.hit(h,u,p.damage,rank,token,factor)) continue;
       if ((u.marks['challenged_'+h.seatId]?.expiresTick ?? 0) > w.tick) continue;
       forceMove(w,h,u,toward(u.position,h.position,-p.control.distance),p.control.durationTicks);
-      if (u.forcedMove?.source === h && u.forcedMove.start === w.tick)
+      if (u.forcedMove?.source === h && u.forcedMove.start === w.tick) {
         u.stunned = Math.max(u.stunned,w.tick+controlDuration(u,p.control.durationTicks,w.tick));
+        w.recorder?.combat?.control(h, u, 'stunned');
+      }
     }
     return true;
   },

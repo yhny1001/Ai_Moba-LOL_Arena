@@ -6,8 +6,10 @@ import { clampGeometry } from './skills.js';
 import type { Field } from './skills.js';
 import type { RiftWorld } from './world.js';
 import { coordinate, distance2 } from './navigation.js';
+import { CombatLog } from './contributions.js';
 
 type EntitySpec = MatchReplayPackage['entities'][number];
+const visibleMarks = ['essence_flux', 'explosive_charge', 'concussive_blows', 'sejuani_frost', 'icebreaker', 'frost_armor'] as const;
 function fieldHeading(field: Field): number {
   const dir = field.velocity.x || field.velocity.y ? field.velocity : field.geometry.shape === 'line' ? field.geometry.direction : null;
   return dir && (dir.x || dir.y) ? headingFromDelta(dir.x, dir.y) : 0;
@@ -46,8 +48,12 @@ export class Recorder {
   private last = new Map<number, ReplayFrameState>();
   private frames: ReplayFrameChange[][] = [];
   private readonly lastStatusBits = new Int32Array(10);
+  private readonly lastMarks: (Record<string, number> | undefined)[] = [];
   private start = 0;
-  constructor(private readonly w: RiftWorld) {}
+  readonly combat?: CombatLog;
+  constructor(private readonly w: RiftWorld) {
+    if (w.lolRules) this.combat = new CombatLog();
+  }
   recordDragonElement(m: Monster) {
     if (!m.element) return;
     const i = this.remember(m), spec = this.entities[i]!;
@@ -60,7 +66,14 @@ export class Recorder {
     this.entities[i] = { ...spec, healthGrowth: [...spec.healthGrowth ?? [], { tick: this.w.tick, maxHp: m.maxHp }] };
   }
   private spec(u: Unit | Field): EntitySpec {
-    if (!('type' in u)) return { id: u.id, kind: 'skillshot', owner: u.owner.seatId, primitiveId: u.primitiveId, geometry: clampGeometry(u.geometry) };
+    if (!('type' in u)) {
+      const impact = u.token ?? u.zone?.token;
+      const cast = impact?.credit ?? impact;
+      return { id: u.id, kind: 'skillshot', owner: u.owner.seatId, primitiveId: u.primitiveId, geometry: clampGeometry(u.geometry),
+        ...(cast?.slot && cast.castTick !== undefined && cast.caster === u.owner && {
+          sourceCast: { slot: cast.slot, tick: cast.castTick, ...(u.primitiveId === 'P04' && { impactTick: u.impact }) },
+        }) };
+    }
     switch (u.type) {
       case 'hero': return { id: u.id, kind: 'hero', seatId: u.seatId };
       case 'structure': return { id: u.id, kind: 'structure' };
@@ -79,6 +92,7 @@ export class Recorder {
   }
   capture() {
     const w = this.w, t = w.tick;
+    this.combat?.capture(t);
     if (!this.frames.length) { this.start = t; this.last.clear(); }
     const next = new Map<number, ReplayFrameState>(), changes: ReplayFrameChange[] = [];
     const capture = (u: Unit | Field) => {
@@ -100,10 +114,21 @@ export class Recorder {
     for (const h of w.heroList) {
       capture(h);
       const bits = statusBits(h, t);
-      if (w.recorder && this.lastStatusBits[h.index] !== bits) {
+      // The economy snapshots are ten seconds apart. Short-lived marks need the exact change tick.
+      const prior = this.lastMarks[h.index];
+      let changed = this.lastStatusBits[h.index] !== bits;
+      let markStacks: Record<string, number> | undefined;
+      for (const name of visibleMarks) {
+        const mark = h.marks[name];
+        if (h.hp && mark && mark.expiresTick > t) (markStacks ??= {})[name] = mark.stacks;
+        if (prior?.[name] !== markStacks?.[name]) changed = true;
+      }
+      if (w.recorder && changed) {
         this.lastStatusBits[h.index] = bits;
+        this.lastMarks[h.index] = markStacks;
         const source = h.taunted > t ? h.tauntSource : bits & B.IGNITED ? h.burns.find(b => b.ignite && b.remaining > 0)?.source : null;
-        w.emitVisual({ kind: 'hero_status', seatId: h.seatId, tick: t, position: h.position, bits, ...(source && { sourceSeat: source.seatId }) });
+        w.emitVisual({ kind: 'hero_status', seatId: h.seatId, tick: t, position: h.position, bits,
+          ...(source && { sourceSeat: source.seatId }), ...(markStacks && { markStacks }) });
       }
     }
     for (const u of w.structures) capture(u);
@@ -146,6 +171,7 @@ export class Recorder {
       ...(w.lolRules && { combatTelemetryVersion: 1 as const, s16RulesVersion: 2 as const }),
       catalogVersion: r.catalogVersion ?? 'embedded', ...(r.seriesId && { seriesId: r.seriesId }), durationTicks: w.tick, winner, roster,
       draft: r.draft, playbooks: r.playbooks }, entities: this.entities.slice(), frames: { encoding: REPLAY_FRAME_ENCODING_V2, chunks },
+      ...(this.combat && { contributions: this.combat.entries.map(e => ({ ...e })) }),
       events: w.events.slice(), economySamples: this.economy.slice(), highlights: this.highlights(w.events) };
   }
   private highlights(events: readonly ReplayEvent[]): HighlightMarker[] {

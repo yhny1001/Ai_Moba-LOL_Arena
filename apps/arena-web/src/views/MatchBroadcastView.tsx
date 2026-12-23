@@ -522,6 +522,7 @@ export function MatchBroadcastView({
       {hudHidden && <button className="hud-restore-pill" onClick={() => setHudHidden(false)}>纯净观赛 · U / Esc 恢复</button>}
       {showFinale && (
         <PostGameReport key={replay.header.matchId} index={index} teams={teams} champions={champions}
+          mvpVersion={games?.find(g => g.matchId === replay.header.matchId)?.mvpVersion}
           stage={finaleStage} setStage={setFinaleStage}/>
       )}
       {drawer === 'code' && <CodeCausalDrawer seat={selected} entry={replay.header.roster[selected]} champion={champions[selected]}

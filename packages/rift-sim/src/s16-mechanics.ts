@@ -66,7 +66,7 @@ export function hardControl(w: RiftWorld, source: Hero, u: Unit, kind: HardContr
     return;
   }
   if (!u.hp || ticks <= 0 || source.side === u.side || (u.type === 'hero' &&
-      (u.stasis > w.tick || blackShield(u,w.tick) || u.hooks?.controlImmune?.(w,u) || w.untargetableFrom(u, source)))) return;
+      (u.stasis > w.tick || blackShield(u,w.tick,w) || u.hooks?.controlImmune?.(w,u) || w.untargetableFrom(u, source)))) return;
   const t = w.tick, until = t + (kind === 'suppress' ? ticks : controlDuration(u, ticks, t));
   if (kind === 'stun') u.stunned = Math.max(u.stunned, until);
   else if (kind === 'root' && u.type === 'hero') u.rooted = Math.max(u.rooted, until);
@@ -89,6 +89,8 @@ export function hardControl(w: RiftWorld, source: Hero, u: Unit, kind: HardContr
     u.teleportTarget = u.attackTarget = u.charge = u.dash = null;
     u.direction = u.destination = null; u.path = [];
   } else return;
+  w.recorder?.combat?.control(source, u, kind === 'stun' ? 'stunned' : kind === 'root' ? 'rooted' :
+    kind === 'suppress' ? 'suppressed' : kind === 'polymorph' ? 'polymorphed' : 'taunted');
   onImmobilize(w, source, u);
 }
 export function onS16Movement(w: RiftWorld, h: Hero, dx: number, dy: number) {

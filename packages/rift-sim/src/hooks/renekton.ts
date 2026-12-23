@@ -1,5 +1,5 @@
 import { advanced, setMark } from '../advanced.js';
-import { absorbShield, heal } from '../combat.js';
+import { absorbShield, applySpellOnHit, heal } from '../combat.js';
 import { frozenCalculation, frozenDamage, frozenValue } from '../frozen-numbers.js';
 import { toward } from '../navigation.js';
 import { open, close, ticksAt } from './m4-b-roster-common.js';
@@ -60,7 +60,10 @@ export const renekton: ChampionHooks = {
     const red = multi && empowered.has(token);
     if (multi) {
       const damage = frozenCalculation(h, 'W', 'HitDamage', u);
-      for (let i = 0; i < (red ? 2 : 1) && u.hp; i++) w.damage(h, u, damage, 'physical', 'effect');
+      for (let i = 0; i < (red ? 2 : 1) && u.hp; i++) {
+        const dealt = w.damage(h, u, damage, 'physical', 'effect');
+        applySpellOnHit(w, h, u, dealt, 10000);
+      }
     }
     if (!red) fury(h, frozenValue(h, 'P', 'FuryPerAttack') * (multi ? 2 : 1) +
       (multi && u.type === 'hero' ? frozenValue(h, 'W', 'BonusFuryVsChamps') : 0));

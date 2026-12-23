@@ -46,7 +46,14 @@ export async function publishDirectory<T>(dest: string, fill: (stage: string) =>
   const stage = await mkdtemp(join(parent, '.pending-'));
   try {
     const result = await fill(stage);
-    await rename(stage, dest);
+    try {
+      await rename(stage, dest);
+    } catch (error) {
+      // Windows reports EPERM for a rename onto an existing directory.
+      if ((error as NodeJS.ErrnoException).code === 'EPERM' && await stat(dest).then(s => s.isDirectory(), () => false))
+        throw Object.assign(new Error('Directory already exists'), { code: 'EEXIST', cause: error });
+      throw error;
+    }
     return result;
   } finally {
     await rm(stage, { recursive: true, force: true });

@@ -58,7 +58,8 @@ export const ReplayEntitySpecSchema = z.discriminatedUnion('kind', [
   z.strictObject({ ...identity, kind: z.literal('ward'), owner: SeatIdSchema }),
   z.strictObject({ ...identity, kind: z.literal('summon'), owner: SeatIdSchema, summonKind: z.enum(['turret', 'beacon', 'herald']),
     variant: CompanionVariantSchema.optional(), radius: CountSchema.optional() }),
-  z.strictObject({ ...identity, kind: z.literal('skillshot'), owner: SeatIdSchema, primitiveId: PrimitiveIdV2Schema, geometry: SkillshotGeometrySchema }),
+  z.strictObject({ ...identity, kind: z.literal('skillshot'), owner: SeatIdSchema, primitiveId: PrimitiveIdV2Schema, geometry: SkillshotGeometrySchema,
+    sourceCast: z.strictObject({ slot: SkillSlotSchema, tick: TickSchema, impactTick: TickSchema.optional() }).optional() }),
 ]);
 const event = { tick: TickSchema, position: MapPointSchema };
 export const HERO_STATUS_BITS = {
@@ -88,6 +89,7 @@ export const HERO_STATUS_BITS = {
 } as const;
 export const HeroStatusEventSchema = z.strictObject({
   ...event, kind: z.literal('hero_status'), seatId: SeatIdSchema, bits: CountSchema, sourceSeat: SeatIdSchema.optional(),
+  markStacks: z.record(IdSchema, CountSchema).optional(),
 });
 export const CombatProcKindSchema = z.enum([
   'ignite_tick', 'red_burn', 'elder_burn', 'elder_execute', 'teleport_arrive',
@@ -169,6 +171,17 @@ export const ReplayEventSchema = z.discriminatedUnion('kind', [
     respawnTicksRemaining: TickSchema, cpuMs: z.number().nonnegative().optional(), fuelUsed: CountSchema.optional() }),
 ]);
 export type ReplayEvent = DeepReadonly<z.infer<typeof ReplayEventSchema>>;
+// Spectator-only receipts. Amount is effective ticks for CC, 1 for an interruption
+// or blocked control, and actual health/shield points for the remaining kinds.
+export const CombatContributionSchema = z.strictObject({
+  ...event, source: SeatIdSchema, target: SeatIdSchema, amount: z.int().positive(),
+  kind: z.enum(['damage', 'control', 'heal', 'shield', 'intercept', 'block']),
+  hp: CountSchema.optional(), maxHp: z.int().positive().optional(),
+}).refine(e => e.source !== e.target &&
+  (e.kind === 'damage' ? e.hp !== undefined && e.maxHp !== undefined : e.hp === undefined && e.maxHp === undefined) &&
+  (sideOf(e.source) === sideOf(e.target)) === (e.kind === 'heal' || e.kind === 'shield' || e.kind === 'block') &&
+  ((e.kind !== 'intercept' && e.kind !== 'block') || e.amount === 1), 'Invalid combat contribution');
+export type CombatContribution = z.infer<typeof CombatContributionSchema>;
 export const HighlightMarkerSchema = z.strictObject({
   kind: z.enum(['first_blood', 'solo_kill', 'multi_kill', 'teamfight', 'ace', 'tower', 'dragon', 'baron', 'steal', 'contract']),
   startTick: TickSchema, tick: TickSchema, endTick: TickSchema, position: MapPointSchema, focusSeats: z.array(SeatIdSchema).refine(distinct),
@@ -179,6 +192,7 @@ export const EconomySampleSchema = z.strictObject({ tick: TickSchema, goldDiff: 
 const replayMetadata = {
   header: ReplayHeaderSchema, entities: z.array(ReplayEntitySpecSchema),
   events: z.array(ReplayEventSchema), economySamples: z.array(EconomySampleSchema), highlights: z.array(HighlightMarkerSchema),
+  contributions: z.array(CombatContributionSchema).optional(),
 };
 export const MatchReplayPackageSchema = z.strictObject({
   ...replayMetadata,
@@ -207,10 +221,12 @@ export const MatchReplayPackageSchema = z.strictObject({
   }
   if (expectedTick !== end + 1)
     ctx.addIssue({ code: 'custom', path: ['frames'], message: 'Frames must cover tick zero through the final tick' });
-  for (const timeline of [replay.events, replay.highlights]) {
+  for (const timeline of [replay.events, replay.highlights, replay.contributions ?? []]) {
     if (timeline.some((v, i) => v.tick > end || (i > 0 && v.tick < timeline[i - 1]!.tick)))
       ctx.addIssue({ code: 'custom', message: 'Event or marker outside the ordered match timeline' });
   }
+  if (replay.contributions?.some(e => e.kind === 'control' && e.tick + e.amount > end + 1))
+    ctx.addIssue({ code: 'custom', path: ['contributions'], message: 'Control extends past end of match' });
   if (replay.highlights.some(h => h.endTick > end)) ctx.addIssue({ code: 'custom', path: ['highlights'], message: 'Clip exceeds match' });
   if (replay.economySamples.length !== Math.floor(end / ECONOMY_SAMPLE_INTERVAL_TICKS) + 1 ||
       replay.economySamples.some((s, i) => s.tick !== i * ECONOMY_SAMPLE_INTERVAL_TICKS))

@@ -110,8 +110,9 @@ export function heal(w: RiftWorld, source: Hero, target: Hero, amount: number, f
   restoreHealth(w, source, target, Math.round(amount * healMultiplier(w, source, target)), fromChain);
 }
 function restoreHealth(w: RiftWorld, source: Hero, target: Hero, hp: number, fromChain: boolean) {
-  if (source.passives.has('overheal') && target.hp + hp > target.maxHp) {
-    const excess = Math.min(150, target.hp + hp - target.maxHp);
+  const limit = target.stacks.dismounted && !target.stacks.riderHp ? target.stacks.riderMax! : target.maxHp;
+  if (source.passives.has('overheal') && target.hp + hp > limit) {
+    const excess = Math.min(150, target.hp + hp - limit);
     if (target.lolRules) {
       if (target.shield) expireShields(w, target);
       const i = target.index, prior = w.overhealShield[i]!;
@@ -119,7 +120,12 @@ function restoreHealth(w: RiftWorld, source: Hero, target: Hero, hp: number, fro
       target.shield += next - prior; w.overhealShield[i] = next; w.overhealUntil[i] = w.tick + 100;
     } else shield(w, source, target, excess, 100);
   }
-  target.hp = Math.min(target.maxHp, target.hp + hp);
+  const before = target.hp;
+  target.hp = Math.min(limit, target.hp + hp);
+  if (target.stacks.riderHp)
+    target.stacks.riderHp = Math.max(target.stacks.riderHp,target.hp - (target.maxHp - target.stacks.riderMax!));
+  if (target !== source && target.side === source.side)
+    w.recorder?.combat?.record(w.tick, source.seatId, target, 'heal', target.hp - before);
   if (!fromChain && hp > 0 && w.aidObservers.length)
     for (const ally of w.aidObservers) if (ally.hp && ally.side === target.side) ally.hooks!.allyAid!(w, ally, source, target, hp, 'heal', 0);
   if (target !== source && source.passives.has('inspire')) { target.inspired = w.tick + 120; refresh(target, w.tick); }
@@ -213,6 +219,8 @@ export function absorbShield(w: RiftWorld, h: Hero, amount: number, attacker?: U
       } else if (layer) {
         const used = Math.min(remaining, layer.amount);
         layer.amount -= used; remaining -= used;
+        if (w.recorder?.combat && layer.source !== h.seatId && attacker && attacker.side !== h.side && owner(attacker))
+          w.recorder.combat.record(w.tick, layer.source, h, 'shield', used);
         if (used && attacker && (hit === 'attack' || hit === 'spell') && layer.onDamage) (reactions ??= []).push(layer.onDamage);
         if (!layer.amount) {
           if (cursor === layers.length-1) layers.pop(); else layers.splice(cursor,1);
@@ -296,6 +304,12 @@ export function bountyGold(w: RiftWorld, h: Hero) {
 export function canReceiveOnHit(u: Unit, tick: number) {
   return u.hp > 0 && (u.type !== 'hero' || u.stasis <= tick);
 }
+function allyOnHit(w: RiftWorld, h: Hero, target: Unit) {
+  for (const ally of w.allyHitObservers) {
+    if (ally !== h && ally.side === h.side && target.side !== h.side && canReceiveOnHit(target, w.tick))
+      ally.hooks!.allyOnHit!(w, ally, h, target);
+  }
+}
 /** Apply the on-hit portion of a spell without issuing another basic attack. */
 export function applySpellOnHit(w: RiftWorld, h: Hero, target: Unit, dealt: number, efficacyBps: number) {
   if (!canReceiveOnHit(target, w.tick) || target.side === h.side || target.type === 'structure' || target.type === 'ward' || efficacyBps <= 0) return;
@@ -316,6 +330,7 @@ export function applySpellOnHit(w: RiftWorld, h: Hero, target: Unit, dealt: numb
     const bonus = steroid.spec.onHitDamage;
     w.damage(h, target, skillPower(h, bonus, steroid.rank, target) * scale, bonus.type, 'effect');
   }
+  allyOnHit(w, h, target);
 }
 export function basicAttack(w: RiftWorld, h: Hero, target: Unit, opening: DamageSpec | null = null, released?: ReleasedAttack) {
   if (target.type === 'hero' && ((target.dodgeAttackUntil ?? 0) > w.tick || w.untargetableFrom(target, h))) {
@@ -446,6 +461,7 @@ export function basicAttack(w: RiftWorld, h: Hero, target: Unit, opening: Damage
     if (landedImpact) impactHook(w, h, target, attack);
     if (h.hooks?.attack && canReceiveOnHit(target, w.tick)) h.hooks.attack(w, h, target, attack);
   }
+  allyOnHit(w, h, target);
   if (dealt || (h.lolRules && target.type === 'hero' && target.hp && target.side !== h.side && target.stasis <= w.tick))
     passive(w, h, 'on_hit', target);
   // A damaging base attack already called in dealDamage. Its on-hit effects can also be the only HP loss.
@@ -602,6 +618,7 @@ function clearDebt(w: RiftWorld, h: Hero) {
   h.deferred = 0; h.deferredBy = null;
 }
 function healthFloor(h: Hero, tick: number) {
+  if (h.stacks.riderHp) return Math.min(h.hp,h.stacks.riderHp);
   return h.form?.p.formId === 'undying_rage' && h.form.until > tick ? Math.min(h.hp, 30 + (h.skills.R.rank - 1) * 20) : 0;
 }
 function triggersLifeline(h: Hero, amount: number, t: number) {
@@ -863,7 +880,7 @@ export function dealDamage(w: RiftWorld, source: Unit | null, target: Unit, raw:
       }
       else if (hit !== 'effect' && hit !== 'proc') ignite(w, h, target, 35 + h.level * 2, 3, false, true);
     }
-    if (target.lolRules && target.form) amount = Math.min(amount, target.hp - healthFloor(target, t));
+    if (target.lolRules && (target.form || target.stacks.riderHp)) amount = Math.min(amount, target.hp - healthFloor(target, t));
     if (w.recorder && elderExecuteAmount > 0 && h && amount === target.hp) {
       if (breakdown) breakdown.elderExecute = elderExecuteAmount;
       w.recordProc('elder_execute', h, target, elderExecuteAmount, 'true');
@@ -876,12 +893,16 @@ export function dealDamage(w: RiftWorld, source: Unit | null, target: Unit, raw:
   }
   const healthBefore = target.hp;
   const dealt = Math.min(target.hp, Math.max(0, amount)); target.hp -= dealt;
+  if (target.type === 'hero' && dealt > 0 && target.hp === target.stacks.riderHp)
+    target.preventDeath?.(w,target,source);
   if (w.lolRules && dealt > 0 && target.type === 'hero' && target.hp > 0 && h && h.side !== target.side &&
       h.passives.has('death_and_taxes') && target.hp * 20 < target.maxHp && !healthFloor(target, t) && target.stasis <= t) {
     target.hp = 0;
     grantGold(h, 25);
   }
   const killedByHit = target.hp === 0;
+  if (target.type === 'hero' && creditHero && creditHero.side !== target.side)
+    w.recorder?.combat?.record(t, creditHero.seatId, target, 'damage', dealt);
   const turretBounty = w.lolRules && killedByHit && target.type === 'structure' && target.kind !== 'nexus'
     ? w.objectiveBountyShare(opposite(target.side), 'turret') : 0;
   if (dealt && w.lolRules) {

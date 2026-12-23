@@ -143,9 +143,9 @@ export async function renderAudioTrack(plan: ExportAudioPlan, tempDir: string, s
   for (const asset of referenced) assets.set(asset, await decode(asset, directory, signal));
   const output = join(tempDir, 'audio.m4a');
   async function encode(codec: string) {
-    // Lossy AAC reconstruction can overshoot the limited PCM peaks.
+    // Preserve transient headroom through AAC reconstruction, even on hard-panned effects.
     const proc = ffmpeg(['-f', 'f32le', '-ac', '2', '-ar', String(rate), '-i', 'pipe:0', '-af', 'volume=-1.5dB',
-      '-c:a', codec, '-b:a', '192k', output], signal);
+      '-c:a', codec, '-b:a', '320k', output], signal);
     try {
       for (const block of mixAudioBlocks(plan, assets)) {
         signal.throwIfAborted();

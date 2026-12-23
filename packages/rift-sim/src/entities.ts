@@ -23,7 +23,7 @@ export type Point = Mutable<Vec2>;
 export type DamageSpec = Extract<SkillPrimitiveSpecV2, { id: 'P01' }>['damage'];
 export interface StasisCastWindow { until: number; slots: readonly SkillSlot[] }
 export interface CastToken { stasisWindow?: StasisCastWindow; slot: SkillSlot | null; hit: boolean; opening: DamageSpec | null; blocked?: Set<number>;
-  stage?: number; anchor?: Deployable; origin?: Vec2; recast?: Part<'P23'>; opened?: boolean; firstTarget?: Unit; unitTarget?: Unit;
+  castTick?: number; stage?: number; anchor?: Deployable; origin?: Vec2; recast?: Part<'P23'>; opened?: boolean; firstTarget?: Unit; unitTarget?: Unit;
   attack?: ReleasedAttack; contacts?: Set<number>; maxHits?: number; onImpact?: (u: Unit) => void; rank?: number; restored?: boolean;
   caster?: Hero; credit?: CastToken; tether?: Part<'P12'>; pendingStage?: number; cancelled?: boolean; checkChannel?: () => void; barrageFactor?: number;
   keystoneTargets?: number; conquerorAt?: number; nextAttackControl?: HardControl; supportPoked?: boolean; manaCost?: number;
@@ -198,8 +198,11 @@ export interface Deployable extends Body {
   lane: Lane; charged: boolean;
 }
 export type Unit = Hero | Minion | Structure | Monster | Deployable;
-export function blackShield(h: Hero, tick: number) {
-  return h.shield > 0 && h.temporaryShields.some(s => s.blocksControl && s.amount > 0 && s.expires > tick);
+export function blackShield(h: Hero, tick: number, controlAttempt?: RiftWorld) {
+  if (h.shield <= 0) return false;
+  const layer = h.temporaryShields.find(s => s.blocksControl && s.amount > 0 && s.expires > tick);
+  if (layer) controlAttempt?.recorder?.combat?.blockedControl(tick, h, layer);
+  return !!layer;
 }
 export function isGroveCamp(u: Unit | null): u is Monster {
   return u?.type === 'monster' && (u.homeSide !== null || u.kind === 'scuttle');
@@ -311,7 +314,7 @@ function resourceCap(spec: LolChampionSpec, mana: number) {
     default: return mana;
   }
 }
-export function baseStat(h: Hero, stat: 'attackDamage' | 'armor' | 'magicResist') {
+export function baseStat(h: Hero, stat: 'attackDamage' | 'armor' | 'magicResist' | 'health') {
   const growth = h.spec.growthPerLevelCenti?.[stat] ?? h.spec.growthPerLevel[stat] * 100;
   if (h.lolRules) return lolStatAtLevel(h.spec.baseStats[stat], growth, h.level);
   return h.spec.baseStats[stat] + Math.round(growth * (h.level - 1) / 100);
@@ -320,7 +323,7 @@ export function baseAttackDamage(h: Hero) {
   return baseStat(h, 'attackDamage');
 }
 export function baseHealthAtLevel(h: Hero) {
-  return lolStatAtLevel(h.spec.baseStats.health, h.spec.growthPerLevelCenti?.health ?? h.spec.growthPerLevel.health * 100, h.level);
+  return lolStatAtLevel(h.spec.baseStats.health, h.spec.growthPerLevelCenti?.health ?? h.spec.growthPerLevel.health * 100, h.level) + (h.stacks.skaarlBase ?? 0);
 }
 export function totalCritChanceBps(h: Hero) {
   let chance = h.items.critChanceBps ?? 0;
@@ -478,6 +481,7 @@ export function refresh(h: Hero, tick: number) {
     // Serpentine Grace (16.23.1): Cassiopeia cannot buy boots, scales MS with level, and amplifies bonus MS by 5% + 1.8%/level.
     stats.moveSpeed += Math.round((stats.moveSpeed - serpentineBaseMs) * (500 + 180 * levels) / 10000);
   }
+  const priorRiderMax = h.stacks.riderMax;
   h.hooks?.stats?.(h, tick);
   if (h.lolRules) {
     stats.armor += h.marks.stand_behind_me_armor?.payload ?? 0;
@@ -515,7 +519,9 @@ export function refresh(h: Hero, tick: number) {
   if (!hasMagazineMana(h)) stats.mana = cap;
   if (h.spec.resourceType === 'ammo' && cap === 4) stats.attacksPerThousandTicks = base.attacksPerThousandTicks;
   if (h.lolRules) {
-    if (h.hp > 0) h.hp = Math.min(stats.health, h.hp + Math.max(0, stats.health - h.maxHp));
+    if (h.hp > 0 && h.stacks.dismounted && !h.stacks.riderHp && priorRiderMax)
+      h.hp = Math.min(h.stacks.riderMax!, h.hp + Math.max(0,h.stacks.riderMax! - priorRiderMax));
+    else if (h.hp > 0) h.hp = Math.min(stats.health, h.hp + Math.max(0, stats.health - h.maxHp));
   } else h.hp = Math.max(0, Math.min(stats.health, h.hp + (h.hp ? stats.health - h.maxHp : 0)));
   h.maxHp = stats.health;
   h.mana = Math.max(0, Math.min(cap, h.mana + cap - h.maxMana)); h.maxMana = cap;

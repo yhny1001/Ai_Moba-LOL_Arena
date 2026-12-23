@@ -103,6 +103,7 @@ export const briar: ChampionHooks = {
           forceMove(w, h, target, w.nav.landing(target.position, to), 6);
           if (wall) {
             target.stunned = Math.max(target.stunned, w.tick + ticksAt(h, 'E', 'WallStunDuration'));
+            w.recorder?.combat?.control(h, target, 'stunned');
             w.damage(h, target, powerAt(h, 'E', 'WallHitDamage', target), 'magic');
           }
         }

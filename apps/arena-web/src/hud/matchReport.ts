@@ -1,4 +1,4 @@
-import { ITEM_CATALOG, RIFT_MAP_SPEC, SEAT_IDS, sideOf, type DragonElement, type MatchReplayPackage, type Side } from '@arena/protocol';
+import { ITEM_CATALOG, rankMatchMvp, SEAT_IDS, sideOf, type DragonElement, type MatchReplayPackage, type Side } from '@arena/protocol';
 import { bySeat, clock } from '../data/catalog.js';
 import { damageLedgers } from '../data/demo-replay.js';
 import type { ReplayIndex } from '../services/replayIndex.js';
@@ -15,11 +15,9 @@ export const monsterNames = {
   voidgrubs: '虚空巢虫',
 };
 
-export function matchReport(index: ReplayIndex) {
-  const { durationTicks, winner } = index.replay.header;
-  const score = index.score(durationTicks),
-    damage = bySeat(() => 0),
-    objectives = bySeat(() => 0);
+export function matchReport(index: ReplayIndex, version: 1 | 2 = 2) {
+  const { durationTicks } = index.replay.header;
+  const score = index.score(durationTicks), damage = bySeat(() => 0);
   const ledger = damageLedgers.get(index.replay);
   const hasTotals = SEAT_IDS.every((id) => index.stats[id].at(-1)?.damageDealt !== undefined);
   if (!hasTotals) {
@@ -28,68 +26,28 @@ export function matchReport(index: ReplayIndex) {
       for (const row of index.damage(durationTicks).rows)
         damage[row.id] = Math.round(row.n * Math.max(1, durationTicks / 1200));
   }
-  const epicIds = new Map(
-    index.replay.entities.flatMap((e) => (e.kind === 'monster' ? [[e.id, e.monsterKind] as const] : [])),
-  );
   const epics = {
     blue: { elemental_dragon: 0, baron: 0, elder_dragon: 0, herald: 0, voidgrubs: 0 },
     red: { elemental_dragon: 0, baron: 0, elder_dragon: 0, herald: 0, voidgrubs: 0 },
   };
-  for (const event of [...index.structures, ...index.objectives]) {
+  for (const event of index.objectives) {
     if (event.kind === 'epic_objective') epics[event.creditedSide][event.monster]++;
-    if (event.kind === 'inhibitor_respawn') continue;
-    if (
-      event.kind === 'structure_destroyed' &&
-      !RIFT_MAP_SPEC.structures.some((s) => s.id === event.structureId && s.kind === 'turret')
-    )
-      continue;
-    const participants = new Set(event.kind === 'epic_objective' ? [event.slayer] : []);
-    for (const cast of index.window(index.actions, event.tick - 100, event.tick)) {
-      if (cast.kind !== 'cast' || !cast.targetId || sideOf(cast.seatId) !== event.creditedSide) continue;
-      if (
-        event.kind === 'structure_destroyed'
-          ? cast.targetId === event.structureId
-          : event.monsterId ? cast.targetId === event.monsterId : epicIds.get(cast.targetId) === event.monster
-      )
-        participants.add(cast.seatId);
-    }
-    for (const id of participants) objectives[id]++;
   }
-  const rows = SEAT_IDS.map((id) => {
-    const stats = index.stats[id].at(-1),
-      kda = score.kda[id],
-      involvement = kda[0]! + kda[2]!;
+  const { rows, ranking, mvp } = rankMatchMvp(index.replay, SEAT_IDS.map((id) => {
+    const stats = index.stats[id].at(-1);
     const gold =
       stats?.earned ??
       stats?.inventory.reduce((sum, s) => sum + (s ? ITEM_CATALOG[s.itemId].gold : 0), stats.gold) ??
       0;
-    return {
-      id,
-      stats,
-      kda,
-      gold,
-      damage: stats?.damageDealt ?? damage[id],
-      objectives: objectives[id],
-      participation: involvement / Math.max(1, score.kills[sideOf(id)]),
-      efficiency: involvement / Math.max(1, kda[1]!),
-    };
-  });
-  const winners = rows.filter((row) => sideOf(row.id) === winner);
-  const weights = { efficiency: 0.25, damage: 0.25, gold: 0.15, participation: 0.2, objectives: 0.15 } as const;
-  const factors = Object.keys(weights) as (keyof typeof weights)[];
-  const ranks = winners.map((row) => ({
-    row,
-    value: factors.reduce(
-      (sum, k) => sum + (weights[k] * row[k]) / (Math.max(...winners.map((other) => other[k])) || 1),
-      0,
-    ),
-  }));
-  const mvp = ranks.sort((a, b) => b.value - a.value)[0]!.row;
+    return { id, stats, kda: score.kda[id], gold, damage: stats?.damageDealt ?? damage[id], visionScore: stats?.visionScore ?? 0 };
+  }), version);
   return {
+    version,
     rows,
     score,
     epics,
     mvp,
+    ranking,
     estimated: !hasTotals && !ledger,
     maxDamage: Math.max(1, ...rows.map((row) => row.damage)),
   };
@@ -104,7 +62,7 @@ export function serializeMatchReportJson(report: ReturnType<typeof matchReport>,
       dragons: epics[side].elemental_dragon, barons: epics[side].baron, elders: epics[side].elder_dragon, heralds: epics[side].herald, voidgrubs: epics[side].voidgrubs,
     };
   }
-  function player(row: typeof report.mvp) {
+  function player(row: typeof report.rows[number]) {
     const { championId, family } = roster[row.id];
     const [kills, deaths, assists] = row.kda;
     return { seat: row.id, champion: championId, family, kda: { kills, deaths, assists } };
@@ -133,6 +91,13 @@ export function serializeMatchReportJson(report: ReturnType<typeof matchReport>,
     mvp: {
       ...player(mvp), killParticipationPct: Math.round(mvp.participation * 10000) / 100,
       damageDealt: mvp.damage, earnedGold: mvp.gold, objectives: mvp.objectives,
+    },
+    mvpScoring: {
+      version: report.version,
+      ranking: report.ranking.map(({ id, mvpScore, mvpPoints, objectiveUnits, moments, structures }) => ({
+        seat: id, score: Number((mvpScore * 100).toFixed(2)), points: mvpPoints,
+        ...(report.version === 2 && { objectiveUnits, moments, structures }),
+      })),
     },
     damageEstimated: report.estimated,
     seats,

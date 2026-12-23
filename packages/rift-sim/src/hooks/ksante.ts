@@ -103,6 +103,7 @@ export const ksante: ChampionHooks = {
                   ticksAt(h, 'W', 'MinKnockbackDuration') * (1 - fraction) + ticksAt(h, 'W', 'MaxKnockbackDuration') * fraction
                 )
             );
+            w.recorder?.combat?.control(h, target, 'stunned');
           }
         }
         dash(w, h, end, range, 5, t);
@@ -129,6 +130,7 @@ export const ksante: ChampionHooks = {
       w.place(u, end);
       w.place(h, w.nav.landing(end, toward(h.position, end, Math.sqrt(distance2(h.position, end)) + 150), true));
       u.stunned = Math.max(u.stunned, w.tick + ticksAt(h, 'R', crossed ? 'WallStunDuration' : 'NoWallStunDuration'));
+      w.recorder?.combat?.control(h, u, 'stunned');
       w.damage(h, u, powerAt(h, 'R', 'BaseDamage', u) + (crossed ? powerAt(h, 'R', 'TotalDamageSlamDown', u) : 0), 'physical');
       h.stacks.allOut = w.tick + ticksAt(h, 'R', 'AllOutDuration');
       refresh(h, w.tick);

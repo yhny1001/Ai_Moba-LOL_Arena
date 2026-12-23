@@ -52,10 +52,10 @@ function burst(w: RiftWorld, h: Hero, p: Part<'P01'>, aim: Vec2, rank: number, t
   const pierce = (h.skills.E.activeUntil ?? 0) > w.tick;
   const bolt = w.skills.launch(h, { ...p, projectileSpeed: boosted ? 170 : 130 }, aim, rank, token);
   bolt.interceptUnits = 'all';
+  bolt.hitsVisibleWards = true;
   // The frozen formula is for the whole burst. Roll and apply attack effects once per cast.
   let first = true, critical = false, extended = false;
   bolt.onContact = u => {
-    if (u.type === 'ward' && !w.fog.visibleTo(h, u)) return 'pierce';
     const normal = u.type !== 'structure' && u.type !== 'ward';
     if (first && normal) critical = rollCrit(w, h);
     const crit = critical && normal ? lolCritMultiplierBps(h) / 10000 : 1;

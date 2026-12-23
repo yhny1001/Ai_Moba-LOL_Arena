@@ -46,12 +46,13 @@ export interface Field {
   id: string; owner: Hero; primitiveId: Primitive['id']; position: Vec2; velocity: Vec2; geometry: SkillshotEntity['geometry'];
   stopDash?: (h: Hero,start: Vec2,next: Vec2) => boolean;
   zone?: { spec: Extract<Primitive, { id: 'P19' }>; rank: number; token: Token; factor?: (u: Unit) => number };
-  slot?: SkillSlot | null; expires: number; impact: number; index: number; warned?: Set<number>;
+  slot?: SkillSlot | null; token?: Token; expires: number; impact: number; index: number; warned?: Set<number>;
 }
 export interface Missile extends Field {
   retired?: boolean;
   interceptUnits?: 'champion_minion_structure' | 'champion_structure_epic' | 'all'; impactPower?: (target: Unit) => number;
   onContact?: (target: Unit, position: Vec2) => 'stop' | 'pierce';
+  hitsVisibleWards?: boolean;
   onTravel?: (from: Vec2, to: Vec2) => void; onRangeEnd?: (position: Vec2) => void;
   p: Line | null; target: Unit | null; homing?: Unit; interceptHeroes?: boolean; distance: number; range: number; speed: number; dx: number; dy: number;
   seen: Set<number>; threatened: Set<number>; rank: number; token: Token; power: number;
@@ -110,7 +111,7 @@ export class SkillSystem {
     return remaining;
   }
   slowBps(u: Unit): number {
-    if (u.type === 'hero' && blackShield(u,this.w.tick)) return 0;
+    if (u.type === 'hero' && (u.stacks.frost_armor || blackShield(u,this.w.tick))) return 0;
     let slow = u.slow > this.w.tick ? u.slowBps : 0;
     const resist = this.w.lolRules && u.type === 'hero' && u.passives.has('slow_resist') ? 0.75 : 1;
     for (const f of this.zones) if (f.zone && !f.stopDash && this.insideZone(f, u)) slow = Math.max(slow, Math.round(f.zone.spec.slowBps * resist));
@@ -216,7 +217,7 @@ export class SkillSystem {
     const conquerorImpact = h.lolRules && beginConquerorImpact(h);
     let dealt = this.w.damage(h, u, power * factor * (1 - trueFraction), d.type, 'spell', false, token);
     if (trueFraction && u.hp) dealt += this.w.damage(h, u, power * factor * trueFraction, 'true', 'spell', false, token);
-    if (secondary && u.hp) dealt += this.w.damage(h, u, skillPower(h,secondary,rank,u),secondary.type,'spell',false,token);
+    if (secondary && u.hp) dealt += this.w.damage(h, u, skillPower(h, secondary, rank, u) * factor, secondary.type, 'spell', false, token);
     if (dealt > 0 || (h.spec.resourceType && u.hp)) {
       this.landed(h, u, token);
       if (token.slot) {
@@ -227,7 +228,7 @@ export class SkillSystem {
         if (h.attackMarks) for (const {slot,primitive} of h.attackMarks) {
           if (h.skills[slot].rank && primitive.spellStacks?.includes(token.slot)) stackMark(this.w,h,u,primitive,h.skills[slot].rank,slot);
         }
-        h.hooks?.hit?.(this.w, h, u, token); token.onImpact?.(u);
+        h.hooks?.hit?.(this.w, h, u, token, dealt); token.onImpact?.(u);
         passive(this.w, h, 'on_hit', u);
         if (victim && victim.healthDamageTaken > damageBefore) unitSpellCallForHelp(this.w, h, victim);
       }
@@ -382,7 +383,7 @@ export class SkillSystem {
       const continuing = stage && (h.spec.slug === 'nunu' || (first.id === 'P07' && skill.recastWindowTicks));
       if (!releasePassenger && !continuing) state.cooldownTicks = deferCooldown ? 0 : h.lolRules && h.spec.slug === 'zeri' && slot === 'Q' ? Math.max(7, Math.round(1000 / h.stats.attacksPerThousandTicks)) :
         hastedCooldownTicks(w, h, slot, skill.cooldownTicksByRank[rank - 1]!, t);
-      const token: Token = { slot, hit: false, opening: revealOpening(w, h), caster: h, manaCost: cost };
+      const token: Token = { slot, castTick: t, hit: false, opening: revealOpening(w, h), caster: h, manaCost: cost };
       if (stasisWindow) token.stasisWindow = stasisWindow;
       if (h.lolRules && skill.targeting === 'unit' && target) token.unitTarget = target;
       if (pending) token.pendingStage = pending;
@@ -409,7 +410,7 @@ export class SkillSystem {
       if (h.lolRules && (slot === 'R' || (slot === 'Q' && h.spec.slug === 'aurelion_sol' && rank < 5))) {
         const slug = h.spec.slug;
         const barrage = slug === 'aurelion_sol' || slug === 'miss_fortune' || slug === 'vel_koz' || slug === 'jhin' || slug === 'xerath';
-        if (barrage || slug === 'galio' || slug === 'ezreal') {
+        if (barrage || slug === 'galio') {
           const duration = primitives.reduce((sum, primitive) => sum + primitive.castDelayTicks, 0);
           watchChannel(w, h, token, t + duration, barrage);
         }
@@ -425,6 +426,8 @@ export class SkillSystem {
         previous = p;
       }
       if (h.modern && !skill.castWhileMoving && !(h.lolRules && h.spec.slug === 'qiyana' && slot === 'Q')) h.castLockUntil = Math.max(h.castLockUntil, t + windup);
+      // Trueshot Barrage has a locked cast time, not an interruptible channel.
+      if (h.lolRules && slot === 'R' && h.spec.slug === 'ezreal') state.activeUntil = t + windup;
       if (!(h.spec.slug === 'syndra' && slot === 'W' && !stage)) {
         if (h.lolRules) s16OnSpellCast(w, h, slot, cost, s16CombatOps);
         this.onCast(h, target);
@@ -464,8 +467,9 @@ export class SkillSystem {
     const run = () => {
       const t = this.w.tick, rage = h.lolRules && slot === 'R' && h.spec.slug === 'tryndamere';
       (token.credit ?? token).checkChannel?.();
-      const luxBeam = h.lolRules && h.spec.slug === 'lux' && slot === 'R';
-      const interrupted = luxBeam ? !h.hp : (!h.hp && (h.deathCastUntil ?? 0) <= t) || (h.lolRules && (Math.max(h.taunted, h.suppressed, h.polymorphed) > t || (h.stasis > t && (!token.stasisWindow || token.stasisWindow !== h.stasisWindow)))) || (!rage &&
+      const trueshot = h.lolRules && slot === 'R' && h.spec.slug === 'ezreal';
+      const lockedCast = trueshot || (h.lolRules && slot === 'R' && h.spec.slug === 'lux');
+      const interrupted = lockedCast ? !h.hp : (!h.hp && (h.deathCastUntil ?? 0) <= t) || (h.lolRules && (Math.max(h.taunted, h.suppressed, h.polymorphed) > t || (h.stasis > t && (!token.stasisWindow || token.stasisWindow !== h.stasisWindow)))) || (!rage &&
         (h.stunned > t || h.airborneUntil > t || (h.lolRules && h.forcedMove)));
       if (token.pendingStage && slot) {
         const state = h.skills[slot];
@@ -478,7 +482,7 @@ export class SkillSystem {
       if (interrupted || token.cancelled || token.credit?.cancelled) return;
       const origins = slot && h.hooks?.origins?.(this.w, h, slot);
       if (origins) for (const origin of origins) this.apply(h, p, saved, target, rank, token, origin);
-      else this.apply(h, p, saved, target, rank, token);
+      else this.apply(h, p, saved, target, rank, token, trueshot ? token.origin : undefined);
     };
     if (delay) this.w.later(delay, run); else run();
   }
@@ -577,6 +581,7 @@ export class SkillSystem {
           else if (c.kind === 'silence') u.silenced = Math.max(u.silenced, t + controlDuration(u, c.durationTicks));
           else if (c.kind === 'knockback') {
             u.stunned = Math.max(w.lolRules ? u.stunned : 0, t + controlDuration(u, c.durationTicks, t));
+            w.recorder?.combat?.control(h, u, 'stunned');
             if (w.lolRules) {
               if (u.type === 'hero') onRuneImpair(w, h, u, u.stunned);
               s16OnControlApplied(w, h, u, s16CombatOps);
@@ -810,7 +815,10 @@ export class SkillSystem {
     const start = { ...h.position }, next = point(start.x + (d.end.x - start.x) / d.remaining, start.y + (d.end.y - start.y) / d.remaining);
     if (!d.unstoppable && this.zones.length) {
       for (const field of this.zones)
-        if (field.stopDash && field.expires>t && field.owner.side!==h.side && field.stopDash(h,start,next)) return false;
+        if (field.stopDash && field.expires>t && field.owner.side!==h.side && field.stopDash(h,start,next)) {
+          if (!h.dash) w.recorder?.combat?.record(t, field.owner.seatId, h, 'intercept', 1);
+          return false;
+        }
     }
     d.remaining--;
     if (w.nav.forSide(h.side).isWalkable(next) && (d.through || w.nav.forSide(h.side).clear(start, next))) w.place(h, next);
@@ -842,7 +850,7 @@ export class SkillSystem {
   private fly(m: Missile): boolean {
     const w = this.w, p = m.p, start = m.position;
     const locked = w.lolRules && (m.homing ?? m.target);
-    if (locked && (!locked.hp || (locked.type === 'hero' && (locked.stasis > w.tick || w.untargetableFrom(locked, m.owner))))) return false;
+    if (locked && (!locked.hp || (locked.type === 'hero' && locked.stasis > w.tick) || w.untargetableFrom(locked, m.owner))) return false;
     if (locked && m.expires <= w.tick) {
       const remaining = Math.max(1, Math.ceil((Math.sqrt(distance2(start, locked.position)) - locked.radius) / m.speed));
       m.expires = m.impact = w.tick + remaining;
@@ -897,7 +905,9 @@ export class SkillSystem {
           !m.interceptUnits && m.owner.lolRules && u.type === 'structure') return;
         if (m.interceptUnits === 'champion_structure_epic' && u.type !== 'hero' && u.type !== 'structure' &&
             !(u.type === 'monster' && (u.kind === 'baron' || u.kind === 'herald' || u.kind === 'voidgrubs' || u.kind.endsWith('dragon')))) return;
-        if (u.type === 'ward' && (jhinW || m.owner.lolRules && (p.id === 'P03' && !m.onContact || u.owner.spec.slug === 'jarvan_iv' && u.castSlot === 'E'))) return;
+        // Ordinary skillshots must not stop, consume falloff or reveal an enemy ward.
+        if (u.type === 'ward' && m.owner.lolRules &&
+          (!m.hitsVisibleWards || (u.owner.spec.slug === 'jarvan_iv' && u.castSlot === 'E') || !w.fog.visibleTo(m.owner, u))) return;
         if (u.side === m.owner.side || m.seen.has(u.index) || (m.interceptHeroes && u.type !== 'hero') || (m.homing && !m.interceptHeroes && !m.interceptUnits && u !== m.homing) || (p.id === 'P02' && p.heroesOnly && u.type !== 'hero') ||
             (u.type === 'hero' && (u.stasis > w.tick || w.untargetableFrom(u, m.owner))) || segmentDistance2(u.position, start, next) > (u.radius + width / 2) ** 2) return;
         const forward = (u.position.x - start.x) * m.dx + (u.position.y - start.y) * m.dy;
@@ -965,6 +975,7 @@ export class SkillSystem {
         if (w.lolRules && u.forcedMove === prior) return;
         if (u.forcedMove && m.owner.spec.slug === 'blitzcrank') u.forcedMove.overTerrain = true;
         u.stunned = Math.max(w.lolRules ? u.stunned : 0, w.tick + controlDuration(u, p.stunTicks));
+        w.recorder?.combat?.control(m.owner, u, 'stunned');
         if (w.lolRules) { onImmobilize(w, m.owner, u); s16OnControlApplied(w, m.owner, u, s16CombatOps); }
       }
     }

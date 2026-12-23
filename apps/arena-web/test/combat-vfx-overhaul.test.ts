@@ -204,6 +204,66 @@ const getMesh = (fx: TacticalCommsFx, name: string) =>
 const totalInstances = (fx: TacticalCommsFx) =>
   fx.root.children.reduce((sum, child) => sum + (child instanceof InstancedMesh ? child.count : 0), 0);
 
+it('anchors Ezreal R to its cast, draws only the recorded wave and respects its full width', () => {
+  const fx = createFx(), lineup = bySeat(() => resolveChampion('ezreal', [])!);
+  const cast = { kind: 'cast', seatId: 'B1', slot: 'R', position: center, targetPos: target, tick: 1 } as const;
+  for (const interrupted of [true, false]) {
+    const rows: ReplayFrameChange[][] = Array.from({ length: 32 }, () => []);
+    rows[0] = spawnAll([stateAt()]);
+    rows[4]!.push({ kind: 'update', entity: 0, state: { x: center.x + 600 } });
+    const entities: Entity[] = [heroEntity('B1')], events: ReplayEvent[] = [cast];
+    if (interrupted) {
+      events.push({ kind: 'channel_interrupted', seatId: 'B1', slot: 'R', reason: 'control', position: center, tick: 8, startedTick: 1 });
+    } else {
+      entities.push({ kind: 'skillshot', id: 'wave', owner: 'B1', primitiveId: 'P16',
+        geometry: { shape: 'line', origin: center, direction: { x: 1000, y: 0 }, width: 320, range: 25000 } });
+      rows[21]!.push({ kind: 'spawn', entity: 1, state: stateAt(target) });
+      rows[22]!.push({ kind: 'update', entity: 1, state: { x: target.x + 100 } });
+      rows[23]!.push({ kind: 'remove', entity: 1 });
+    }
+    const index = new ReplayIndex({ ...demo, entities, events, frames: { ...demo.frames, chunks: [encodeReplayChunk(0, rows)] } });
+    const draw = (t: number) => fx.update(index, t, index.frame(t), lineup, [], []);
+    const matrix = new Matrix4(), arc = getMesh(fx, 'arc'), lines = getMesh(fx, 'shaft');
+    draw(6);
+    expect(arc.count).toBeGreaterThan(0);
+    arc.getMatrixAt(0, matrix);
+    expect(matrix.elements[12]).toBeCloseTo(world(center).x, 3);
+    draw(9);
+    expect(totalInstances(fx) > 0).toBe(!interrupted);
+    draw(24);
+    expect(totalInstances(fx)).toBe(0);
+    for (const t of [22, 21]) {
+      draw(t);
+      expect(lines.count > 0).toBe(!interrupted);
+      const head = world(target);
+      for (let i = 0; i < lines.count; i++) {
+        lines.getMatrixAt(i, matrix);
+        expect(Math.abs(matrix.elements[12] - head.x - (t - 21) * .1)).toBeLessThanOrEqual(.16);
+        expect(Math.abs(matrix.elements[14] - head.z)).toBeLessThanOrEqual(.16);
+      }
+    }
+  }
+});
+
+it('replays Flux and independent mark counts through expiry and reverse seeks', () => {
+  const fx=createFx(), lineup=bySeat(()=>resolveChampion('ezreal',[])!);
+  const base={kind:'hero_status',seatId:'B1',position:center,bits:0} as const;
+  const index=new ReplayIndex({...demo,entities:[heroEntity('B1')],events:[
+    {...base,tick:1,markStacks:{essence_flux:1}},
+    {...base,tick:2,markStacks:{explosive_charge:0}},
+    {...base,tick:3,markStacks:{explosive_charge:3}},
+    {...base,tick:4,markStacks:{concussive_blows:2,sejuani_frost:4}},
+    {...base,tick:5},
+  ],frames:{...demo.frames,chunks:[encodeReplayChunk(0,[spawnAll([stateAt()]),[],[],[],[],[]])]}});
+  for (const t of [1,2,3,4,5,3,1]) {
+    fx.update(index,t,index.frame(t),lineup,[],[]);
+    expect(getMesh(fx,'ring').count).toBe(t===1?1:0);
+    expect(getMesh(fx,'arc').count).toBe(t<=3?1:0);
+    expect(getMesh(fx,'crystal').count).toBe(t===4?6:t===3?3:0);
+    if (t===5) expect(totalInstances(fx)).toBe(0);
+  }
+});
+
 it('rolls through a long W, follows the released ball, and restores the same spin when seeking', () => {
   const fx = createFx(), lineup = bySeat(() => resolveChampion('nunu', [])!);
   const rows: ReplayFrameChange[][] = Array.from({ length: 48 }, () => []);

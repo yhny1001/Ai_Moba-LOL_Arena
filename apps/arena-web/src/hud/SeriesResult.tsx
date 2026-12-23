@@ -31,10 +31,12 @@ export function PostGameReport({
   index,
   teams,
   champions,
+  mvpVersion,
   stage,
   setStage,
 }: {
   index: ReplayIndex;
+  mvpVersion?: 1 | 2;
   teams: Squads;
   champions: Record<SeatId, ChampionProfile>;
   stage: FinaleStage;
@@ -43,7 +45,7 @@ export function PostGameReport({
   const [exported, setExported] = useState(false);
   const feedbackTimer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(feedbackTimer.current), []);
-  const report = useMemo(() => matchReport(index), [index]);
+  const report = useMemo(() => matchReport(index, mvpVersion), [index, mvpVersion]);
   const { score, mvp } = report,
     { winner, draft, roster, durationTicks } = index.replay.header;
   function exportReport() {
@@ -112,7 +114,7 @@ export function PostGameReport({
       <div className="report-feature">
         <Portrait family={roster[mvp.id].family} expression="smug" />
         <div className="report-player">
-          <small>本局 MVP</small>
+          <small>本局 MVP · {(mvp.mvpScore * 100).toFixed(2)} 分</small>
           <h3>{familyName(roster[mvp.id].family)}</h3>
           <p>
             {teams[winner].tag} / {champions[mvp.id].name}
@@ -207,8 +209,29 @@ export function PostGameReport({
           </section>
         ))}
       </div>
+      {report.version === 1 ? (
+        <p className="report-mvp">本局沿用原评分规则，按胜方五人的 KDA、英雄伤害、经济、参团率及目标参与评选。</p>
+      ) : <details className="report-mvp">
+        <summary>查看胜方五人评分明细 · 含首杀、首塔、破水晶和拆主堡</summary>
+        <table>
+          <thead><tr>
+            {['英雄', '塔 / 水晶 / 主堡', '伤害 / 25', '参团 / 20', '生存 / 10', '经济 / 10', '视野 / 5', '目标 / 20', '关键事件 / 10', '总分'].map(label =>
+              <th key={label} scope="col">{label}</th>)}
+          </tr></thead>
+          <tbody>{report.ranking.map(({ id, structures, mvpPoints, mvpScore }) => (
+            <tr key={id}>
+              <th scope="row">{champions[id].name}</th>
+              <td>{structures.turret} / {structures.inhibitor} / {structures.nexus}</td>
+              {Object.entries(mvpPoints).map(([key, value]) => <td key={key}>{value.toFixed(2)}</td>)}
+              <td><b>{(mvpScore * 100).toFixed(2)}</b></td>
+            </tr>
+          ))}</tbody>
+        </table>
+        <p>首杀参与 2 分，首塔参与 1 分，终结赏金每 200 金 1 分（上限 2），抢夺史诗目标上限 2 分，推平主堡前 45 秒每次参与击杀 1 分（上限 3）。</p>
+        <p>防御塔、水晶和主堡每次拆毁各计 1 个目标。参与者每人计一次，水晶重生后重新计算。巢虫每只计 ⅓，大龙和远古龙各计 2。</p>
+        <p>击杀和助攻同计参团。生存分随参团次数增加、死亡次数减少而提高。目标分按队内最高值折算，单个普通目标最多 4 分。</p>
+      </details>}
       <p className="report-note">
-        MVP 按胜方席位的 KDA、英雄伤害、经济、参团率及目标参与评选。
         {report.estimated && ' 旧版回放的英雄伤害为观测估算。'}
         {report.rows.some((r) => r.stats?.jungleCs === undefined || r.stats?.visionScore === undefined) &&
           ' — 表示回放未记录。'}
